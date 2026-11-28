@@ -251,7 +251,7 @@ func dialPublic(ctx context.Context, network, address string) (net.Conn, error) 
 		return nil, errClientMetadata
 	}
 
-	// Dial the checked addresses directly to avoid a second DNS lookup.
+	// Connecting to the validated IPs prevents DNS rebinding.
 	dialer := net.Dialer{Timeout: 2 * time.Second}
 
 	var dialErr error

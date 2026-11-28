@@ -12,13 +12,12 @@ import (
 
 type accountKey struct{}
 
-// UserID is set by the authentication middleware.
 func UserID(ctx context.Context) []byte {
 	id, _ := ctx.Value(accountKey{}).([]byte)
 	return id
 }
 
-// WithUserID attaches an already authenticated account to an internal request.
+// List and recipe authorization trusts this ID, so callers must authenticate it first.
 func WithUserID(ctx context.Context, id []byte) context.Context {
 	return context.WithValue(ctx, accountKey{}, id)
 }

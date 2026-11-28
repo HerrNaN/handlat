@@ -122,8 +122,8 @@ func newToolHandler(api http.Handler, origin, version string) http.Handler {
 		func(*http.Request) *mcp.Server { return server },
 		&mcp.StreamableHTTPOptions{
 			Stateless: true, JSONResponse: true,
+			// The SDK would reject the public Host on requests from a local reverse proxy.
 			// Handlat checks the Origin and bearer token before this handler.
-			// A local reverse proxy can deliver requests for the public origin.
 			DisableLocalhostProtection: true,
 		},
 	)

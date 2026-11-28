@@ -55,17 +55,17 @@ func Run(ctx context.Context, log *slog.Logger, cfg Config) error {
 	listHandler.Register(apiMux, authHandler.RequireSession)
 	recipeHandler.Register(apiMux, authHandler.RequireSession)
 
-	// This mux is reachable only through the bearer-authenticated MCP server.
-	operations := http.NewServeMux()
+	mcpOperations := http.NewServeMux()
 
 	if cfg.MCPEnabled {
-		authenticated := func(next http.Handler) http.Handler { return next }
-		listHandler.Register(operations, authenticated)
-		recipeHandler.Register(operations, authenticated)
+		// The MCP bearer token already authenticates requests to these routes.
+		skipSessionCheck := func(next http.Handler) http.Handler { return next }
+		listHandler.Register(mcpOperations, skipSessionCheck)
+		recipeHandler.Register(mcpOperations, skipSessionCheck)
 	}
 
 	mcpserver.New(db, log, authHandler, cfg.WebAuthnOrigin, cfg.MCPEnabled).
-		Register(mux, apiMux, operations, cfg.AppVersion)
+		Register(mux, apiMux, mcpOperations, cfg.AppVersion)
 
 	mux.Handle(
 		"/api/",

@@ -157,7 +157,7 @@ func (h *Handler) authorize(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if problem != "" {
-		// The browser has yet to approve navigation to this client's callback.
+		// Redirecting before consent could send the browser to an untrusted site.
 		oauthError(w, http.StatusBadRequest, problem)
 		return
 	}

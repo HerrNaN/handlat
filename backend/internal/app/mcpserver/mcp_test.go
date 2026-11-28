@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"github.com/fxamacker/cbor/v2"
+	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/herrnan/handlat/internal/app/auth"
 	"github.com/herrnan/handlat/internal/app/database"
@@ -228,7 +229,8 @@ func (f *fixture) assertion(challenge string) string {
 	require.NoError(f.t, err)
 
 	rpHash := sha256.Sum256([]byte("handlat.example"))
-	data := append(rpHash[:], 0x05) // User present and verified.
+	flags := protocol.FlagUserPresent | protocol.FlagUserVerified
+	data := append(rpHash[:], byte(flags))
 	f.count++
 	data = binary.BigEndian.AppendUint32(data, f.count)
 	clientHash := sha256.Sum256(clientData)

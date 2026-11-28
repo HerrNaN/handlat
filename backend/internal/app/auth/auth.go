@@ -270,7 +270,6 @@ func (h *Handler) beginLogin(w http.ResponseWriter, r *http.Request) {
 	h.BeginPasskey(w, r, "/api/auth/login")
 }
 
-// BeginPasskey starts a discoverable passkey ceremony bound to a browser path.
 func (h *Handler) BeginPasskey(w http.ResponseWriter, r *http.Request, path string) {
 	options, ceremony, err := h.wa.BeginDiscoverableLogin(
 		webauthn.WithUserVerification(protocol.VerificationRequired),
@@ -375,8 +374,6 @@ func (h *Handler) verifyPasskey(
 	return u, credential
 }
 
-// ConfirmPasskey verifies a fresh ceremony for the signed-in account, or
-// identifies the account from the passkey when the browser has no session.
 func (h *Handler) ConfirmPasskey(w http.ResponseWriter, r *http.Request, path string) []byte {
 	u, credential := h.verifyPasskey(w, r, path)
 	if u == nil {
