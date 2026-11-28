@@ -8,7 +8,8 @@ CREATE TABLE mcp_approvals (
     redirect_uri TEXT NOT NULL,
     state TEXT NOT NULL,
     challenge TEXT NOT NULL,
-    expires_at INTEGER NOT NULL
+    expires_at INTEGER NOT NULL,
+    refresh_allowed INTEGER NOT NULL DEFAULT 0 CHECK (refresh_allowed IN (0, 1))
 );
 CREATE INDEX mcp_approvals_expiry ON mcp_approvals (expires_at);
 
@@ -28,7 +29,9 @@ CREATE TABLE mcp_codes (
     grant_id TEXT NOT NULL UNIQUE REFERENCES mcp_grants(id) ON DELETE CASCADE,
     redirect_uri TEXT NOT NULL,
     challenge TEXT NOT NULL,
-    expires_at INTEGER NOT NULL
+    expires_at INTEGER NOT NULL,
+    refresh_allowed INTEGER NOT NULL DEFAULT 0 CHECK (refresh_allowed IN (0, 1)),
+    spent INTEGER NOT NULL DEFAULT 0 CHECK (spent IN (0, 1))
 );
 
 CREATE TABLE mcp_access_tokens (
