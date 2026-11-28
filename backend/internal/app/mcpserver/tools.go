@@ -102,9 +102,11 @@ type transferRecipe struct {
 func newToolHandler(api http.Handler, origin, version string) http.Handler {
 	server := mcp.NewServer(
 		&mcp.Implementation{
-			Name:    "handlat",
-			Title:   "Handlat",
-			Version: version,
+			Name:        "handlat",
+			Title:       "Handlat",
+			Description: "Manage your shopping lists and recipes, and add recipe ingredients to a list.",
+			Version:     version,
+			WebsiteURL:  origin,
 			Icons: []mcp.Icon{{
 				Source:   origin + "/favicon.svg",
 				MIMEType: "image/svg+xml",

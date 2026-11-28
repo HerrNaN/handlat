@@ -25,6 +25,7 @@ import (
 	"github.com/herrnan/handlat/internal/app/mcpserver"
 	"github.com/herrnan/handlat/internal/app/migrations"
 	"github.com/herrnan/handlat/internal/app/recipe"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -425,6 +426,36 @@ func (f *fixture) profile(
 	)
 
 	return perform(server, req)
+}
+
+func TestServerMetadata(t *testing.T) {
+	f := newFixture(t)
+	tokens := f.decodeTokens(f.token(f.server, codeForm(f.approve())))
+	response := f.rpc(
+		f.server,
+		tokens.Access,
+		"initialize",
+		`{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test-client","version":"1"}}`,
+	)
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+
+	var envelope struct {
+		Result mcp.InitializeResult `json:"result"`
+	}
+
+	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &envelope))
+	info := envelope.Result.ServerInfo
+	require.NotNil(t, info, response.Body.String())
+	assert.Equal(t, "handlat", info.Name)
+	assert.Equal(t, "Handlat", info.Title)
+	assert.NotEmpty(t, info.Description)
+	assert.Equal(t, "test", info.Version)
+	assert.Equal(t, origin, info.WebsiteURL)
+	assert.Equal(t, []mcp.Icon{{
+		Source:   origin + "/favicon.svg",
+		MIMEType: "image/svg+xml",
+		Sizes:    []string{"any"},
+	}}, info.Icons)
 }
 
 func TestOAuthGrantLifecycle(t *testing.T) {
