@@ -101,7 +101,16 @@ type transferRecipe struct {
 
 func newToolHandler(api http.Handler, origin, version string) http.Handler {
 	server := mcp.NewServer(
-		&mcp.Implementation{Name: "handlat", Title: "Handlat", Version: version},
+		&mcp.Implementation{
+			Name:    "handlat",
+			Title:   "Handlat",
+			Version: version,
+			Icons: []mcp.Icon{{
+				Source:   origin + "/favicon.svg",
+				MIMEType: "image/svg+xml",
+				Sizes:    []string{"any"},
+			}},
+		},
 		nil,
 	)
 	registerListTools(server, api, origin)
