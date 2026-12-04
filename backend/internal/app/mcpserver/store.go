@@ -43,6 +43,20 @@ type tokenResponse struct {
 
 var errInvalidGrant = errors.New("invalid grant")
 
+const liveGrantCredentials = `
+	EXISTS (SELECT 1 FROM mcp_codes WHERE grant_id = g.id AND spent = 0 AND expires_at > unixepoch())
+	OR EXISTS (SELECT 1 FROM mcp_access_tokens WHERE grant_id = g.id AND expires_at > unixepoch())
+	OR EXISTS (SELECT 1 FROM mcp_refresh_tokens WHERE grant_id = g.id AND spent = 0)`
+
+func pruneGrants(ctx context.Context, tx *sql.Tx) error {
+	_, err := tx.ExecContext(
+		ctx,
+		"DELETE FROM mcp_grants AS g WHERE NOT ("+liveGrantCredentials+")",
+	)
+
+	return err
+}
+
 func digest(value string) []byte {
 	hash := sha256.Sum256([]byte(value))
 	return hash[:]
@@ -82,12 +96,7 @@ func (h *Handler) saveApproval(ctx context.Context, p approval, browser string) 
 			return err
 		}
 
-		if _, err := tx.ExecContext(
-			ctx, `
-			DELETE FROM mcp_grants WHERE id IN (
-				SELECT grant_id FROM mcp_codes WHERE spent = 0 AND expires_at <= unixepoch()
-			)`,
-		); err != nil {
+		if err := pruneGrants(ctx, tx); err != nil {
 			return err
 		}
 
@@ -330,6 +339,10 @@ func issueTokens(
 		INSERT INTO mcp_access_tokens (token_hash, grant_id, expires_at) VALUES (?, ?, ?)`,
 		digest(tokens.AccessToken), grant, time.Now().Add(accessLifetime).Unix(),
 	); err != nil {
+		return tokens, err
+	}
+
+	if err := pruneGrants(ctx, tx); err != nil {
 		return tokens, err
 	}
 

@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"reflect"
 	"strings"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -32,12 +34,34 @@ type itemID struct {
 	ItemID string `json:"itemId" jsonschema:"ID of an item on the list"`
 }
 
+type departmentID string
+
+type targetPortions int64
+
+var toolSchemaOptions = jsonschema.ForOptions{
+	TypeSchemas: map[reflect.Type]*jsonschema.Schema{
+		// Match the department IDs rendered by the shopping list.
+		reflect.TypeFor[departmentID](): {
+			Type: "string",
+			Enum: []any{
+				"produce", "dairy", "meat_seafood", "bakery", "frozen", "pantry",
+				"beverages", "snacks", "personal_care", "household", "baby", "other",
+			},
+		},
+		reflect.TypeFor[targetPortions](): {
+			Type:    "integer",
+			Minimum: new(float64(1)),
+			Maximum: new(float64(1<<53 - 1)),
+		},
+	},
+}
+
 type itemInput struct {
-	ID         string  `json:"id,omitempty"         jsonschema:"Optional UUID. Reuse the same UUID when retrying an addition."`
-	Text       string  `json:"text"`
-	Department string  `json:"department,omitempty"`
-	Amount     *string `json:"amount,omitempty"     jsonschema:"Positive decimal as a string"`
-	Unit       *string `json:"unit,omitempty"       jsonschema:"One of st, pkt, kg, g, l, dl, cl, ml, msk, tsk, krm"`
+	ID         string       `json:"id,omitempty"         jsonschema:"Optional UUID. Reuse the same UUID when retrying an addition."`
+	Text       string       `json:"text"`
+	Department departmentID `json:"department,omitempty"`
+	Amount     *string      `json:"amount,omitempty"     jsonschema:"Positive decimal as a string"`
+	Unit       *string      `json:"unit,omitempty"       jsonschema:"One of st, pkt, kg, g, l, dl, cl, ml, msk, tsk, krm"`
 }
 
 type addItem struct {
@@ -52,13 +76,13 @@ type addItems struct {
 
 type updateItem struct {
 	itemID
-	Text        *string `json:"text,omitempty"`
-	Department  *string `json:"department,omitempty"`
-	Checked     *bool   `json:"checked,omitempty"`
-	Amount      *string `json:"amount,omitempty"`
-	Unit        *string `json:"unit,omitempty"`
-	ClearAmount bool    `json:"clearAmount,omitempty"`
-	ClearUnit   bool    `json:"clearUnit,omitempty"`
+	Text        *string       `json:"text,omitempty"`
+	Department  *departmentID `json:"department,omitempty"`
+	Checked     *bool         `json:"checked,omitempty"`
+	Amount      *string       `json:"amount,omitempty"`
+	Unit        *string       `json:"unit,omitempty"`
+	ClearAmount bool          `json:"clearAmount,omitempty"`
+	ClearUnit   bool          `json:"clearUnit,omitempty"`
 }
 
 type invitation struct {
@@ -94,9 +118,9 @@ type updateRecipe struct {
 type transferRecipe struct {
 	listID
 	recipeID
-	Portions          int64  `json:"portions,omitempty"          jsonschema:"Target portions. Omit to use the recipe's original portions."`
-	IngredientIndices []int  `json:"ingredientIndices,omitempty" jsonschema:"Zero-based ingredient indices. Omit to add all ingredients."`
-	RequestID         string `json:"requestId,omitempty"         jsonschema:"Optional UUID. Reuse it when retrying the transfer."`
+	Portions          targetPortions `json:"portions,omitempty"          jsonschema:"Target portions. Omit to use the recipe's original portions."`
+	IngredientIndices []int          `json:"ingredientIndices,omitempty" jsonschema:"Zero-based ingredient indices. Omit to add all ingredients."`
+	RequestID         string         `json:"requestId,omitempty"         jsonschema:"Optional UUID. Reuse it when retrying the transfer."`
 }
 
 func newToolHandler(api http.Handler, origin, version string) http.Handler {
@@ -316,9 +340,9 @@ func registerListTools(server *mcp.Server, api http.Handler, origin string) {
 	addTool(
 		server,
 		"accept_list_invitation",
-		"Accept an invitation and join the shopping list.",
+		"Join the shopping list and consume the single-use invitation.",
 		false,
-		false,
+		true,
 		func(ctx context.Context, args invitation) (any, error) {
 			return callAPI(
 				ctx,
@@ -399,8 +423,13 @@ func addTool[Args any](
 	readOnly, destructive bool,
 	call func(context.Context, Args) (any, error),
 ) {
+	schema, err := jsonschema.For[Args](&toolSchemaOptions)
+	if err != nil {
+		panic(fmt.Errorf("infer input schema for %s: %w", name, err))
+	}
+
 	mcp.AddTool(server, &mcp.Tool{
-		Name: name, Description: description,
+		Name: name, Description: description, InputSchema: schema,
 		Annotations: &mcp.ToolAnnotations{
 			ReadOnlyHint: readOnly, DestructiveHint: &destructive, OpenWorldHint: new(false),
 		},

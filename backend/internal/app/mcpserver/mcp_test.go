@@ -546,6 +546,15 @@ func TestRefreshTokenRequiresDeclaredGrant(t *testing.T) {
 		`{"enabled":true,"apps":[]}`,
 		f.profile(f.server, http.MethodGet, "", true).Body.String(),
 	)
+
+	f.beginApproval(redirectURI)
+
+	var grants int
+	require.NoError(
+		t,
+		f.db.QueryRowContext(t.Context(), "SELECT COUNT(*) FROM mcp_grants").Scan(&grants),
+	)
+	assert.Zero(t, grants)
 }
 
 func TestApprovalShowsCallbackDestination(t *testing.T) {
@@ -662,6 +671,91 @@ func TestMCPMembershipAndRecipePermissions(t *testing.T) {
 	assert.Contains(t, f.call(token, "get_recipe", `{"recipeId":"`+recipeID+`"}`, false), "Cake")
 }
 
+func TestShoppingListToolsValidateDepartment(t *testing.T) {
+	f := newFixture(t)
+	token := f.decodeTokens(f.token(f.server, codeForm(f.approve()))).Access
+	f.exec("INSERT INTO lists (id, name, created_at, updated_at) VALUES ('family', 'Family', 1, 1)")
+	f.exec("INSERT INTO list_members (list_id, user_id) VALUES ('family', ?)", f.user)
+
+	const itemID = "d14668eb-bb48-4f69-979e-a0c3e109c23b"
+
+	f.call(
+		token,
+		"add_shopping_list_item",
+		`{"listId":"family","text":"Milk","department":"Dairy"}`,
+		true,
+	)
+	f.call(
+		token,
+		"add_shopping_list_items",
+		`{"listId":"family","items":[{"text":"Milk","department":"Dairy"}]}`,
+		true,
+	)
+	assert.Contains(
+		t,
+		f.call(token, "get_shopping_list", `{"listId":"family"}`, false),
+		`"items":[]`,
+	)
+
+	result := f.call(
+		token,
+		"add_shopping_list_item",
+		`{"listId":"family","id":"`+itemID+`","text":"Milk","department":"dairy"}`,
+		false,
+	)
+	assert.Contains(t, result, `"department":"dairy"`)
+	f.call(
+		token,
+		"update_shopping_list_item",
+		`{"listId":"family","itemId":"`+itemID+`","department":"Dairy"}`,
+		true,
+	)
+	assert.Contains(
+		t,
+		f.call(token, "get_shopping_list", `{"listId":"family"}`, false),
+		`"department":"dairy"`,
+	)
+	result = f.call(
+		token,
+		"update_shopping_list_item",
+		`{"listId":"family","itemId":"`+itemID+`","department":"other"}`,
+		false,
+	)
+	assert.Contains(t, result, `"department":"other"`)
+}
+
+func TestTransferRecipeValidatesExplicitPortions(t *testing.T) {
+	f := newFixture(t)
+	token := f.decodeTokens(f.token(f.server, codeForm(f.approve()))).Access
+	f.exec("INSERT INTO lists (id, name, created_at, updated_at) VALUES ('family', 'Family', 1, 1)")
+	f.exec("INSERT INTO list_members (list_id, user_id) VALUES ('family', ?)", f.user)
+	f.call(token, "enable_recipes", "{}", false)
+
+	const recipeID = "d14668eb-bb48-4f69-979e-a0c3e109c23b"
+	f.call(
+		token,
+		"create_recipe",
+		`{"id":"`+recipeID+`","name":"Cake","portions":4,"ingredients":[{"name":"Flour","amount":"2","unit":"dl"}]}`,
+		false,
+	)
+
+	const args = `{"listId":"family","recipeId":"` + recipeID + `"`
+	for _, invalid := range []string{"0", "-1", "null", "9007199254740992"} {
+		f.call(token, "transfer_recipe_ingredients", args+`,"portions":`+invalid+`}`, true)
+	}
+
+	assert.Contains(
+		t,
+		f.call(token, "get_shopping_list", `{"listId":"family"}`, false),
+		`"items":[]`,
+	)
+	assert.Contains(
+		t,
+		f.call(token, "transfer_recipe_ingredients", args+"}", false),
+		`"amount":"2"`,
+	)
+}
+
 func TestPauseReplacementAndRevocation(t *testing.T) {
 	f := newFixture(t)
 	first := f.decodeTokens(f.token(f.server, codeForm(f.approve())))
@@ -740,6 +834,7 @@ func assertToolAnnotations(t *testing.T, result *httptest.ResponseRecorder) {
 
 	assert.Contains(t, annotations, "clear_checked_items")
 	assert.True(t, annotations["clear_checked_items"])
+	assert.True(t, annotations["accept_list_invitation"])
 	assert.True(t, annotations["delete_recipe"])
 	assert.False(t, annotations["add_shopping_list_item"])
 }

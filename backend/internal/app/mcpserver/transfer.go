@@ -20,8 +20,8 @@ func transferIngredients(
 	args transferRecipe,
 ) (json.RawMessage, error) {
 	selection := args.IngredientIndices
-	if args.Portions < 0 || args.Portions > 1<<53-1 || (selection != nil && len(selection) == 0) {
-		return nil, errors.New("provide positive portions and select at least one ingredient")
+	if selection != nil && len(selection) == 0 {
+		return nil, errors.New("select at least one ingredient")
 	}
 
 	requestID, err := uuid.Parse(itemUUID(args.RequestID))
@@ -45,14 +45,18 @@ func transferIngredients(
 		}
 	}
 
+	portions := int64(args.Portions)
+	// The input schema rejects explicit zero, so zero here means it was omitted.
+	scale := portions != 0 && portions != recipe.Portions
+
 	items := make([]itemInput, 0, len(recipe.Ingredients))
 	for i, ingredient := range recipe.Ingredients {
 		if selection != nil && !slices.Contains(selection, i) {
 			continue
 		}
 
-		if args.Portions > 0 && args.Portions != recipe.Portions && ingredient.Amount != nil {
-			amount, err := scaleAmount(*ingredient.Amount, args.Portions, recipe.Portions)
+		if scale && ingredient.Amount != nil {
+			amount, err := scaleAmount(*ingredient.Amount, portions, recipe.Portions)
 			if err != nil {
 				return nil, err
 			}

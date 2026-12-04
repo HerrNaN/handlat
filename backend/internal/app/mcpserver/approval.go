@@ -130,11 +130,8 @@ func (h *Handler) connections(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.db.QueryContext(
 		r.Context(), `
 		SELECT g.id, g.client_id, g.client_name, g.created_at FROM mcp_grants AS g
-		WHERE g.user_id = ? AND (
-			EXISTS (SELECT 1 FROM mcp_codes WHERE grant_id = g.id AND spent = 0 AND expires_at > unixepoch())
-			OR EXISTS (SELECT 1 FROM mcp_access_tokens WHERE grant_id = g.id AND expires_at > unixepoch())
-			OR EXISTS (SELECT 1 FROM mcp_refresh_tokens WHERE grant_id = g.id AND spent = 0)
-		) ORDER BY g.created_at DESC, g.id`, auth.UserID(r.Context()),
+		WHERE g.user_id = ? AND (`+liveGrantCredentials+`)
+		ORDER BY g.created_at DESC, g.id`, auth.UserID(r.Context()),
 	)
 	if err != nil {
 		h.fail(w, err)
