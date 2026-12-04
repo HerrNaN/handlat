@@ -130,7 +130,7 @@ func (h *Handler) connections(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.db.QueryContext(
 		r.Context(), `
 		SELECT g.id, g.client_id, g.client_name, g.created_at FROM mcp_grants AS g
-		WHERE g.user_id = ? AND (`+liveGrantCredentials+`)
+		WHERE g.user_id = ? AND (`+liveGrantPredicate+`)
 		ORDER BY g.created_at DESC, g.id`, auth.UserID(r.Context()),
 	)
 	if err != nil {

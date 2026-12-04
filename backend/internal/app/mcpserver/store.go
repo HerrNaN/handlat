@@ -43,7 +43,7 @@ type tokenResponse struct {
 
 var errInvalidGrant = errors.New("invalid grant")
 
-const liveGrantCredentials = `
+const liveGrantPredicate = `
 	EXISTS (SELECT 1 FROM mcp_codes WHERE grant_id = g.id AND spent = 0 AND expires_at > unixepoch())
 	OR EXISTS (SELECT 1 FROM mcp_access_tokens WHERE grant_id = g.id AND expires_at > unixepoch())
 	OR EXISTS (SELECT 1 FROM mcp_refresh_tokens WHERE grant_id = g.id AND spent = 0)`
@@ -51,7 +51,7 @@ const liveGrantCredentials = `
 func pruneGrants(ctx context.Context, tx *sql.Tx) error {
 	_, err := tx.ExecContext(
 		ctx,
-		"DELETE FROM mcp_grants AS g WHERE NOT ("+liveGrantCredentials+")",
+		"DELETE FROM mcp_grants AS g WHERE NOT ("+liveGrantPredicate+")",
 	)
 
 	return err
