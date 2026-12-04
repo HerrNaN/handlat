@@ -12,10 +12,14 @@ import (
 
 type accountKey struct{}
 
-// UserID is only populated by RequireSession, never from client input.
 func UserID(ctx context.Context) []byte {
-	account, _ := ctx.Value(accountKey{}).(db.GetUserBySessionRow)
-	return account.ID
+	id, _ := ctx.Value(accountKey{}).([]byte)
+	return id
+}
+
+// List and recipe authorization trusts this ID, so callers must authenticate it first.
+func WithUserID(ctx context.Context, id []byte) context.Context {
+	return context.WithValue(ctx, accountKey{}, id)
 }
 
 func (h *Handler) sessionAccount(r *http.Request) (db.GetUserBySessionRow, error) {
@@ -50,6 +54,6 @@ func (h *Handler) RequireSession(next http.Handler) http.Handler {
 			return
 		}
 
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), accountKey{}, account)))
+		next.ServeHTTP(w, r.WithContext(WithUserID(r.Context(), account.ID)))
 	})
 }
