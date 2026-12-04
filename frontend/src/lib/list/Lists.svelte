@@ -102,7 +102,7 @@
                   {/if}
                 </span>
               {/if}
-              <span class="count">{list.itemCount}</span>
+              <span class="count">{list.uncheckedItemCount}</span>
             </a>
             <ListActions
               {list}

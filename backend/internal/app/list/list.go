@@ -54,11 +54,12 @@ type List struct {
 }
 
 type Summary struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	ItemCount   int64  `json:"itemCount"`
-	MemberCount int64  `json:"memberCount"`
-	IsDefault   bool   `json:"isDefault,omitempty"`
+	ID                 string `json:"id"`
+	Name               string `json:"name"`
+	ItemCount          int64  `json:"itemCount"`
+	UncheckedItemCount int64  `json:"uncheckedItemCount"`
+	MemberCount        int64  `json:"memberCount"`
+	IsDefault          bool   `json:"isDefault,omitempty"`
 }
 
 func New(conn *sql.DB, log *slog.Logger) *Handler {
@@ -105,11 +106,12 @@ func (h *Handler) index(w http.ResponseWriter, r *http.Request) {
 	result := make([]Summary, 0, len(rows))
 	for _, row := range rows {
 		result = append(result, Summary{
-			ID:          row.ID,
-			Name:        row.Name,
-			ItemCount:   row.ItemCount,
-			MemberCount: row.MemberCount,
-			IsDefault:   row.IsDefault,
+			ID:                 row.ID,
+			Name:               row.Name,
+			ItemCount:          row.ItemCount,
+			UncheckedItemCount: row.UncheckedItemCount,
+			MemberCount:        row.MemberCount,
+			IsDefault:          row.IsDefault,
 		})
 	}
 

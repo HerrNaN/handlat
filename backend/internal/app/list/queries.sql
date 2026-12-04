@@ -7,6 +7,7 @@ SELECT * FROM lists WHERE id = @id;
 
 -- name: ListLists :many
 SELECT lists.id, lists.name, count(items.id) AS item_count,
+    count(items.id) FILTER (WHERE items.checked_at IS NULL) AS unchecked_item_count,
     (SELECT count(*) FROM list_members WHERE list_id = lists.id) AS member_count,
     EXISTS (SELECT 1 FROM default_shopping_lists
         WHERE default_shopping_lists.list_id = lists.id AND default_shopping_lists.user_id = @user_id) AS is_default
