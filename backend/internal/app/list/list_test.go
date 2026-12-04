@@ -449,7 +449,12 @@ func TestListSummaries(t *testing.T) {
 
 	require.EqualValues(t, 2, readSummary().UncheckedItemCount)
 	for _, id := range []string{"bread", "eggs"} {
-		response := f.request(http.MethodPatch, "/lists/list/items/"+id, f.owner, `{"checked":true}`)
+		response := f.request(
+			http.MethodPatch,
+			"/lists/list/items/"+id,
+			f.owner,
+			`{"checked":true}`,
+		)
 		require.Equal(t, http.StatusOK, response.Code)
 	}
 	require.Zero(t, readSummary().UncheckedItemCount)
