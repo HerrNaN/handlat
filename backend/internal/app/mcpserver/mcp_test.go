@@ -103,7 +103,7 @@ func (f *fixture) handler(issuer string, enabled bool) http.Handler {
 	root, browser, operations := http.NewServeMux(), http.NewServeMux(), http.NewServeMux()
 	identity := func(next http.Handler) http.Handler { return next }
 	list.New(f.db, slog.New(slog.DiscardHandler)).Register(operations, identity)
-	recipe.New(f.db, slog.New(slog.DiscardHandler)).Register(operations, identity)
+	recipe.New(f.db, slog.New(slog.DiscardHandler)).RegisterPrivate(operations, identity)
 
 	handler := mcpserver.New(f.db, slog.New(slog.DiscardHandler), f.auth, issuer, enabled)
 	if f.metadata != nil {

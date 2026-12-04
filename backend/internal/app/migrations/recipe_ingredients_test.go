@@ -31,7 +31,7 @@ func TestRecipeIngredientMigration(t *testing.T) {
 
 	_, err = conn.ExecContext(ctx, "INSERT INTO users (id, name) VALUES (x'01', 'Owner')")
 	requireRecipeMigrationOK(t, err)
-	requireRecipeMigrationOK(t, migrations.Up(conn))
+	requireRecipeMigrationOK(t, goose.UpTo(conn, ".", 9))
 
 	var enabled bool
 
@@ -53,6 +53,33 @@ func TestRecipeIngredientMigration(t *testing.T) {
 		    ('recipe', 2, 'Pasta', NULL, 'pkt');
 	`)
 	requireRecipeMigrationOK(t, err)
+
+	requireRecipeMigrationOK(t, migrations.Up(conn))
+
+	var (
+		cookbookID int64
+		members    int
+	)
+	requireRecipeMigrationOK(t, conn.QueryRowContext(ctx, `
+   SELECT cookbook_id, (SELECT count(*) FROM cookbook_members WHERE cookbook_id = 1)
+   FROM default_cookbooks WHERE user_id = x'01'
+ `).Scan(&cookbookID, &members))
+
+	if cookbookID != 1 || members != 1 {
+		t.Fatalf("migrated default = %d, members = %d", cookbookID, members)
+	}
+
+	var (
+		name     string
+		portions int
+	)
+	requireRecipeMigrationOK(t, conn.QueryRowContext(ctx, `
+  SELECT name, portions FROM recipes WHERE id = 'recipe' AND collection_id = ?
+ `, cookbookID).Scan(&name, &portions))
+
+	if name != "Soup" || portions != 4 {
+		t.Fatalf("migrated recipe = %q (%d portions)", name, portions)
+	}
 
 	type ingredient struct {
 		name         string

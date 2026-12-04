@@ -43,21 +43,10 @@ func createSession(t *testing.T, conn *sql.DB, user string) string {
 	return base64.RawURLEncoding.EncodeToString(raw[:])
 }
 
-func TestPrivateRecipeCollection(t *testing.T) {
-	conn, err := database.Open(t.Context(), filepath.Join(t.TempDir(), "recipes.sqlite"))
-	requireOK(t, err)
-	t.Cleanup(func() { requireOK(t, conn.Close()) })
-	requireOK(t, migrations.Up(conn))
+func requests(t *testing.T, mux *http.ServeMux) func(string, string, string, string, int) string {
+	t.Helper()
 
-	owner := createSession(t, conn, "owner")
-	guest := createSession(t, conn, "guest")
-	authentication, err := auth.New(conn, "localhost", "http://localhost", slog.Default())
-	requireOK(t, err)
-
-	mux := http.NewServeMux()
-	recipe.New(conn, slog.Default()).Register(mux, authentication.RequireSession)
-
-	request := func(session, method, path, body string, status int) string {
+	return func(session, method, path, body string, status int) string {
 		t.Helper()
 
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -81,6 +70,23 @@ func TestPrivateRecipeCollection(t *testing.T) {
 
 		return strings.TrimSpace(res.Body.String())
 	}
+}
+
+func TestPrivateRecipeCollection(t *testing.T) {
+	conn, err := database.Open(t.Context(), filepath.Join(t.TempDir(), "recipes.sqlite"))
+	requireOK(t, err)
+	t.Cleanup(func() { requireOK(t, conn.Close()) })
+	requireOK(t, migrations.Up(conn))
+
+	owner := createSession(t, conn, "owner")
+	guest := createSession(t, conn, "guest")
+	authentication, err := auth.New(conn, "localhost", "http://localhost", slog.Default())
+	requireOK(t, err)
+
+	mux := http.NewServeMux()
+	recipe.New(conn, slog.Default()).Register(mux, authentication.RequireSession)
+
+	request := requests(t, mux)
 	collectionCount := func(want int) {
 		t.Helper()
 
@@ -182,7 +188,12 @@ func TestPrivateRecipeCollection(t *testing.T) {
 	request(owner, http.MethodPut, path, replacement, http.StatusOK)
 
 	updated := request(owner, http.MethodGet, path, "", http.StatusOK)
-	want := `{"id":"` + id + `",` + strings.Replace(replacement[1:], `"1,5"`, `"1.5"`, 1)
+	want := `{"id":"` + id + `","cookbookId":"1",` + strings.Replace(
+		replacement[1:],
+		`"1,5"`,
+		`"1.5"`,
+		1,
+	)
 
 	if updated != want {
 		t.Fatalf("updated recipe = %s, want %s", updated, want)

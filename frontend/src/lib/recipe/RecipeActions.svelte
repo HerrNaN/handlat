@@ -10,7 +10,7 @@
   import { messages } from "../i18n";
   import { queryClient } from "../query";
   import { session } from "../user/session";
-  import { deleteRecipe, type getRecipes, type Recipe, recipeKey, recipesKey } from "./api";
+  import { deleteRecipe, type Recipe, recipeKey, recipesKey } from "./api";
 
   let {
     recipe,
@@ -32,12 +32,7 @@
         return;
       }
 
-      const indexKey = recipesKey(account);
-      queryClient.setQueryData<Awaited<ReturnType<typeof getRecipes>>>(
-        indexKey,
-        (index) => index && { ...index, recipes: index.recipes.filter((entry) => entry.id !== id) },
-      );
-      void queryClient.invalidateQueries({ queryKey: indexKey });
+      await queryClient.invalidateQueries({ queryKey: recipesKey(account) });
       await onDeleted?.();
       queryClient.removeQueries({ queryKey: recipeKey(account, id), exact: true });
     },

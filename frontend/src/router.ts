@@ -9,11 +9,19 @@ import { hasActiveSession, session } from "./lib/user/session";
 // oxlint-disable-next-line typescript/unbound-method
 export const { p, navigate, isActive, route } = createRouter({
   "/invitations/:token": () => import("./lib/list/Invitation.svelte"),
+  "/cookbook-invitations/:token": () => import("./lib/list/Invitation.svelte"),
   "/login": () => import("./lib/user/Authenticate.svelte"),
   "/connect": () => import("./lib/user/ConnectApp.svelte"),
   "/user": () => import("./lib/user/User.svelte"),
   "/recipes": {
     "/": () => import("./lib/recipe/Recipes.svelte"),
+    "/cookbooks": {
+      "/": () => import("./lib/recipe/Cookbooks.svelte"),
+      "/:cookbookId": {
+        "/": () => import("./lib/recipe/Recipes.svelte"),
+        "/new": () => import("./lib/recipe/RecipeRoute.svelte"),
+      },
+    },
     "/:recipeId": () => import("./lib/recipe/RecipeRoute.svelte"),
   },
   "/lists": {
@@ -31,7 +39,12 @@ export const { p, navigate, isActive, route } = createRouter({
       }
       const isLoggedIn = await hasActiveSession();
       const isAuthPage = pathname === "/login";
-      if (!isAuthPage && !pathname.startsWith("/invitations/") && !isLoggedIn) {
+      if (
+        !isAuthPage &&
+        !pathname.startsWith("/invitations/") &&
+        !pathname.startsWith("/cookbook-invitations/") &&
+        !isLoggedIn
+      ) {
         throw await navigate("/login", { replace: true });
       }
 

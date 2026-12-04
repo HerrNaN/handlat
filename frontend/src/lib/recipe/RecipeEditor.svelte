@@ -23,10 +23,12 @@
 
   let {
     recipe,
+    cookbookId,
     onSave,
     onCancel,
   }: {
     recipe?: Recipe;
+    cookbookId?: string;
     onSave: (value: Recipe) => void;
     onCancel: () => void;
   } = $props();
@@ -47,7 +49,7 @@
   let invalid = $state(false);
 
   const save = createMutation(() => ({
-    mutationFn: (draft: RecipeDraft) => saveRecipe(id, draft, !initial),
+    mutationFn: (draft: RecipeDraft) => saveRecipe(id, draft, !initial, cookbookId),
     onSuccess: onSave,
   }));
 
