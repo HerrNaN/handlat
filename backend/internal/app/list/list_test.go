@@ -435,6 +435,7 @@ func TestListSummaries(t *testing.T) {
 
 	readSummary := func() listapi.Summary {
 		t.Helper()
+
 		response := f.request(http.MethodGet, "/lists", f.owner, "")
 		require.Equal(t, http.StatusOK, response.Code)
 
@@ -444,10 +445,12 @@ func TestListSummaries(t *testing.T) {
 		require.Equal(t, "list", summaries[0].ID)
 		require.Equal(t, "Groceries", summaries[0].Name)
 		require.EqualValues(t, 2, summaries[0].ItemCount)
+
 		return summaries[0]
 	}
 
 	require.EqualValues(t, 2, readSummary().UncheckedItemCount)
+
 	for _, id := range []string{"bread", "eggs"} {
 		response := f.request(
 			http.MethodPatch,
@@ -457,6 +460,7 @@ func TestListSummaries(t *testing.T) {
 		)
 		require.Equal(t, http.StatusOK, response.Code)
 	}
+
 	require.Zero(t, readSummary().UncheckedItemCount)
 
 	response := f.request(http.MethodPatch, "/lists/list/items/bread", f.owner, `{"checked":false}`)
