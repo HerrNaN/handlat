@@ -119,6 +119,7 @@ func TestPrivateRecipeCollection(t *testing.T) {
 	}
 
 	request(owner, http.MethodPost, root, body, http.StatusForbidden)
+	collectionCount(0)
 	request(owner, http.MethodPost, enable, "", http.StatusNoContent)
 
 	invalid := strings.Replace(body, `"portions":4`, `"portions":0`, 1)
@@ -133,7 +134,8 @@ func TestPrivateRecipeCollection(t *testing.T) {
 		strings.Repeat(`{"name":"Lime"},`, 100) + `{"name":"Salt"}]}`
 	request(owner, http.MethodPost, root, tooManyIngredients, http.StatusBadRequest)
 
-	collectionCount(0)
+	request(owner, http.MethodPost, enable, "", http.StatusNoContent)
+	collectionCount(1)
 
 	first := request(owner, http.MethodPost, root, body, http.StatusCreated)
 
@@ -181,7 +183,7 @@ func TestPrivateRecipeCollection(t *testing.T) {
 	request(guest, http.MethodPut, path, draft, http.StatusNotFound)
 	request(guest, http.MethodDelete, path, "", http.StatusNotFound)
 	request(guest, http.MethodPost, root, body, http.StatusNotFound)
-	collectionCount(1)
+	collectionCount(2)
 
 	const replacement = `{"name":"Tomato salsa","portions":2,"ingredients":[{"name":"Cilantro","amount":"1,5","unit":"msk"}]}`
 
@@ -201,5 +203,14 @@ func TestPrivateRecipeCollection(t *testing.T) {
 
 	request(owner, http.MethodDelete, path, "", http.StatusNoContent)
 	request(owner, http.MethodGet, path, "", http.StatusNotFound)
+	collectionCount(2)
+
+	request(owner, http.MethodDelete, "/cookbooks/1", "", http.StatusNoContent)
+	request(owner, http.MethodPost, enable, "", http.StatusNoContent)
+
+	if books := request(owner, http.MethodGet, "/cookbooks", "", http.StatusOK); books != "[]" {
+		t.Fatalf("enabling again recreated a deleted cookbook: %s", books)
+	}
+
 	collectionCount(1)
 }

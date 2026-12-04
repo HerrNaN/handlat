@@ -1,8 +1,8 @@
 -- name: RecipesEnabled :one
 SELECT recipes_enabled FROM users WHERE id = @user_id;
 
--- name: EnableRecipes :exec
-UPDATE users SET recipes_enabled = 1 WHERE id = @user_id;
+-- name: EnableRecipes :execrows
+UPDATE users SET recipes_enabled = 1 WHERE id = @user_id AND recipes_enabled = 0;
 
 -- name: InsertCookbook :one
 INSERT INTO recipe_collections (name) VALUES (sqlc.narg(name)) RETURNING id;

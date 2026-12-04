@@ -158,7 +158,33 @@ func (h *Handler) indexRecipes(
 }
 
 func (h *Handler) enable(w http.ResponseWriter, r *http.Request) {
-	if err := h.queries.EnableRecipes(r.Context(), auth.UserID(r.Context())); err != nil {
+	ctx := r.Context()
+
+	tx, err := h.conn.BeginTx(ctx, nil)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	defer h.rollback(tx)
+
+	q := h.queries.WithTx(tx)
+	user := auth.UserID(ctx)
+
+	changed, err := q.EnableRecipes(ctx, user)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+
+	// Only the first opt-in creates a cookbook. Repeated requests must respect deletion.
+	if changed != 0 {
+		if _, err := insertCookbook(ctx, q, nil, user); err != nil {
+			h.fail(w, err)
+			return
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
 		h.fail(w, err)
 		return
 	}

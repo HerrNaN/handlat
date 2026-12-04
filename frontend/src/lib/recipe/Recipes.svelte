@@ -12,6 +12,7 @@
   import ListSkeleton from "../list/ListSkeleton.svelte";
   import { session } from "../user/session";
   import { cookbookQuery, cookbooksQuery } from "./api";
+  import Cookbooks from "./Cookbooks.svelte";
   import RecipeActions from "./RecipeActions.svelte";
 
   const chosenID = $derived(route.params.cookbookId);
@@ -24,6 +25,11 @@
   const pending = $derived(cookbookId ? collection.isPending : overview.isPending);
   const failed = $derived(cookbookId ? collection.isError : overview.isError);
   const recipes = $derived(collection.data?.recipes ?? []);
+  const title = $derived(
+    collection.data
+      ? (collection.data.name ?? $messages.cookbooks.defaultName)
+      : $messages.nav.recipes,
+  );
   const newRecipeURL = $derived(
     cookbookId
       ? p("/recipes/cookbooks/:cookbookId/new", { params: { cookbookId } })
@@ -31,74 +37,78 @@
   );
 </script>
 
-<article>
-  <PageHeader title={collection.data?.name ?? $messages.cookbooks.defaultName}>
-    {#snippet leading()}
-      <wa-button href={p("/recipes/cookbooks")} appearance="plain">
-        <wa-icon name="arrow-left" label={$messages.common.back}></wa-icon>
-      </wa-button>
-    {/snippet}
-    {#snippet actions()}
-      {#if !pending && !failed}
-        <wa-button href={newRecipeURL} appearance="plain">
-          <wa-icon name="plus" label={$messages.cookbooks.addRecipe}></wa-icon>
+{#if !cookbookId && overview.isSuccess}
+  <Cookbooks />
+{:else}
+  <article>
+    <PageHeader {title}>
+      {#snippet leading()}
+        <wa-button href={p("/recipes/cookbooks")} appearance="plain">
+          <wa-icon name="arrow-left" label={$messages.common.back}></wa-icon>
         </wa-button>
-      {/if}
-    {/snippet}
-  </PageHeader>
+      {/snippet}
+      {#snippet actions()}
+        {#if !pending && !failed}
+          <wa-button href={newRecipeURL} appearance="plain">
+            <wa-icon name="plus" label={$messages.cookbooks.addRecipe}></wa-icon>
+          </wa-button>
+        {/if}
+      {/snippet}
+    </PageHeader>
 
-  <div class="content">
-    {#if pending}
-      <ListSkeleton overview label={$messages.recipes.loading} />
-    {:else if failed}
-      <aside>
-        <wa-callout variant="danger" role="alert">
-          <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
-          {collection.error instanceof ApiError && collection.error.status === 404
-            ? $messages.cookbooks.unavailable
-            : $messages.recipes.loadFailed}
-        </wa-callout>
-        <wa-button onclick={() => (cookbookId ? collection.refetch() : overview.refetch())}
-          >{$messages.common.tryAgain}</wa-button
+    <div class="content">
+      {#if pending}
+        <ListSkeleton overview label={$messages.recipes.loading} />
+      {:else if failed}
+        <aside>
+          <wa-callout variant="danger" role="alert">
+            <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
+            {collection.error instanceof ApiError && collection.error.status === 404
+              ? $messages.cookbooks.unavailable
+              : $messages.recipes.loadFailed}
+          </wa-callout>
+          <wa-button onclick={() => (cookbookId ? collection.refetch() : overview.refetch())}
+            >{$messages.common.tryAgain}</wa-button
+          >
+        </aside>
+      {:else if recipes.length === 0}
+        <EmptyState
+          icon="kitchen-set"
+          heading={$messages.recipes.emptyTitle}
+          description={$messages.recipes.empty}
         >
-      </aside>
-    {:else if recipes.length === 0}
-      <EmptyState
-        icon="kitchen-set"
-        heading={$messages.recipes.emptyTitle}
-        description={$messages.recipes.empty}
-      >
-        <wa-button href={newRecipeURL} appearance="outlined">
-          <wa-icon slot="start" name="plus"></wa-icon>
-          {$messages.recipes.create}
-        </wa-button>
-      </EmptyState>
-    {:else}
-      <ul>
-        {#each recipes as recipe (recipe.id)}
-          <li>
-            <a href={p("/recipes/:recipeId", { params: { recipeId: recipe.id } })}>
-              <wa-icon name="kitchen-set" aria-hidden="true"></wa-icon>
-              <span>{recipe.name}</span>
-            </a>
-            {#if $session}
-              <RecipeActions
-                {recipe}
-                account={$session.id}
-                onEdit={() => {
-                  void navigate("/recipes/:recipeId", {
-                    params: { recipeId: recipe.id },
-                    search: { edit: true },
-                  });
-                }}
-              />
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    {/if}
-  </div>
-</article>
+          <wa-button href={newRecipeURL} appearance="outlined">
+            <wa-icon slot="start" name="plus"></wa-icon>
+            {$messages.recipes.create}
+          </wa-button>
+        </EmptyState>
+      {:else}
+        <ul>
+          {#each recipes as recipe (recipe.id)}
+            <li>
+              <a href={p("/recipes/:recipeId", { params: { recipeId: recipe.id } })}>
+                <wa-icon name="kitchen-set" aria-hidden="true"></wa-icon>
+                <span>{recipe.name}</span>
+              </a>
+              {#if $session}
+                <RecipeActions
+                  {recipe}
+                  account={$session.id}
+                  onEdit={() => {
+                    void navigate("/recipes/:recipeId", {
+                      params: { recipeId: recipe.id },
+                      search: { edit: true },
+                    });
+                  }}
+                />
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
+  </article>
+{/if}
 
 <style>
   article {

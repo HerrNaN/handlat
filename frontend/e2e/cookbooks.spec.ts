@@ -13,13 +13,8 @@ const createCookbook = async (page: Page, name: string) => {
 };
 const back = (page: Page) => page.getByRole("link", { name: "Back", exact: true }).click();
 
-test("opens the default cookbook and lets an invited member edit it and leave", async ({
-  page,
-  context,
-  browser,
-}) => {
-  test.setTimeout(60_000);
-  await context.credentials.install();
+const enableRecipes = async (page: Page) => {
+  await page.context().credentials.install();
   await page.goto("/recipes");
   await page.getByRole("button", { name: "Create Account" }).click();
   await expect(page).toHaveURL(/\/user$/);
@@ -29,19 +24,54 @@ test("opens the default cookbook and lets an invited member edit it and leave", 
   const enable = page.locator('wa-dialog[label="Enable recipes"]');
   await enable.getByText("I understand", { exact: true }).click();
   await enable.getByRole("button", { name: "Enable", exact: true }).click();
+};
+
+test("shows the new account's default cookbook in the overview before saving a recipe", async ({
+  page,
+}) => {
+  await enableRecipes(page);
+  await recipesTab(page).click();
+  await expect(page.getByRole("heading", { name: "My cookbook", exact: true })).toBeVisible();
+  await expect(page.getByText("No recipes yet")).toBeVisible();
+  await back(page);
+
+  const starter = page.getByRole("listitem").filter({ hasText: "My cookbook" });
+  await expect(starter.getByRole("link", { name: "My cookbook", exact: true })).toBeVisible();
+  await expect(starter).toContainText("Default");
+  await expect(starter).toContainText("Private");
+
+  await page.getByRole("button", { name: "Actions for My cookbook" }).click();
+  await page.getByRole("menuitem", { name: "Delete cookbook" }).click();
+  await page
+    .locator('wa-dialog[label="Delete cookbook"]')
+    .getByRole("button", { name: "Delete cookbook" })
+    .click();
+  await expect(page.getByText("No cookbooks yet")).toBeVisible();
+
+  await recipesTab(page).click();
+  await expect(page.getByRole("heading", { name: "Cookbooks", exact: true })).toBeVisible();
+  await expect(page.getByText("No cookbooks yet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "New cookbook" })).toBeVisible();
+  await expect(starter).toHaveCount(0);
+});
+
+test("opens the default cookbook and lets an invited member edit it and leave", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(60_000);
+  await enableRecipes(page);
 
   await recipesTab(page).click();
   await expect(page.getByRole("heading", { name: "My cookbook" })).toBeVisible();
   await back(page);
   await expect(page.getByRole("heading", { name: "Cookbooks", exact: true })).toBeVisible();
 
-  await createCookbook(page, "Home");
-  await back(page);
-  const homeRow = page.getByRole("listitem").filter({ hasText: "Home" });
-  await expect(homeRow).toContainText("Default");
+  const starter = page.getByRole("listitem").filter({ hasText: "My cookbook" });
+  await expect(starter).toContainText("Default");
   await createCookbook(page, "Family");
   await recipesTab(page).click();
-  await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My cookbook" })).toBeVisible();
   await back(page);
 
   const familyActions = page.getByRole("button", { name: "Actions for Family" });
@@ -49,7 +79,7 @@ test("opens the default cookbook and lets an invited member edit it and leave", 
   await page.getByRole("menuitem", { name: "Make default" }).click();
   const familyRow = page.getByRole("listitem").filter({ hasText: "Family" });
   await expect(familyRow).toContainText("Default");
-  await expect(homeRow).not.toContainText("Default");
+  await expect(starter).not.toContainText("Default");
   await recipesTab(page).click();
   await expect(page.getByRole("heading", { name: "Family", exact: true })).toBeVisible();
 

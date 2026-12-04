@@ -218,13 +218,16 @@ func (q *Queries) DeleteRecipe(ctx context.Context, arg DeleteRecipeParams) (int
 	return result.RowsAffected()
 }
 
-const enableRecipes = `-- name: EnableRecipes :exec
-UPDATE users SET recipes_enabled = 1 WHERE id = ?1
+const enableRecipes = `-- name: EnableRecipes :execrows
+UPDATE users SET recipes_enabled = 1 WHERE id = ?1 AND recipes_enabled = 0
 `
 
-func (q *Queries) EnableRecipes(ctx context.Context, userID []byte) error {
-	_, err := q.db.ExecContext(ctx, enableRecipes, userID)
-	return err
+func (q *Queries) EnableRecipes(ctx context.Context, userID []byte) (int64, error) {
+	result, err := q.db.ExecContext(ctx, enableRecipes, userID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const ensureDefaultCookbook = `-- name: EnsureDefaultCookbook :exec

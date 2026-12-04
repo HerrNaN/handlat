@@ -89,7 +89,8 @@ func TestSharedCookbooks(t *testing.T) {
 	}
 
 	request(owner, http.MethodPost, recipes+"/enable", "", http.StatusNoContent)
-	first := createBook(owner, "Home")
+
+	first := books + "/1"
 	second := createBook(owner, "Family")
 	third := createBook(owner, "Baking")
 	expectDefault(owner, first)

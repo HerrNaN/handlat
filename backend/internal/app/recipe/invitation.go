@@ -149,7 +149,7 @@ func (h *Handler) joinCookbook(r *http.Request) (int64, error) {
 		return 0, err
 	}
 
-	if err := q.EnableRecipes(ctx, user); err != nil {
+	if _, err := q.EnableRecipes(ctx, user); err != nil {
 		return 0, err
 	}
 
