@@ -280,6 +280,7 @@ func (q *Queries) ListItems(ctx context.Context, listID string) ([]Item, error) 
 
 const listLists = `-- name: ListLists :many
 SELECT lists.id, lists.name, count(items.id) AS item_count,
+    count(items.id) FILTER (WHERE items.checked_at IS NULL) AS unchecked_item_count,
     (SELECT count(*) FROM list_members WHERE list_id = lists.id) AS member_count,
     EXISTS (SELECT 1 FROM default_shopping_lists
         WHERE default_shopping_lists.list_id = lists.id AND default_shopping_lists.user_id = ?1) AS is_default
@@ -289,11 +290,12 @@ GROUP BY lists.id ORDER BY lists.created_at, lists.id
 `
 
 type ListListsRow struct {
-	ID          string
-	Name        string
-	ItemCount   int64
-	MemberCount int64
-	IsDefault   bool
+	ID                 string
+	Name               string
+	ItemCount          int64
+	UncheckedItemCount int64
+	MemberCount        int64
+	IsDefault          bool
 }
 
 func (q *Queries) ListLists(ctx context.Context, userID []byte) ([]ListListsRow, error) {
@@ -309,6 +311,7 @@ func (q *Queries) ListLists(ctx context.Context, userID []byte) ([]ListListsRow,
 			&i.ID,
 			&i.Name,
 			&i.ItemCount,
+			&i.UncheckedItemCount,
 			&i.MemberCount,
 			&i.IsDefault,
 		); err != nil {

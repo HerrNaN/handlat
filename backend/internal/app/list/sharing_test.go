@@ -113,7 +113,7 @@ func TestInvitationLifecycle(t *testing.T) {
 	summaries := f.request(http.MethodGet, "/lists", other, "")
 	require.JSONEq(
 		t,
-		`[{"id":"list","name":"Weekend","itemCount":0,"memberCount":2,"isDefault":true}]`,
+		`[{"id":"list","name":"Weekend","itemCount":0,"uncheckedItemCount":0,"memberCount":2,"isDefault":true}]`,
 		summaries.Body.String(),
 	)
 	// Every member can invite; expiry, invalid tokens and list deletion invalidate links.

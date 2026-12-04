@@ -15,7 +15,7 @@ const SummariesSchema = z.array(
   z.object({
     id: z.string(),
     name: z.string(),
-    itemCount: z.number().int(),
+    uncheckedItemCount: z.number().int().nonnegative(),
     memberCount: z.number().int().positive(),
     isDefault: z.boolean().default(false),
   }),

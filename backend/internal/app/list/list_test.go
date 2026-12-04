@@ -419,7 +419,7 @@ func TestListSummaries(t *testing.T) {
 		ID: "list", UserID: []byte("owner"), Name: "Groceries", Now: time.Now().Unix(),
 	}))
 
-	for _, item := range []struct{ id, text string }{{"milk", "Milk"}, {"bread", "Bread"}} {
+	for _, item := range []struct{ id, text string }{{"milk", "Milk"}, {"bread", "Bread"}, {"eggs", "Eggs"}} {
 		require.NoError(t, q.AddItem(t.Context(), listdb.AddItemParams{
 			ID:         item.id,
 			ListID:     "list",
@@ -433,20 +433,39 @@ func TestListSummaries(t *testing.T) {
 		ID: "milk", ListID: "list", Now: time.Now().Unix(),
 	}))
 
-	req := httptest.NewRequest(http.MethodGet, "/lists", nil)
-	req.AddCookie(&http.Cookie{Name: "laga_session", Value: f.owner})
+	readSummary := func() listapi.Summary {
+		t.Helper()
 
-	response := httptest.NewRecorder()
+		response := f.request(http.MethodGet, "/lists", f.owner, "")
+		require.Equal(t, http.StatusOK, response.Code)
 
-	f.handler.ServeHTTP(response, req)
+		var summaries []listapi.Summary
+		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &summaries))
+		require.Len(t, summaries, 1)
+		require.Equal(t, "list", summaries[0].ID)
+		require.Equal(t, "Groceries", summaries[0].Name)
+		require.EqualValues(t, 2, summaries[0].ItemCount)
+
+		return summaries[0]
+	}
+
+	require.EqualValues(t, 2, readSummary().UncheckedItemCount)
+
+	for _, id := range []string{"bread", "eggs"} {
+		response := f.request(
+			http.MethodPatch,
+			"/lists/list/items/"+id,
+			f.owner,
+			`{"checked":true}`,
+		)
+		require.Equal(t, http.StatusOK, response.Code)
+	}
+
+	require.Zero(t, readSummary().UncheckedItemCount)
+
+	response := f.request(http.MethodPatch, "/lists/list/items/bread", f.owner, `{"checked":false}`)
 	require.Equal(t, http.StatusOK, response.Code)
-
-	var summaries []listapi.Summary
-	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &summaries))
-	require.Len(t, summaries, 1)
-	require.Equal(t, "list", summaries[0].ID)
-	require.Equal(t, "Groceries", summaries[0].Name)
-	require.EqualValues(t, 1, summaries[0].ItemCount)
+	require.EqualValues(t, 1, readSummary().UncheckedItemCount)
 }
 
 func TestItemQuantities(t *testing.T) {

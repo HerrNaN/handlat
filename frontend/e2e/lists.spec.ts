@@ -109,6 +109,41 @@ test("creates a list, adds an item, and keeps its checked state after reload", a
   await expect(editor.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Milk");
 });
 
+test("shows only unchecked items in the lists overview", async ({ page, context }) => {
+  await context.credentials.install();
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Create Account" }).click();
+  await expect(page).toHaveURL(/\/user$/);
+  await page.goto("/lists");
+  await page.getByRole("button", { name: "New list", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Shopping List", exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Add item", exact: true }).click();
+  const input = page.getByRole("textbox", { name: "Add item", exact: true });
+  await input.fill("Milk");
+  await input.press("Enter");
+  await expect(input).toHaveValue("");
+  await input.press("Escape");
+  const milk = page.getByRole("checkbox", { name: "Milk", exact: true });
+  await expect(milk).toBeVisible();
+
+  const back = page.getByRole("button", { name: "Back", exact: true });
+  const list = page.getByRole("link", { name: /^Shopping List/ });
+  const count = list.locator(".count");
+  await back.click();
+  await expect(count).toHaveText("1");
+  await list.click();
+  await milk.click();
+  await expect(milk).toBeChecked();
+  await back.click();
+  await expect(count).toHaveText("0");
+  await list.click();
+  await milk.click();
+  await expect(milk).not.toBeChecked();
+  await back.click();
+  await expect(count).toHaveText("1");
+});
+
 test("deletes a list from its actions menu only after confirmation", async ({ page, context }) => {
   await context.credentials.install();
   await page.goto("/login");
