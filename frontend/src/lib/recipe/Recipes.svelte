@@ -30,7 +30,7 @@
 <article>
   <PageHeader {title}>
     {#snippet leading()}
-      <wa-button href={p("/recipes")} appearance="plain">
+      <wa-button appearance="plain" onclick={() => navigate("/recipes")}>
         <wa-icon name="arrow-left" label={$messages.common.back}></wa-icon>
       </wa-button>
     {/snippet}

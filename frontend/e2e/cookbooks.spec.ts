@@ -11,7 +11,7 @@ const createCookbook = async (page: Page, name: string) => {
   await dialog.getByRole("button", { name: "Create cookbook" }).click();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 };
-const back = (page: Page) => page.getByRole("link", { name: "Back", exact: true }).click();
+const back = (page: Page) => page.getByRole("button", { name: "Back", exact: true }).click();
 
 const enableRecipes = async (page: Page) => {
   await page.context().credentials.install();
@@ -33,7 +33,15 @@ test("opens the sole cookbook from Recipes and keeps the empty overview usable",
   await recipesTab(page).click();
   await expect(page.getByRole("heading", { name: "My cookbook", exact: true })).toBeVisible();
   await expect(page.getByText("No recipes yet")).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(window, "cookbookBackDocument", { value: true });
+  });
   await back(page);
+  await expect(page).toHaveURL(/\/recipes$/);
+  await expect(page.getByRole("heading", { name: "Cookbooks", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => Reflect.get(window, "cookbookBackDocument") === true)).toBe(
+    true,
+  );
 
   const starter = page.getByRole("listitem").filter({ hasText: "My cookbook" });
   await expect(starter.getByRole("link", { name: "My cookbook", exact: true })).toBeVisible();
