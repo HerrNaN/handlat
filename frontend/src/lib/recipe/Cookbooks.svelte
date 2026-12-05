@@ -137,8 +137,17 @@
                     <wa-icon name="ellipsis-vertical" label={$messages.recipes.actionsFor(name)}
                     ></wa-icon>
                   </wa-button>
-                  <wa-dropdown-item value="share">{$messages.cookbooks.share}</wa-dropdown-item>
+                  <wa-dropdown-item value="share">
+                    <wa-icon slot="icon" name="share-nodes" aria-hidden="true"></wa-icon>
+                    {$messages.cookbooks.share}
+                  </wa-dropdown-item>
                   <wa-dropdown-item value="leave" variant="danger">
+                    <wa-icon
+                      slot="icon"
+                      name={cookbook.shared ? "arrow-right-from-bracket" : "trash-can"}
+                      variant="solid"
+                      aria-hidden="true"
+                    ></wa-icon>
                     {cookbook.shared ? $messages.cookbooks.leave : $messages.cookbooks.delete}
                   </wa-dropdown-item>
                 </wa-dropdown>

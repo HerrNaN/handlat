@@ -44,7 +44,9 @@ test("opens the sole cookbook from Recipes and keeps the empty overview usable",
   await expect(starter.getByRole("link", { name: "My cookbook", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Actions for My cookbook" }).click();
-  await page.getByRole("menuitem", { name: "Delete cookbook" }).click();
+  const deleteAction = page.getByRole("menuitem", { name: "Delete cookbook", exact: true });
+  await expect(deleteAction.locator('wa-icon[slot="icon"][name="trash-can"]')).toBeVisible();
+  await deleteAction.click();
   await page
     .locator('wa-dialog[label="Delete cookbook"]')
     .getByRole("button", { name: "Delete cookbook" })
@@ -98,7 +100,9 @@ test("opens the overview with multiple cookbooks and marks a cookbook shared aft
     Object.defineProperty(navigator, "share", { value: undefined, configurable: true }),
   );
   await familyActions.click();
-  await page.getByRole("menuitem", { name: "Share cookbook" }).click();
+  const shareAction = page.getByRole("menuitem", { name: "Share cookbook", exact: true });
+  await expect(shareAction.locator('wa-icon[slot="icon"][name="share-nodes"]')).toBeVisible();
+  await shareAction.click();
   const sharing = page.locator('wa-dialog[label="Share cookbook"]');
   const link = sharing.getByRole("textbox", { name: "Invitation link" });
   await expect(link).toBeVisible();
@@ -138,7 +142,11 @@ test("opens the overview with multiple cookbooks and marks a cookbook shared aft
     ).toHaveCount(0);
 
     await guest.getByRole("button", { name: "Actions for Family" }).click();
-    await guest.getByRole("menuitem", { name: "Leave cookbook" }).click();
+    const leaveAction = guest.getByRole("menuitem", { name: "Leave cookbook", exact: true });
+    await expect(
+      leaveAction.locator('wa-icon[slot="icon"][name="arrow-right-from-bracket"]'),
+    ).toBeVisible();
+    await leaveAction.click();
     await guest
       .locator('wa-dialog[label="Leave cookbook"]')
       .getByRole("button", { name: "Leave cookbook" })
