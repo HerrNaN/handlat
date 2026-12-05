@@ -4,6 +4,17 @@
 
 package db
 
+type CookbookInvitation struct {
+	TokenHash  []byte
+	CookbookID int64
+	ExpiresAt  int64
+}
+
+type CookbookMember struct {
+	CookbookID int64
+	UserID     []byte
+}
+
 type Credential struct {
 	ID     []byte
 	UserID []byte
@@ -104,8 +115,8 @@ type Recipe struct {
 }
 
 type RecipeCollection struct {
-	ID     int64
-	UserID []byte
+	ID   int64
+	Name *string
 }
 
 type RecipeIngredient struct {

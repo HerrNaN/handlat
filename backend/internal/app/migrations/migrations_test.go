@@ -46,6 +46,14 @@ func TestUpAndDown(t *testing.T) {
 		assert.True(t, exists, "missing migrated table %s", table)
 	}
 
+	var hasCookbookDefaults bool
+
+	err = db.QueryRowContext(ctx, `
+		SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'default_cookbooks')
+	`).Scan(&hasCookbookDefaults)
+	require.NoError(t, err)
+	assert.False(t, hasCookbookDefaults)
+
 	err = goose.DownTo(db, ".", 0)
 
 	require.NoError(t, err)

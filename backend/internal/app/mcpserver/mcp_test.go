@@ -103,7 +103,7 @@ func (f *fixture) handler(issuer string, enabled bool) http.Handler {
 	root, browser, operations := http.NewServeMux(), http.NewServeMux(), http.NewServeMux()
 	identity := func(next http.Handler) http.Handler { return next }
 	list.New(f.db, slog.New(slog.DiscardHandler)).Register(operations, identity)
-	recipe.New(f.db, slog.New(slog.DiscardHandler)).Register(operations, identity)
+	recipe.New(f.db, slog.New(slog.DiscardHandler)).RegisterPrivate(operations, identity)
 
 	handler := mcpserver.New(f.db, slog.New(slog.DiscardHandler), f.auth, issuer, enabled)
 	if f.metadata != nil {
@@ -669,6 +669,50 @@ func TestMCPMembershipAndRecipePermissions(t *testing.T) {
 	f.exec("DELETE FROM list_members WHERE list_id = 'family' AND user_id = ?", f.user)
 	f.call(token, "get_shopping_list", `{"listId":"family"}`, true)
 	assert.Contains(t, f.call(token, "get_recipe", `{"recipeId":"`+recipeID+`"}`, false), "Cake")
+}
+
+func TestMCPRecipeCreationWithMultipleCookbooks(t *testing.T) {
+	f := newFixture(t)
+	token := f.decodeTokens(f.token(f.server, codeForm(f.approve()))).Access
+	f.call(token, "enable_recipes", "{}", false)
+
+	const (
+		sharedID    = "68a96b78-b9c6-4fee-a942-8f5184d78b50"
+		privateID   = "53ee1a5f-2fe0-4640-b15e-cee8f340683c"
+		ambiguousID = "069f0ad3-493d-4e6b-b5c4-3fe0c2e27e69"
+	)
+
+	draft := func(id, name string) string {
+		return `{"id":"` + id + `","name":"` + name + `","portions":3,"ingredients":[{"name":"Flour"}]}`
+	}
+
+	f.call(token, "create_recipe", draft(sharedID, "Shared cake"), false)
+	f.exec("INSERT INTO cookbook_members (cookbook_id, user_id) VALUES (1, ?)", []byte("other"))
+	f.call(token, "get_recipe", `{"recipeId":"`+sharedID+`"}`, true)
+	assert.NotContains(t, f.call(token, "list_recipes", "{}", false), "Shared cake")
+
+	// Creation uses a new private cookbook when every existing cookbook is shared.
+	f.call(token, "create_recipe", draft(privateID, "Private bread"), false)
+	assert.Contains(
+		t,
+		f.call(token, "get_recipe", `{"recipeId":"`+privateID+`"}`, false),
+		"Private bread",
+	)
+
+	f.exec("INSERT INTO recipe_collections (id, name) VALUES (3, 'Baking')")
+	f.exec("INSERT INTO cookbook_members (cookbook_id, user_id) VALUES (3, ?)", f.user)
+
+	response := f.rpc(f.server, token, "tools/call",
+		`{"name":"create_recipe","arguments":`+draft(ambiguousID, "Cake")+`}`)
+	require.Equal(t, http.StatusOK, response.Code)
+	assert.Contains(t, response.Body.String(), `"isError":true`)
+	assert.Contains(t, response.Body.String(), "multiple private cookbooks")
+	f.call(token, "get_recipe", `{"recipeId":"`+ambiguousID+`"}`, true)
+	assert.Contains(
+		t,
+		f.call(token, "create_recipe", draft(privateID, "Changed"), false),
+		"Private bread",
+	)
 }
 
 func TestShoppingListToolsValidateDepartment(t *testing.T) {

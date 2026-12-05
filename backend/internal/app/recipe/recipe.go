@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -24,7 +25,11 @@ const (
 	maxPortions    = 1<<53 - 1
 )
 
-var errDisabled = errors.New("recipes experiment is disabled")
+var (
+	errDisabled                 = errors.New("recipes experiment is disabled")
+	errCookbookRequired         = errors.New("recipe creation requires a cookbook")
+	errMultiplePrivateCookbooks = errors.New("multiple private cookbooks are available")
+)
 
 type ingredient struct {
 	Name   string     `json:"name"`
@@ -34,6 +39,7 @@ type ingredient struct {
 
 type recipe struct {
 	ID          string       `json:"id,omitempty"`
+	CookbookID  string       `json:"cookbookId,omitempty"`
 	Name        string       `json:"name"`
 	Portions    int64        `json:"portions"`
 	Ingredients []ingredient `json:"ingredients"`
@@ -55,19 +61,51 @@ func New(conn *sql.DB, log *slog.Logger) *Handler {
 }
 
 func (h *Handler) Register(mux *http.ServeMux, requireSession func(http.Handler) http.Handler) {
+	h.registerRecipes(mux, requireSession, 0)
+	h.registerCookbooks(mux, requireSession)
+}
+
+// RegisterPrivate preserves the scope of existing MCP grants.
+func (h *Handler) RegisterPrivate(
+	mux *http.ServeMux,
+	requireSession func(http.Handler) http.Handler,
+) {
+	h.registerRecipes(mux, requireSession, 1)
+}
+
+func (h *Handler) registerRecipes(
+	mux *http.ServeMux,
+	requireSession func(http.Handler) http.Handler,
+	privateOnly int64,
+) {
 	routes := http.NewServeMux()
-	routes.HandleFunc("GET /recipes", h.index)
+	routes.HandleFunc(
+		"GET /recipes",
+		func(w http.ResponseWriter, r *http.Request) { h.index(w, r, privateOnly) },
+	)
 	routes.HandleFunc("POST /recipes/enable", h.enable)
-	routes.HandleFunc("POST /recipes", h.save)
-	routes.HandleFunc("GET /recipes/{id}", h.get)
-	routes.HandleFunc("PUT /recipes/{id}", h.save)
-	routes.HandleFunc("DELETE /recipes/{id}", h.delete)
+	routes.HandleFunc(
+		"POST /recipes",
+		func(w http.ResponseWriter, r *http.Request) { h.save(w, r, privateOnly) },
+	)
+	routes.HandleFunc(
+		"GET /recipes/{id}",
+		func(w http.ResponseWriter, r *http.Request) { h.get(w, r, privateOnly) },
+	)
+	routes.HandleFunc(
+		"PUT /recipes/{id}",
+		func(w http.ResponseWriter, r *http.Request) { h.save(w, r, privateOnly) },
+	)
+	routes.HandleFunc(
+		"DELETE /recipes/{id}",
+		func(w http.ResponseWriter, r *http.Request) { h.delete(w, r, privateOnly) },
+	)
 	protected := requireSession(routes)
 	mux.Handle("/recipes", protected)
 	mux.Handle("/recipes/", protected)
 }
 
-func (h *Handler) index(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) index(w http.ResponseWriter, r *http.Request, privateOnly int64) {
 	ctx := r.Context()
 	user := auth.UserID(ctx)
 
@@ -83,7 +121,9 @@ func (h *Handler) index(w http.ResponseWriter, r *http.Request) {
 	}{Enabled: enabled == 1, Recipes: []summary{}}
 
 	if result.Enabled {
-		rows, err := h.queries.ListRecipes(ctx, user)
+		rows, err := h.queries.ListAccessibleRecipes(ctx, db.ListAccessibleRecipesParams{
+			UserID: user, PrivateOnly: privateOnly,
+		})
 		if err != nil {
 			h.fail(w, err)
 			return
@@ -98,7 +138,33 @@ func (h *Handler) index(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) enable(w http.ResponseWriter, r *http.Request) {
-	if err := h.queries.EnableRecipes(r.Context(), auth.UserID(r.Context())); err != nil {
+	ctx := r.Context()
+
+	tx, err := h.conn.BeginTx(ctx, nil)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	defer h.rollback(tx)
+
+	q := h.queries.WithTx(tx)
+	user := auth.UserID(ctx)
+
+	changed, err := q.EnableRecipes(ctx, user)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+
+	// Only the first opt-in creates a cookbook. Repeated requests must respect deletion.
+	if changed != 0 {
+		if _, err := insertCookbook(ctx, q, nil, user); err != nil {
+			h.fail(w, err)
+			return
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
 		h.fail(w, err)
 		return
 	}
@@ -106,8 +172,17 @@ func (h *Handler) enable(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func load(ctx context.Context, q *db.Queries, id string, user []byte) (recipe, error) {
-	rows, err := q.GetRecipe(ctx, db.GetRecipeParams{ID: id, UserID: user})
+func load(
+	ctx context.Context,
+	q *db.Queries,
+	id string,
+	user []byte,
+	privateOnly int64,
+) (recipe, error) {
+	rows, err := q.GetRecipe(
+		ctx,
+		db.GetRecipeParams{ID: id, UserID: user, PrivateOnly: privateOnly},
+	)
 	if err != nil {
 		return recipe{}, err
 	}
@@ -122,6 +197,10 @@ func load(ctx context.Context, q *db.Queries, id string, user []byte) (recipe, e
 		ID: first.ID, Name: first.Name, Portions: first.Portions,
 		Ingredients: make([]ingredient, 0, len(rows)),
 	}
+	if privateOnly == 0 {
+		result.CookbookID = strconv.FormatInt(first.CollectionID, 10)
+	}
+
 	for _, row := range rows {
 		if row.IngredientName != nil {
 			result.Ingredients = append(result.Ingredients, ingredient{
@@ -133,8 +212,14 @@ func load(ctx context.Context, q *db.Queries, id string, user []byte) (recipe, e
 	return result, nil
 }
 
-func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
-	result, err := load(r.Context(), h.queries, r.PathValue("id"), auth.UserID(r.Context()))
+func (h *Handler) get(w http.ResponseWriter, r *http.Request, privateOnly int64) {
+	result, err := load(
+		r.Context(),
+		h.queries,
+		r.PathValue("id"),
+		auth.UserID(r.Context()),
+		privateOnly,
+	)
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -181,16 +266,16 @@ func readRecipe(w http.ResponseWriter, r *http.Request) (recipe, bool) {
 	return value, true
 }
 
-func (h *Handler) save(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) save(w http.ResponseWriter, r *http.Request, privateOnly int64) {
 	value, ok := readRecipe(w, r)
-	if !ok {
+	if !ok || value.CookbookID != "" && (r.Method != http.MethodPost || privateOnly != 0) {
 		util.WriteAPIError(w, http.StatusBadRequest, "invalid_recipe", nil)
 		return
 	}
 
 	created := r.Method == http.MethodPost
 
-	result, err := h.store(r.Context(), value, created)
+	result, err := h.store(r.Context(), value, created, privateOnly)
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -204,22 +289,25 @@ func (h *Handler) save(w http.ResponseWriter, r *http.Request) {
 	h.respond(w, status, result)
 }
 
-func (h *Handler) store(ctx context.Context, value recipe, create bool) (recipe, error) {
+func (h *Handler) store(
+	ctx context.Context,
+	value recipe,
+	create bool,
+	privateOnly int64,
+) (recipe, error) {
 	tx, err := h.conn.BeginTx(ctx, nil)
 	if err != nil {
 		return recipe{}, err
 	}
 
-	defer func() {
-		if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
-			h.log.Error("Roll back recipe transaction", "error", err)
-		}
-	}()
+	defer h.rollback(tx)
 
 	q := h.queries.WithTx(tx)
 
 	user := auth.UserID(ctx)
 	writeIngredients := true
+
+	var collectionID int64
 
 	if create {
 		enabled, err := q.RecipesEnabled(ctx, user)
@@ -231,12 +319,29 @@ func (h *Handler) store(ctx context.Context, value recipe, create bool) (recipe,
 			return recipe{}, errDisabled
 		}
 
-		if err := q.EnsureCollection(ctx, user); err != nil {
+		// An MCP retry for an existing private recipe needs no destination.
+		if privateOnly != 0 {
+			existing, err := load(ctx, q, value.ID, user, privateOnly)
+			if err == nil {
+				return existing, tx.Commit()
+			}
+
+			if !errors.Is(err, sql.ErrNoRows) {
+				return recipe{}, err
+			}
+		}
+
+		collectionID, err = resolveCookbook(ctx, q, value.CookbookID, user, privateOnly)
+		if err != nil {
 			return recipe{}, err
 		}
 
 		rows, err := q.CreateRecipe(ctx, db.CreateRecipeParams{
-			ID: value.ID, UserID: user, Name: value.Name, Portions: value.Portions,
+			ID:         value.ID,
+			UserID:     user,
+			Name:       value.Name,
+			Portions:   value.Portions,
+			CookbookID: collectionID,
 		})
 		if err != nil {
 			return recipe{}, err
@@ -245,7 +350,11 @@ func (h *Handler) store(ctx context.Context, value recipe, create bool) (recipe,
 		writeIngredients = rows != 0
 	} else {
 		rows, err := q.UpdateRecipe(ctx, db.UpdateRecipeParams{
-			ID: value.ID, UserID: user, Name: value.Name, Portions: value.Portions,
+			ID:          value.ID,
+			UserID:      user,
+			Name:        value.Name,
+			Portions:    value.Portions,
+			PrivateOnly: privateOnly,
 		})
 		if err != nil {
 			return recipe{}, err
@@ -271,17 +380,22 @@ func (h *Handler) store(ctx context.Context, value recipe, create bool) (recipe,
 		}
 	}
 
-	result, err := load(ctx, q, value.ID, user)
+	result, err := load(ctx, q, value.ID, user, privateOnly)
 	if err != nil {
 		return recipe{}, err
+	}
+
+	if create && !writeIngredients && privateOnly == 0 &&
+		result.CookbookID != strconv.FormatInt(collectionID, 10) {
+		return recipe{}, sql.ErrNoRows
 	}
 
 	return result, tx.Commit()
 }
 
-func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) delete(w http.ResponseWriter, r *http.Request, privateOnly int64) {
 	rows, err := h.queries.DeleteRecipe(r.Context(), db.DeleteRecipeParams{
-		ID: r.PathValue("id"), UserID: auth.UserID(r.Context()),
+		ID: r.PathValue("id"), UserID: auth.UserID(r.Context()), PrivateOnly: privateOnly,
 	})
 	if err != nil {
 		h.fail(w, err)
@@ -310,6 +424,10 @@ func (h *Handler) fail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		util.WriteAPIError(w, http.StatusNotFound, "recipe_unavailable", nil)
+	case errors.Is(err, errCookbookRequired):
+		util.WriteAPIError(w, http.StatusBadRequest, "cookbook_required", nil)
+	case errors.Is(err, errMultiplePrivateCookbooks):
+		util.WriteAPIError(w, http.StatusConflict, "multiple_private_cookbooks", nil)
 	case errors.Is(err, errDisabled):
 		util.WriteAPIError(w, http.StatusForbidden, "recipes_disabled", nil)
 	default:

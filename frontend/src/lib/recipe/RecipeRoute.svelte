@@ -4,8 +4,12 @@
   import RecipePage from "./RecipePage.svelte";
 </script>
 
-{#if $session && route.params.recipeId}
-  {#key `${$session.id}:${route.params.recipeId}`}
-    <RecipePage id={route.params.recipeId} account={$session.id} />
-  {/key}
+{#if $session}
+  {@const cookbookId = route.params.cookbookId}
+  {@const id = cookbookId ? "new" : route.params.recipeId}
+  {#if id}
+    {#key `${$session.id}:${id}:${cookbookId ?? ""}`}
+      <RecipePage {id} account={$session.id} selectedID={cookbookId} />
+    {/key}
+  {/if}
 {/if}

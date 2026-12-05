@@ -61,7 +61,7 @@ func Run(ctx context.Context, log *slog.Logger, cfg Config) error {
 		// The MCP bearer token already authenticates requests to these routes.
 		skipSessionCheck := func(next http.Handler) http.Handler { return next }
 		listHandler.Register(mcpOperations, skipSessionCheck)
-		recipeHandler.Register(mcpOperations, skipSessionCheck)
+		recipeHandler.RegisterPrivate(mcpOperations, skipSessionCheck)
 	}
 
 	mcpserver.New(db, log, authHandler, cfg.WebAuthnOrigin, cfg.MCPEnabled).

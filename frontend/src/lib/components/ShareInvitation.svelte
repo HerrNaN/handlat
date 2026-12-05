@@ -2,20 +2,20 @@
   import WaDialog from "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import type { Snippet } from "svelte";
 
-  import { p } from "../../router";
   import { messages } from "../i18n";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
 
   import { errorMessage } from "../i18n/errors";
-  import { createInvitation } from "./api";
 
   const {
-    listID,
+    createLink,
+    label,
     name,
     children,
   }: {
-    listID: string;
+    createLink: () => Promise<string>;
+    label: string;
     name: string;
     children: Snippet<[() => Promise<void>]>;
   } = $props();
@@ -62,9 +62,7 @@
     shareError = undefined;
     copied = false;
     try {
-      const invite = await createInvitation(listID);
-      link = new URL(p("/invitations/:token", { params: { token: invite.token } }), location.origin)
-        .href;
+      link = new URL(await createLink(), location.origin).href;
       if (navigator.share) {
         try {
           await navigator.share(shareData());
@@ -100,7 +98,7 @@
 
 {@render children(share)}
 
-<wa-dialog bind:this={dialog} label={$messages.invitations.shareList} light-dismiss>
+<wa-dialog bind:this={dialog} {label} light-dismiss>
   {#if link}
     <p>{$messages.invitations.shareDescription}</p>
     <input
