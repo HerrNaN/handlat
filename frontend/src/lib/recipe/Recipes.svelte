@@ -4,27 +4,40 @@
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
 
-  import { navigate, p } from "../../router";
+  import { navigate, p, route } from "../../router";
+  import { ApiError } from "../api";
   import PageHeader from "../components/PageHeader.svelte";
   import { messages } from "../i18n";
   import EmptyState from "../list/EmptyState.svelte";
   import ListSkeleton from "../list/ListSkeleton.svelte";
   import { session } from "../user/session";
-  import { recipeCollectionQuery } from "./api";
+  import { cookbookQuery } from "./api";
   import RecipeActions from "./RecipeActions.svelte";
 
-  const newRecipeURL = p("/recipes/:recipeId", { params: { recipeId: "new" } });
-  const collection = createQuery(() => recipeCollectionQuery($session?.id));
+  const cookbookId = $derived(route.params.cookbookId ?? "");
+  const collection = createQuery(() => cookbookQuery($session?.id, cookbookId));
+  const recipes = $derived(collection.data?.recipes ?? []);
+  const title = $derived(
+    collection.data
+      ? (collection.data.name ?? $messages.cookbooks.starterName)
+      : $messages.nav.recipes,
+  );
+  const newRecipeURL = $derived(
+    p("/recipes/cookbooks/:cookbookId/new", { params: { cookbookId } }),
+  );
 </script>
 
 <article>
-  <PageHeader
-    title={collection.data?.enabled ? $messages.recipes.collection : $messages.nav.recipes}
-  >
+  <PageHeader {title}>
+    {#snippet leading()}
+      <wa-button href={p("/recipes")} appearance="plain">
+        <wa-icon name="arrow-left" label={$messages.common.back}></wa-icon>
+      </wa-button>
+    {/snippet}
     {#snippet actions()}
-      {#if collection.data?.enabled}
+      {#if collection.isSuccess}
         <wa-button href={newRecipeURL} appearance="plain">
-          <wa-icon name="plus" label={$messages.recipes.newRecipe}></wa-icon>
+          <wa-icon name="plus" label={$messages.cookbooks.addRecipe}></wa-icon>
         </wa-button>
       {/if}
     {/snippet}
@@ -37,11 +50,13 @@
       <aside>
         <wa-callout variant="danger" role="alert">
           <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
-          {$messages.recipes.loadFailed}
+          {collection.error instanceof ApiError && collection.error.status === 404
+            ? $messages.cookbooks.unavailable
+            : $messages.recipes.loadFailed}
         </wa-callout>
         <wa-button onclick={() => collection.refetch()}>{$messages.common.tryAgain}</wa-button>
       </aside>
-    {:else if collection.data.enabled && collection.data.recipes.length === 0}
+    {:else if recipes.length === 0}
       <EmptyState
         icon="kitchen-set"
         heading={$messages.recipes.emptyTitle}
@@ -52,9 +67,9 @@
           {$messages.recipes.create}
         </wa-button>
       </EmptyState>
-    {:else if collection.data.enabled}
+    {:else}
       <ul>
-        {#each collection.data.recipes as recipe (recipe.id)}
+        {#each recipes as recipe (recipe.id)}
           <li>
             <a href={p("/recipes/:recipeId", { params: { recipeId: recipe.id } })}>
               <wa-icon name="kitchen-set" aria-hidden="true"></wa-icon>

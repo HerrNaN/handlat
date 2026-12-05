@@ -9,6 +9,21 @@ import (
 	"context"
 )
 
+const addCookbookMember = `-- name: AddCookbookMember :exec
+INSERT INTO cookbook_members (cookbook_id, user_id) VALUES (?1, ?2)
+ON CONFLICT DO NOTHING
+`
+
+type AddCookbookMemberParams struct {
+	CookbookID int64
+	UserID     []byte
+}
+
+func (q *Queries) AddCookbookMember(ctx context.Context, arg AddCookbookMemberParams) error {
+	_, err := q.db.ExecContext(ctx, addCookbookMember, arg.CookbookID, arg.UserID)
+	return err
+}
+
 const addRecipeIngredient = `-- name: AddRecipeIngredient :exec
 INSERT INTO recipe_ingredients (recipe_id, position, name, amount, unit)
 VALUES (?1, ?2, ?3, ?4, ?5)
@@ -42,25 +57,78 @@ func (q *Queries) ClearRecipeIngredients(ctx context.Context, recipeID string) e
 	return err
 }
 
-const createRecipe = `-- name: CreateRecipe :execrows
-INSERT INTO recipes (id, collection_id, name, portions)
-SELECT ?1, c.id, ?2, ?3
-FROM recipe_collections AS c WHERE c.user_id = ?4
-ON CONFLICT (id) DO NOTHING
+const consumeCookbookInvitation = `-- name: ConsumeCookbookInvitation :one
+DELETE FROM cookbook_invitations WHERE token_hash = ?1 AND expires_at > ?2
+RETURNING cookbook_id
 `
 
-type CreateRecipeParams struct {
-	ID       string
-	Name     string
-	Portions int64
-	UserID   []byte
+type ConsumeCookbookInvitationParams struct {
+	TokenHash []byte
+	Now       int64
 }
 
-func (q *Queries) CreateRecipe(ctx context.Context, arg CreateRecipeParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, createRecipe,
-		arg.ID,
-		arg.Name,
-		arg.Portions,
+func (q *Queries) ConsumeCookbookInvitation(ctx context.Context, arg ConsumeCookbookInvitationParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, consumeCookbookInvitation, arg.TokenHash, arg.Now)
+	var cookbook_id int64
+	err := row.Scan(&cookbook_id)
+	return cookbook_id, err
+}
+
+const cookbooks = `-- name: Cookbooks :many
+SELECT c.id, c.name, CAST(EXISTS(
+    SELECT 1 FROM cookbook_members other WHERE other.cookbook_id = c.id AND other.user_id <> m.user_id
+) AS INTEGER) AS shared
+FROM cookbook_members m JOIN recipe_collections c ON c.id = m.cookbook_id
+WHERE m.user_id = ?1 ORDER BY c.id
+`
+
+type CookbooksRow struct {
+	ID     int64
+	Name   *string
+	Shared int64
+}
+
+func (q *Queries) Cookbooks(ctx context.Context, userID []byte) ([]CookbooksRow, error) {
+	rows, err := q.db.QueryContext(ctx, cookbooks, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CookbooksRow
+	for rows.Next() {
+		var i CookbooksRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Shared); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const createCookbookInvitation = `-- name: CreateCookbookInvitation :execrows
+INSERT INTO cookbook_invitations (token_hash, cookbook_id, expires_at)
+SELECT ?1, m.cookbook_id, ?2 FROM cookbook_members m
+WHERE m.cookbook_id = ?3 AND m.user_id = ?4
+`
+
+type CreateCookbookInvitationParams struct {
+	TokenHash  []byte
+	ExpiresAt  int64
+	CookbookID int64
+	UserID     []byte
+}
+
+func (q *Queries) CreateCookbookInvitation(ctx context.Context, arg CreateCookbookInvitationParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, createCookbookInvitation,
+		arg.TokenHash,
+		arg.ExpiresAt,
+		arg.CookbookID,
 		arg.UserID,
 	)
 	if err != nil {
@@ -69,59 +137,137 @@ func (q *Queries) CreateRecipe(ctx context.Context, arg CreateRecipeParams) (int
 	return result.RowsAffected()
 }
 
-const deleteRecipe = `-- name: DeleteRecipe :execrows
-DELETE FROM recipes
-WHERE recipes.id = ?1 AND recipes.collection_id = (SELECT c.id FROM recipe_collections AS c WHERE c.user_id = ?2)
+const createRecipe = `-- name: CreateRecipe :execrows
+INSERT INTO recipes (id, collection_id, name, portions)
+SELECT ?1, cookbook_id, ?2, ?3 FROM cookbook_members
+WHERE cookbook_id = ?4 AND user_id = ?5
+ON CONFLICT (id) DO NOTHING
 `
 
-type DeleteRecipeParams struct {
-	ID     string
-	UserID []byte
+type CreateRecipeParams struct {
+	ID         string
+	Name       string
+	Portions   int64
+	CookbookID int64
+	UserID     []byte
 }
 
-func (q *Queries) DeleteRecipe(ctx context.Context, arg DeleteRecipeParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, deleteRecipe, arg.ID, arg.UserID)
+func (q *Queries) CreateRecipe(ctx context.Context, arg CreateRecipeParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, createRecipe,
+		arg.ID,
+		arg.Name,
+		arg.Portions,
+		arg.CookbookID,
+		arg.UserID,
+	)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected()
 }
 
-const enableRecipes = `-- name: EnableRecipes :exec
-UPDATE users SET recipes_enabled = 1 WHERE id = ?1
+const deleteEmptyCookbook = `-- name: DeleteEmptyCookbook :exec
+DELETE FROM recipe_collections WHERE id = ?1
+AND NOT EXISTS (SELECT 1 FROM cookbook_members WHERE cookbook_id = ?1)
 `
 
-func (q *Queries) EnableRecipes(ctx context.Context, userID []byte) error {
-	_, err := q.db.ExecContext(ctx, enableRecipes, userID)
+func (q *Queries) DeleteEmptyCookbook(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, deleteEmptyCookbook, id)
 	return err
 }
 
-const ensureCollection = `-- name: EnsureCollection :exec
-INSERT INTO recipe_collections (user_id) VALUES (?1)
-ON CONFLICT (user_id) DO NOTHING
+const deleteRecipe = `-- name: DeleteRecipe :execrows
+DELETE FROM recipes WHERE id = ?1 AND collection_id IN (
+    SELECT m.cookbook_id FROM cookbook_members m WHERE m.user_id = ?2
+    AND (CAST(?3 AS INTEGER) = 0 OR NOT EXISTS (
+        SELECT 1 FROM cookbook_members other WHERE other.cookbook_id = m.cookbook_id AND other.user_id <> m.user_id
+    ))
+)
 `
 
-func (q *Queries) EnsureCollection(ctx context.Context, userID []byte) error {
-	_, err := q.db.ExecContext(ctx, ensureCollection, userID)
-	return err
+type DeleteRecipeParams struct {
+	ID          string
+	UserID      []byte
+	PrivateOnly int64
+}
+
+func (q *Queries) DeleteRecipe(ctx context.Context, arg DeleteRecipeParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteRecipe, arg.ID, arg.UserID, arg.PrivateOnly)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const enableRecipes = `-- name: EnableRecipes :execrows
+UPDATE users SET recipes_enabled = 1 WHERE id = ?1 AND recipes_enabled = 0
+`
+
+func (q *Queries) EnableRecipes(ctx context.Context, userID []byte) (int64, error) {
+	result, err := q.db.ExecContext(ctx, enableRecipes, userID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const getCookbook = `-- name: GetCookbook :one
+SELECT c.id, c.name FROM recipe_collections c
+JOIN cookbook_members m ON m.cookbook_id = c.id
+WHERE c.id = ?1 AND m.user_id = ?2
+`
+
+type GetCookbookParams struct {
+	ID     int64
+	UserID []byte
+}
+
+func (q *Queries) GetCookbook(ctx context.Context, arg GetCookbookParams) (RecipeCollection, error) {
+	row := q.db.QueryRowContext(ctx, getCookbook, arg.ID, arg.UserID)
+	var i RecipeCollection
+	err := row.Scan(&i.ID, &i.Name)
+	return i, err
+}
+
+const getCookbookInvitation = `-- name: GetCookbookInvitation :one
+SELECT c.name FROM cookbook_invitations i
+JOIN recipe_collections c ON c.id = i.cookbook_id
+WHERE i.token_hash = ?1 AND i.expires_at > ?2
+`
+
+type GetCookbookInvitationParams struct {
+	TokenHash []byte
+	Now       int64
+}
+
+func (q *Queries) GetCookbookInvitation(ctx context.Context, arg GetCookbookInvitationParams) (*string, error) {
+	row := q.db.QueryRowContext(ctx, getCookbookInvitation, arg.TokenHash, arg.Now)
+	var name *string
+	err := row.Scan(&name)
+	return name, err
 }
 
 const getRecipe = `-- name: GetRecipe :many
-SELECT r.id, r.name, r.portions, i.name AS ingredient_name, i.amount, i.unit
-FROM recipes AS r
-JOIN recipe_collections AS c ON c.id = r.collection_id
-LEFT JOIN recipe_ingredients AS i ON i.recipe_id = r.id
-WHERE r.id = ?1 AND c.user_id = ?2
+SELECT r.id, r.collection_id, r.name, r.portions, i.name AS ingredient_name, i.amount, i.unit
+FROM recipes r
+JOIN cookbook_members m ON m.cookbook_id = r.collection_id
+LEFT JOIN recipe_ingredients i ON i.recipe_id = r.id
+WHERE r.id = ?1 AND m.user_id = ?2
+AND (CAST(?3 AS INTEGER) = 0 OR NOT EXISTS (
+    SELECT 1 FROM cookbook_members other WHERE other.cookbook_id = m.cookbook_id AND other.user_id <> m.user_id
+))
 ORDER BY i.position
 `
 
 type GetRecipeParams struct {
-	ID     string
-	UserID []byte
+	ID          string
+	UserID      []byte
+	PrivateOnly int64
 }
 
 type GetRecipeRow struct {
 	ID             string
+	CollectionID   int64
 	Name           string
 	Portions       int64
 	IngredientName *string
@@ -130,7 +276,7 @@ type GetRecipeRow struct {
 }
 
 func (q *Queries) GetRecipe(ctx context.Context, arg GetRecipeParams) ([]GetRecipeRow, error) {
-	rows, err := q.db.QueryContext(ctx, getRecipe, arg.ID, arg.UserID)
+	rows, err := q.db.QueryContext(ctx, getRecipe, arg.ID, arg.UserID, arg.PrivateOnly)
 	if err != nil {
 		return nil, err
 	}
@@ -140,6 +286,7 @@ func (q *Queries) GetRecipe(ctx context.Context, arg GetRecipeParams) ([]GetReci
 		var i GetRecipeRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.CollectionID,
 			&i.Name,
 			&i.Portions,
 			&i.IngredientName,
@@ -159,20 +306,78 @@ func (q *Queries) GetRecipe(ctx context.Context, arg GetRecipeParams) ([]GetReci
 	return items, nil
 }
 
-const listRecipes = `-- name: ListRecipes :many
-SELECT r.id, r.name FROM recipes AS r
-JOIN recipe_collections AS c ON c.id = r.collection_id
-WHERE c.user_id = ?1
+const insertCookbook = `-- name: InsertCookbook :one
+INSERT INTO recipe_collections (name) VALUES (?1) RETURNING id
+`
+
+func (q *Queries) InsertCookbook(ctx context.Context, name *string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, insertCookbook, name)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const listAccessibleRecipes = `-- name: ListAccessibleRecipes :many
+SELECT r.id, r.name FROM recipes r
+JOIN cookbook_members m ON m.cookbook_id = r.collection_id
+WHERE m.user_id = ?1 AND (CAST(?2 AS INTEGER) = 0 OR NOT EXISTS (
+    SELECT 1 FROM cookbook_members other WHERE other.cookbook_id = m.cookbook_id AND other.user_id <> m.user_id
+))
 ORDER BY r.name COLLATE NOCASE, r.id
 `
+
+type ListAccessibleRecipesParams struct {
+	UserID      []byte
+	PrivateOnly int64
+}
+
+type ListAccessibleRecipesRow struct {
+	ID   string
+	Name string
+}
+
+func (q *Queries) ListAccessibleRecipes(ctx context.Context, arg ListAccessibleRecipesParams) ([]ListAccessibleRecipesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAccessibleRecipes, arg.UserID, arg.PrivateOnly)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAccessibleRecipesRow
+	for rows.Next() {
+		var i ListAccessibleRecipesRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRecipes = `-- name: ListRecipes :many
+SELECT r.id, r.name FROM recipes r
+JOIN cookbook_members m ON m.cookbook_id = r.collection_id
+WHERE r.collection_id = ?1 AND m.user_id = ?2
+ORDER BY r.name COLLATE NOCASE, r.id
+`
+
+type ListRecipesParams struct {
+	CookbookID int64
+	UserID     []byte
+}
 
 type ListRecipesRow struct {
 	ID   string
 	Name string
 }
 
-func (q *Queries) ListRecipes(ctx context.Context, userID []byte) ([]ListRecipesRow, error) {
-	rows, err := q.db.QueryContext(ctx, listRecipes, userID)
+func (q *Queries) ListRecipes(ctx context.Context, arg ListRecipesParams) ([]ListRecipesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listRecipes, arg.CookbookID, arg.UserID)
 	if err != nil {
 		return nil, err
 	}
@@ -194,6 +399,46 @@ func (q *Queries) ListRecipes(ctx context.Context, userID []byte) ([]ListRecipes
 	return items, nil
 }
 
+const privateCookbooksForCreation = `-- name: PrivateCookbooksForCreation :many
+SELECT m.cookbook_id FROM cookbook_members m
+WHERE m.user_id = ?1 AND NOT EXISTS (
+    SELECT 1 FROM cookbook_members other WHERE other.cookbook_id = m.cookbook_id AND other.user_id <> m.user_id
+)
+LIMIT 2
+`
+
+func (q *Queries) PrivateCookbooksForCreation(ctx context.Context, userID []byte) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, privateCookbooksForCreation, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var cookbook_id int64
+		if err := rows.Scan(&cookbook_id); err != nil {
+			return nil, err
+		}
+		items = append(items, cookbook_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const purgeCookbookInvitations = `-- name: PurgeCookbookInvitations :exec
+DELETE FROM cookbook_invitations WHERE expires_at <= ?1
+`
+
+func (q *Queries) PurgeCookbookInvitations(ctx context.Context, now int64) error {
+	_, err := q.db.ExecContext(ctx, purgeCookbookInvitations, now)
+	return err
+}
+
 const recipesEnabled = `-- name: RecipesEnabled :one
 SELECT recipes_enabled FROM users WHERE id = ?1
 `
@@ -205,16 +450,39 @@ func (q *Queries) RecipesEnabled(ctx context.Context, userID []byte) (int64, err
 	return recipes_enabled, err
 }
 
+const removeCookbookMember = `-- name: RemoveCookbookMember :execrows
+DELETE FROM cookbook_members WHERE cookbook_id = ?1 AND user_id = ?2
+`
+
+type RemoveCookbookMemberParams struct {
+	CookbookID int64
+	UserID     []byte
+}
+
+func (q *Queries) RemoveCookbookMember(ctx context.Context, arg RemoveCookbookMemberParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, removeCookbookMember, arg.CookbookID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const updateRecipe = `-- name: UpdateRecipe :execrows
 UPDATE recipes SET name = ?1, portions = ?2
-WHERE recipes.id = ?3 AND recipes.collection_id = (SELECT c.id FROM recipe_collections AS c WHERE c.user_id = ?4)
+WHERE id = ?3 AND collection_id IN (
+    SELECT m.cookbook_id FROM cookbook_members m WHERE m.user_id = ?4
+    AND (CAST(?5 AS INTEGER) = 0 OR NOT EXISTS (
+        SELECT 1 FROM cookbook_members other WHERE other.cookbook_id = m.cookbook_id AND other.user_id <> m.user_id
+    ))
+)
 `
 
 type UpdateRecipeParams struct {
-	Name     string
-	Portions int64
-	ID       string
-	UserID   []byte
+	Name        string
+	Portions    int64
+	ID          string
+	UserID      []byte
+	PrivateOnly int64
 }
 
 func (q *Queries) UpdateRecipe(ctx context.Context, arg UpdateRecipeParams) (int64, error) {
@@ -223,6 +491,7 @@ func (q *Queries) UpdateRecipe(ctx context.Context, arg UpdateRecipeParams) (int
 		arg.Portions,
 		arg.ID,
 		arg.UserID,
+		arg.PrivateOnly,
 	)
 	if err != nil {
 		return 0, err

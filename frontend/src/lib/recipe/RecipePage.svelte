@@ -9,23 +9,26 @@
   import { messages } from "../i18n";
   import { queryClient } from "../query";
   import { session } from "../user/session";
-  import { getRecipe, recipeCollectionQuery, recipeKey, recipesKey, type Recipe } from "./api";
+  import { getRecipe, cookbookQuery, recipeKey, recipesKey, type Recipe } from "./api";
   import RecipeActions from "./RecipeActions.svelte";
   import RecipeEditor from "./RecipeEditor.svelte";
   import RecipeIngredients from "./RecipeIngredients.svelte";
 
-  let { id, account }: { id: string; account: string } = $props();
+  let { id, account, selectedID }: { id: string; account: string; selectedID?: string } = $props();
   const isNew = $derived(id === "new");
-  const collection = createQuery(() => ({
-    ...recipeCollectionQuery(account),
-    enabled: isNew,
-  }));
+  const collection = createQuery(() => cookbookQuery(account, selectedID));
   const detail = createQuery(() => ({
     queryKey: recipeKey(account, id),
     queryFn: ({ signal }) => getRecipe(id, signal),
     enabled: !isNew,
   }));
 
+  const back = (replace = false) => {
+    const cookbookId = isNew ? selectedID : detail.data?.cookbookId;
+    return cookbookId
+      ? navigate("/recipes/cookbooks/:cookbookId", { params: { cookbookId }, replace })
+      : navigate("/recipes", { replace });
+  };
   const editing = $derived(!isNew && route.search.edit === true);
   const closeEditor = () =>
     navigate("/recipes/:recipeId", { params: { recipeId: id }, replace: true });
@@ -48,7 +51,7 @@
         : (detail.data?.name ?? $messages.nav.recipes)}
   >
     {#snippet leading()}
-      <wa-button appearance="plain" onclick={() => navigate("/recipes")}>
+      <wa-button appearance="plain" onclick={() => back()}>
         <wa-icon name="arrow-left" label={$messages.common.back}></wa-icon>
       </wa-button>
     {/snippet}
@@ -64,13 +67,13 @@
               replace: true,
             });
           }}
-          onDeleted={() => navigate("/recipes", { replace: true })}
+          onDeleted={() => back(true)}
         />
       {/if}
     {/snippet}
   </PageHeader>
-  {#if isNew && collection.isSuccess && collection.data.enabled}
-    <RecipeEditor onSave={saved} onCancel={() => navigate("/recipes")} />
+  {#if isNew && collection.isSuccess}
+    <RecipeEditor cookbookId={selectedID} onSave={saved} onCancel={() => back()} />
   {:else if editing && detail.isSuccess}
     <RecipeEditor recipe={detail.data} onSave={saved} onCancel={closeEditor} />
   {:else}

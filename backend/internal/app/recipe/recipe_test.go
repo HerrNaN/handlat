@@ -43,21 +43,10 @@ func createSession(t *testing.T, conn *sql.DB, user string) string {
 	return base64.RawURLEncoding.EncodeToString(raw[:])
 }
 
-func TestPrivateRecipeCollection(t *testing.T) {
-	conn, err := database.Open(t.Context(), filepath.Join(t.TempDir(), "recipes.sqlite"))
-	requireOK(t, err)
-	t.Cleanup(func() { requireOK(t, conn.Close()) })
-	requireOK(t, migrations.Up(conn))
+func requests(t *testing.T, mux *http.ServeMux) func(string, string, string, string, int) string {
+	t.Helper()
 
-	owner := createSession(t, conn, "owner")
-	guest := createSession(t, conn, "guest")
-	authentication, err := auth.New(conn, "localhost", "http://localhost", slog.Default())
-	requireOK(t, err)
-
-	mux := http.NewServeMux()
-	recipe.New(conn, slog.Default()).Register(mux, authentication.RequireSession)
-
-	request := func(session, method, path, body string, status int) string {
+	return func(session, method, path, body string, status int) string {
 		t.Helper()
 
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -81,6 +70,23 @@ func TestPrivateRecipeCollection(t *testing.T) {
 
 		return strings.TrimSpace(res.Body.String())
 	}
+}
+
+func TestPrivateRecipeCollection(t *testing.T) {
+	conn, err := database.Open(t.Context(), filepath.Join(t.TempDir(), "recipes.sqlite"))
+	requireOK(t, err)
+	t.Cleanup(func() { requireOK(t, conn.Close()) })
+	requireOK(t, migrations.Up(conn))
+
+	owner := createSession(t, conn, "owner")
+	guest := createSession(t, conn, "guest")
+	authentication, err := auth.New(conn, "localhost", "http://localhost", slog.Default())
+	requireOK(t, err)
+
+	mux := http.NewServeMux()
+	recipe.New(conn, slog.Default()).Register(mux, authentication.RequireSession)
+
+	request := requests(t, mux)
 	collectionCount := func(want int) {
 		t.Helper()
 
@@ -103,7 +109,7 @@ func TestPrivateRecipeCollection(t *testing.T) {
 		draft  = `{"name":"Salsa","portions":4,"ingredients":[{"name":"Tomatoes","amount":"400","unit":"g"},{"name":"Cilantro"}]}`
 	)
 
-	body := `{"id":"` + id + `",` + draft[1:]
+	body := `{"id":"` + id + `","cookbookId":"1",` + draft[1:]
 
 	request("", http.MethodGet, root, "", http.StatusUnauthorized)
 
@@ -113,7 +119,15 @@ func TestPrivateRecipeCollection(t *testing.T) {
 	}
 
 	request(owner, http.MethodPost, root, body, http.StatusForbidden)
+	collectionCount(0)
 	request(owner, http.MethodPost, enable, "", http.StatusNoContent)
+	request(
+		owner,
+		http.MethodPost,
+		root,
+		strings.Replace(body, `"cookbookId":"1",`, "", 1),
+		http.StatusBadRequest,
+	)
 
 	invalid := strings.Replace(body, `"portions":4`, `"portions":0`, 1)
 	request(owner, http.MethodPost, root, invalid, http.StatusBadRequest)
@@ -127,7 +141,8 @@ func TestPrivateRecipeCollection(t *testing.T) {
 		strings.Repeat(`{"name":"Lime"},`, 100) + `{"name":"Salt"}]}`
 	request(owner, http.MethodPost, root, tooManyIngredients, http.StatusBadRequest)
 
-	collectionCount(0)
+	request(owner, http.MethodPost, enable, "", http.StatusNoContent)
+	collectionCount(1)
 
 	first := request(owner, http.MethodPost, root, body, http.StatusCreated)
 
@@ -175,14 +190,19 @@ func TestPrivateRecipeCollection(t *testing.T) {
 	request(guest, http.MethodPut, path, draft, http.StatusNotFound)
 	request(guest, http.MethodDelete, path, "", http.StatusNotFound)
 	request(guest, http.MethodPost, root, body, http.StatusNotFound)
-	collectionCount(1)
+	collectionCount(2)
 
 	const replacement = `{"name":"Tomato salsa","portions":2,"ingredients":[{"name":"Cilantro","amount":"1,5","unit":"msk"}]}`
 
 	request(owner, http.MethodPut, path, replacement, http.StatusOK)
 
 	updated := request(owner, http.MethodGet, path, "", http.StatusOK)
-	want := `{"id":"` + id + `",` + strings.Replace(replacement[1:], `"1,5"`, `"1.5"`, 1)
+	want := `{"id":"` + id + `","cookbookId":"1",` + strings.Replace(
+		replacement[1:],
+		`"1,5"`,
+		`"1.5"`,
+		1,
+	)
 
 	if updated != want {
 		t.Fatalf("updated recipe = %s, want %s", updated, want)
@@ -190,5 +210,14 @@ func TestPrivateRecipeCollection(t *testing.T) {
 
 	request(owner, http.MethodDelete, path, "", http.StatusNoContent)
 	request(owner, http.MethodGet, path, "", http.StatusNotFound)
+	collectionCount(2)
+
+	request(owner, http.MethodDelete, "/cookbooks/1", "", http.StatusNoContent)
+	request(owner, http.MethodPost, enable, "", http.StatusNoContent)
+
+	if books := request(owner, http.MethodGet, "/cookbooks", "", http.StatusOK); books != "[]" {
+		t.Fatalf("enabling again recreated a deleted cookbook: %s", books)
+	}
+
 	collectionCount(1)
 }

@@ -9,12 +9,14 @@
   import { createMutation } from "@tanstack/svelte-query";
   import { tick } from "svelte";
 
+  import { p } from "../../router";
+  import ShareInvitation from "../components/ShareInvitation.svelte";
   import { messages } from "../i18n";
   import { errorMessage } from "../i18n/errors";
   import { session } from "../user/session";
   import type { ListSummary } from "./api";
+  import { createInvitation } from "./api";
   import { leaveListMutation, renameListMutation } from "./queries";
-  import ShareList from "./ShareList.svelte";
 
   const {
     list,
@@ -82,7 +84,14 @@
   };
 </script>
 
-<ShareList listID={list.id} name={list.name}>
+<ShareInvitation
+  name={list.name}
+  label={$messages.invitations.shareList}
+  createLink={async () => {
+    const { token } = await createInvitation(list.id);
+    return p("/invitations/:token", { params: { token } });
+  }}
+>
   {#snippet children(share)}
     <wa-dropdown
       placement="bottom-end"
@@ -121,7 +130,7 @@
       </wa-dropdown-item>
     </wa-dropdown>
   {/snippet}
-</ShareList>
+</ShareInvitation>
 
 <wa-dialog
   bind:this={renameDialog}

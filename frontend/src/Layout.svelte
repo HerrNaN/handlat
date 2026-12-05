@@ -12,6 +12,7 @@
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/popover/popover.js";
 
+  import { navigateFromRecipesTab } from "./lib/recipe/navigation";
   import { session } from "./lib/user/session";
   import { navigate, route } from "./router";
 
@@ -23,7 +24,8 @@
       $session === null &&
       route.pathname !== "/login" &&
       route.pathname !== "/connect" &&
-      !route.pathname.startsWith("/invitations/")
+      !route.pathname.startsWith("/invitations/") &&
+      !route.pathname.startsWith("/cookbook-invitations/")
     ) {
       void navigate("/login", { replace: true });
     }
@@ -44,7 +46,7 @@
     <ul>
       <li class:active={recipesEnabled && route.pathname.startsWith("/recipes")}>
         {#if recipesEnabled}
-          <wa-button onclick={() => navigate("/recipes")} appearance="plain">
+          <wa-button onclick={navigateFromRecipesTab} appearance="plain">
             <wa-icon name="kitchen-set" label={$messages.nav.recipes}></wa-icon>
           </wa-button>
         {:else}
