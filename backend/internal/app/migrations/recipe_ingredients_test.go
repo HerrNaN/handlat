@@ -44,6 +44,9 @@ func TestRecipeIngredientMigration(t *testing.T) {
 	}
 
 	_, err = conn.ExecContext(ctx, `
+		INSERT INTO lists (id, name, created_at, updated_at) VALUES ('groceries', 'Groceries', 1, 1);
+		INSERT INTO list_members (list_id, user_id) VALUES ('groceries', x'01');
+		INSERT INTO default_shopping_lists (user_id, list_id) VALUES (x'01', 'groceries');
 		INSERT INTO recipe_collections (id, user_id) VALUES (1, x'01');
 		INSERT INTO recipes (id, collection_id, name, portions) VALUES ('recipe', 1, 'Soup', 4);
 		INSERT INTO recipe_ingredients (recipe_id, position, name, amount, unit) VALUES
@@ -54,37 +57,40 @@ func TestRecipeIngredientMigration(t *testing.T) {
 	`)
 	requireRecipeMigrationOK(t, err)
 
-	// Upgrade an already migrated preview with a shared cookbook and an additional private one.
-	requireRecipeMigrationOK(t, goose.UpTo(conn, ".", 10))
-
-	_, err = conn.ExecContext(ctx, `
-		INSERT INTO users (id, name) VALUES (x'02', 'Guest');
-		INSERT INTO cookbook_members (cookbook_id, user_id) VALUES (1, x'02');
-		INSERT INTO recipe_collections (id, name) VALUES (2, 'Baking');
-		INSERT INTO cookbook_members (cookbook_id, user_id) VALUES (2, x'01');
-		UPDATE default_cookbooks SET cookbook_id = 2 WHERE user_id = x'01';
-	`)
-	requireRecipeMigrationOK(t, err)
 	requireRecipeMigrationOK(t, migrations.Up(conn))
 
 	var (
 		cookbookID      int64
 		members         int
-		books           int
 		hasDefaultTable bool
 	)
 	requireRecipeMigrationOK(t, conn.QueryRowContext(ctx, `
 		SELECT cookbook_id,
 		       (SELECT count(*) FROM cookbook_members WHERE cookbook_id = 1),
-		       (SELECT count(*) FROM recipe_collections),
 		       EXISTS(SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'default_cookbooks')
 		FROM cookbook_members WHERE user_id = x'01' AND cookbook_id = 1
-	`).Scan(&cookbookID, &members, &books, &hasDefaultTable))
+	`).Scan(&cookbookID, &members, &hasDefaultTable))
 
-	if cookbookID != 1 || members != 2 || books != 2 || hasDefaultTable {
-		t.Fatalf("migrated cookbook = %d, members = %d, cookbooks = %d, default table = %v",
-			cookbookID, members, books, hasDefaultTable)
+	if cookbookID != 1 || members != 1 || hasDefaultTable {
+		t.Fatalf("migrated cookbook = %d, members = %d, default table = %v",
+			cookbookID, members, hasDefaultTable)
 	}
+
+	checkShoppingListDefault := func() {
+		t.Helper()
+
+		var list string
+
+		requireRecipeMigrationOK(t, conn.QueryRowContext(
+			ctx,
+			"SELECT list_id FROM default_shopping_lists WHERE user_id = x'01'",
+		).Scan(&list))
+
+		if list != "groceries" {
+			t.Fatalf("default shopping list = %q, want groceries", list)
+		}
+	}
+	checkShoppingListDefault()
 
 	var (
 		name     string
@@ -114,27 +120,32 @@ func TestRecipeIngredientMigration(t *testing.T) {
 		{"Onions", sql.NullString{String: "02", Valid: true}, sql.NullString{}},
 	}
 
-	rows, err := conn.QueryContext(ctx, `
-		SELECT name, amount, unit FROM recipe_ingredients WHERE recipe_id = 'recipe' ORDER BY position
-	`)
+	checkIngredients := func() {
+		t.Helper()
 
-	requireRecipeMigrationOK(t, err)
-	defer func() { requireRecipeMigrationOK(t, rows.Close()) }()
+		rows, err := conn.QueryContext(ctx, `
+			SELECT name, amount, unit FROM recipe_ingredients WHERE recipe_id = 'recipe' ORDER BY position
+		`)
 
-	var got []ingredient
+		requireRecipeMigrationOK(t, err)
+		defer func() { requireRecipeMigrationOK(t, rows.Close()) }()
 
-	for rows.Next() {
-		var item ingredient
+		var got []ingredient
 
-		requireRecipeMigrationOK(t, rows.Scan(&item.name, &item.amount, &item.unit))
-		got = append(got, item)
+		for rows.Next() {
+			var item ingredient
+
+			requireRecipeMigrationOK(t, rows.Scan(&item.name, &item.amount, &item.unit))
+			got = append(got, item)
+		}
+
+		requireRecipeMigrationOK(t, rows.Err())
+
+		if !slices.Equal(got, want) {
+			t.Fatalf("stored ingredients = %+v, want %+v", got, want)
+		}
 	}
-
-	requireRecipeMigrationOK(t, rows.Err())
-
-	if !slices.Equal(got, want) {
-		t.Fatalf("stored ingredients = %+v, want %+v", got, want)
-	}
+	checkIngredients()
 
 	_, err = conn.ExecContext(ctx, `
 		INSERT INTO recipe_ingredients (recipe_id, position, name, amount, unit)
@@ -143,6 +154,24 @@ func TestRecipeIngredientMigration(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "recipe_ingredient_supported_unit") {
 		t.Fatalf("expected unit constraint violation, got %v", err)
 	}
+
+	requireRecipeMigrationOK(t, goose.DownTo(conn, ".", 9))
+
+	var owner []byte
+
+	requireRecipeMigrationOK(t, conn.QueryRowContext(ctx, `
+		SELECT c.user_id, r.name, r.portions
+		FROM recipes r JOIN recipe_collections c ON c.id = r.collection_id
+		WHERE r.id = 'recipe'
+	`).Scan(&owner, &name, &portions))
+
+	if !slices.Equal(owner, []byte{1}) || name != "Soup" || portions != 4 {
+		t.Fatalf("rolled back recipe = %q (%d portions), owner %x", name, portions, owner)
+	}
+
+	checkIngredients()
+	checkShoppingListDefault()
+	requireRecipeMigrationOK(t, migrations.Up(conn))
 
 	_, err = conn.ExecContext(ctx, "DELETE FROM recipes WHERE id = 'recipe'")
 	requireRecipeMigrationOK(t, err)

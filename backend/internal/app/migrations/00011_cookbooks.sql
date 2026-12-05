@@ -1,4 +1,5 @@
 -- +goose Up
+-- Version 11 matches the schema already applied in the PR preview.
 CREATE TEMP TABLE legacy_members AS SELECT id, user_id FROM recipe_collections;
 CREATE TABLE rebuilt_collections (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -39,11 +40,6 @@ CREATE TABLE cookbook_members (
     PRIMARY KEY (cookbook_id, user_id)
 );
 CREATE INDEX cookbook_members_user ON cookbook_members(user_id, cookbook_id);
-CREATE TABLE default_cookbooks (
-    user_id BLOB PRIMARY KEY NOT NULL,
-    cookbook_id INTEGER NOT NULL,
-    FOREIGN KEY (cookbook_id, user_id) REFERENCES cookbook_members(cookbook_id, user_id) ON DELETE CASCADE
-);
 CREATE TABLE cookbook_invitations (
     token_hash BLOB PRIMARY KEY NOT NULL,
     cookbook_id INTEGER NOT NULL REFERENCES recipe_collections(id) ON DELETE CASCADE,
@@ -52,15 +48,14 @@ CREATE TABLE cookbook_invitations (
 CREATE INDEX cookbook_invitations_expiry ON cookbook_invitations(expires_at);
 
 INSERT INTO cookbook_members SELECT id, user_id FROM legacy_members;
-INSERT INTO default_cookbooks SELECT user_id, id FROM legacy_members;
 DROP TABLE legacy_members;
 
 -- +goose Down
+-- Use the earlier migration set to downgrade a preview with version 10 in its ledger.
 -- Consolidate each member's assigned cookbooks into one private collection.
 CREATE TEMP TABLE rollback_owners AS
 SELECT cookbook_id, min(user_id) AS user_id FROM cookbook_members GROUP BY cookbook_id;
 DROP TABLE cookbook_invitations;
-DROP TABLE default_cookbooks;
 DROP TABLE cookbook_members;
 CREATE TABLE rebuilt_collections (
     id INTEGER PRIMARY KEY,
