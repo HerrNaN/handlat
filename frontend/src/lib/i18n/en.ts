@@ -30,8 +30,6 @@ export const en = {
     new: "New cookbook",
     name: "Cookbook name",
     create: "Create cookbook",
-    private: "Private",
-    shared: "Shared",
     defaultBadge: "Default",
     makeDefault: "Make default",
     share: "Share cookbook",

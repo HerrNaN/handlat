@@ -29,8 +29,6 @@ export const sv: Messages = {
     new: "Ny kokbok",
     name: "Kokbokens namn",
     create: "Skapa kokbok",
-    private: "Privat",
-    shared: "Delad",
     defaultBadge: "Standard",
     makeDefault: "Använd som standard",
     share: "Dela kokbok",

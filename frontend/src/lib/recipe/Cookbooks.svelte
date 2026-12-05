@@ -123,11 +123,13 @@
             <a href={p("/recipes/cookbooks/:cookbookId", { params: { cookbookId: cookbook.id } })}>
               <wa-icon name="book" aria-hidden="true"></wa-icon>
               <span>{name}</span>
-              <wa-badge variant="neutral" pill>
-                {cookbook.shared ? $messages.cookbooks.shared : $messages.cookbooks.private}
-              </wa-badge>
               {#if cookbook.isDefault}
                 <wa-badge variant="brand" pill>{$messages.cookbooks.defaultBadge}</wa-badge>
+              {/if}
+              {#if cookbook.shared}
+                <wa-badge variant="neutral" appearance="filled" pill>
+                  {$messages.lists.shared}
+                </wa-badge>
               {/if}
             </a>
             <ShareInvitation

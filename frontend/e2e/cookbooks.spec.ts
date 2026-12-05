@@ -37,8 +37,7 @@ test("shows the new account's default cookbook in the overview before saving a r
 
   const starter = page.getByRole("listitem").filter({ hasText: "My cookbook" });
   await expect(starter.getByRole("link", { name: "My cookbook", exact: true })).toBeVisible();
-  await expect(starter).toContainText("Default");
-  await expect(starter).toContainText("Private");
+  await expect(starter.locator("wa-badge")).toHaveText(["Default"]);
 
   await page.getByRole("button", { name: "Actions for My cookbook" }).click();
   await page.getByRole("menuitem", { name: "Delete cookbook" }).click();
@@ -134,8 +133,10 @@ test("opens the default cookbook and lets an invited member edit it and leave", 
     await createCookbook(guest, "Guest cookbook");
     await back(guest);
     const shared = guest.getByRole("listitem").filter({ hasText: "Family" });
-    await expect(shared).toContainText("Shared");
-    await expect(shared).toContainText("Default");
+    await expect(shared.locator("wa-badge")).toHaveText(["Default", "Shared"]);
+    await expect(
+      guest.getByRole("listitem").filter({ hasText: "Guest cookbook" }).locator("wa-badge"),
+    ).toHaveCount(0);
 
     await guest.getByRole("button", { name: "Actions for Family" }).click();
     await guest.getByRole("menuitem", { name: "Leave cookbook" }).click();
