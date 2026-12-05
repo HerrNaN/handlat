@@ -19,11 +19,21 @@ const postFixture = async (page: Page, path: string, data?: object) =>
     { path, data },
   );
 
+const openStarterCookbook = async (page: Page) => {
+  await page.goto("/recipes");
+  await page.getByRole("link", { name: "My cookbook", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "My cookbook", exact: true })).toBeVisible();
+};
+
 const openSavedRecipe = async (page: Page) => {
   const id = randomUUID();
+  const response = await page.request.get("/api/cookbooks");
+  expect(response.ok()).toBe(true);
+  const [cookbook] = (await response.json()) as { id: string }[];
   expect(
     await postFixture(page, "/api/recipes", {
       id,
+      cookbookId: cookbook.id,
       name: "Tomato sauce",
       portions: 4,
       ingredients: [
@@ -105,7 +115,7 @@ test.describe("with Recipes enabled", () => {
   test("creates a recipe from the empty collection and keeps ingredient entry focused", async ({
     page,
   }) => {
-    await page.goto("/recipes");
+    await openStarterCookbook(page);
     await expect(page.getByText(/Save your first recipe/)).toBeVisible();
     await expect(page.getByRole("link", { name: "Add recipe" })).toBeVisible();
     await page.getByRole("link", { name: "Create recipe" }).click();
@@ -136,7 +146,8 @@ test.describe("with Recipes enabled", () => {
   });
 
   test("edits and removes ingredients in a recipe draft", async ({ page }) => {
-    await page.goto("/recipes/new");
+    await openStarterCookbook(page);
+    await page.getByRole("link", { name: "Add recipe" }).click();
     const ingredientInput = page.getByRole("textbox", { name: "Ingredient", exact: true });
     await ingredientInput.fill("450ml chopped tomatoes");
     await ingredientInput.press("Enter");
@@ -438,7 +449,7 @@ test.describe("with Recipes enabled", () => {
     await page.setViewportSize({ width: 390, height: 800 });
     await expect(page.getByRole("heading", { name: "Sunday tomato sauce" })).toBeVisible();
 
-    await page.goto("/recipes");
+    await openStarterCookbook(page);
     await page.getByRole("button", { name: "Actions for Sunday tomato sauce" }).click();
     await page.getByRole("menuitem", { name: "Edit recipe" }).click();
     await expect(page.getByRole("textbox", { name: "Recipe name" })).toHaveValue(
@@ -460,12 +471,12 @@ test.describe("with Recipes enabled", () => {
     await expect(page.getByRole("dialog", { name: "Delete recipe?" })).toBeHidden();
     await expect(page.getByRole("heading", { name: "Tomato sauce" })).toBeVisible();
 
-    await page.goto("/recipes");
+    await openStarterCookbook(page);
     await actions.click();
     await deleteAction.click();
     await expect(confirm).toContainText("Tomato sauce");
     await confirm.getByRole("button", { name: "Delete recipe" }).click();
     await expect(page.getByText(/Save your first recipe/)).toBeVisible();
-    await expect(page).toHaveURL(/\/recipes$/);
+    await expect(page).toHaveURL(/\/recipes\/cookbooks\/\d+$/);
   });
 });

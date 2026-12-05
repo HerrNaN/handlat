@@ -26,12 +26,10 @@ export const en = {
   },
   cookbooks: {
     title: "Cookbooks",
-    defaultName: "My cookbook",
+    starterName: "My cookbook",
     new: "New cookbook",
     name: "Cookbook name",
     create: "Create cookbook",
-    defaultBadge: "Default",
-    makeDefault: "Make default",
     share: "Share cookbook",
     leave: "Leave cookbook",
     delete: "Delete cookbook",

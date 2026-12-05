@@ -25,12 +25,10 @@ export const sv: Messages = {
   },
   cookbooks: {
     title: "Kokböcker",
-    defaultName: "Min kokbok",
+    starterName: "Min kokbok",
     new: "Ny kokbok",
     name: "Kokbokens namn",
     create: "Skapa kokbok",
-    defaultBadge: "Standard",
-    makeDefault: "Använd som standard",
     share: "Dela kokbok",
     leave: "Lämna kokbok",
     delete: "Ta bort kokbok",

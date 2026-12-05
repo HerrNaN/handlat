@@ -60,7 +60,7 @@
   const unavailable = $derived(error instanceof ApiError && error.status === 404);
   const cancel = () => {
     if (cookbook && $session?.recipesEnabled) {
-      return navigate("/recipes/cookbooks");
+      return navigate("/recipes");
     }
     return navigate($session ? "/lists" : "/login");
   };
@@ -74,7 +74,7 @@
   {:else if invitation.data}
     <p>
       {$messages.invitations.inviteToJoin.beforeName}<strong
-        >{invitation.data.name ?? $messages.cookbooks.defaultName}</strong
+        >{invitation.data.name ?? $messages.cookbooks.starterName}</strong
       >{$messages.invitations.inviteToJoin.afterName}
     </p>
     <div>

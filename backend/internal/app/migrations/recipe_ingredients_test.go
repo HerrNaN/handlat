@@ -54,19 +54,36 @@ func TestRecipeIngredientMigration(t *testing.T) {
 	`)
 	requireRecipeMigrationOK(t, err)
 
+	// Upgrade an already migrated preview with a shared cookbook and an additional private one.
+	requireRecipeMigrationOK(t, goose.UpTo(conn, ".", 10))
+
+	_, err = conn.ExecContext(ctx, `
+		INSERT INTO users (id, name) VALUES (x'02', 'Guest');
+		INSERT INTO cookbook_members (cookbook_id, user_id) VALUES (1, x'02');
+		INSERT INTO recipe_collections (id, name) VALUES (2, 'Baking');
+		INSERT INTO cookbook_members (cookbook_id, user_id) VALUES (2, x'01');
+		UPDATE default_cookbooks SET cookbook_id = 2 WHERE user_id = x'01';
+	`)
+	requireRecipeMigrationOK(t, err)
 	requireRecipeMigrationOK(t, migrations.Up(conn))
 
 	var (
-		cookbookID int64
-		members    int
+		cookbookID      int64
+		members         int
+		books           int
+		hasDefaultTable bool
 	)
 	requireRecipeMigrationOK(t, conn.QueryRowContext(ctx, `
-   SELECT cookbook_id, (SELECT count(*) FROM cookbook_members WHERE cookbook_id = 1)
-   FROM default_cookbooks WHERE user_id = x'01'
- `).Scan(&cookbookID, &members))
+		SELECT cookbook_id,
+		       (SELECT count(*) FROM cookbook_members WHERE cookbook_id = 1),
+		       (SELECT count(*) FROM recipe_collections),
+		       EXISTS(SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'default_cookbooks')
+		FROM cookbook_members WHERE user_id = x'01' AND cookbook_id = 1
+	`).Scan(&cookbookID, &members, &books, &hasDefaultTable))
 
-	if cookbookID != 1 || members != 1 {
-		t.Fatalf("migrated default = %d, members = %d", cookbookID, members)
+	if cookbookID != 1 || members != 2 || books != 2 || hasDefaultTable {
+		t.Fatalf("migrated cookbook = %d, members = %d, cookbooks = %d, default table = %v",
+			cookbookID, members, books, hasDefaultTable)
 	}
 
 	var (

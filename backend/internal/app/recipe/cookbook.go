@@ -15,10 +15,9 @@ import (
 )
 
 type cookbook struct {
-	ID        string  `json:"id"`
-	Name      *string `json:"name"`
-	Shared    bool    `json:"shared"`
-	IsDefault bool    `json:"isDefault"`
+	ID     string  `json:"id"`
+	Name   *string `json:"name"`
+	Shared bool    `json:"shared"`
 }
 
 func (h *Handler) registerCookbooks(
@@ -29,7 +28,6 @@ func (h *Handler) registerCookbooks(
 	routes.HandleFunc("GET /cookbooks", h.cookbooks)
 	routes.HandleFunc("POST /cookbooks", h.createCookbook)
 	routes.HandleFunc("GET /cookbooks/{id}", h.getCookbook)
-	routes.HandleFunc("PUT /cookbooks/{id}/default", h.setDefault)
 	routes.HandleFunc("DELETE /cookbooks/{id}", h.leaveCookbook)
 	routes.HandleFunc("POST /cookbooks/{id}/invitations", h.createCookbookInvitation)
 	protected := requireSession(routes)
@@ -58,36 +56,27 @@ func resolveCookbook(
 	user []byte,
 	privateOnly int64,
 ) (int64, error) {
-	if requested != "" {
+	if privateOnly == 0 {
+		if requested == "" {
+			return 0, errCookbookRequired
+		}
+
 		return cookbookID(requested)
 	}
 
-	var (
-		id  int64
-		err error
-	)
-	if privateOnly != 0 {
-		id, err = q.PrivateCookbook(ctx, user)
-	} else {
-		id, err = q.DefaultCookbook(ctx, user)
+	ids, err := q.PrivateCookbooksForCreation(ctx, user)
+	if err != nil {
+		return 0, err
 	}
 
-	if errors.Is(err, sql.ErrNoRows) {
+	switch len(ids) {
+	case 0:
 		return insertCookbook(ctx, q, nil, user)
+	case 1:
+		return ids[0], nil
+	default:
+		return 0, errMultiplePrivateCookbooks
 	}
-
-	return id, err
-}
-
-func addCookbookMember(ctx context.Context, q *db.Queries, id int64, user []byte) error {
-	if err := q.AddCookbookMember(
-		ctx,
-		db.AddCookbookMemberParams{CookbookID: id, UserID: user},
-	); err != nil {
-		return err
-	}
-
-	return q.EnsureDefaultCookbook(ctx, user)
 }
 
 func insertCookbook(ctx context.Context, q *db.Queries, name *string, user []byte) (int64, error) {
@@ -96,7 +85,7 @@ func insertCookbook(ctx context.Context, q *db.Queries, name *string, user []byt
 		return 0, err
 	}
 
-	return id, addCookbookMember(ctx, q, id, user)
+	return id, q.AddCookbookMember(ctx, db.AddCookbookMemberParams{CookbookID: id, UserID: user})
 }
 
 func cookbookRecipes(ctx context.Context, q *db.Queries, id int64, user []byte) ([]summary, error) {
@@ -120,13 +109,7 @@ func (h *Handler) cookbooks(w http.ResponseWriter, r *http.Request) {
 	result := make([]cookbook, 0, len(rows))
 	for _, row := range rows {
 		result = append(result, cookbook{
-			ID: strconv.FormatInt(
-				row.ID,
-				10,
-			),
-			Name:      row.Name,
-			Shared:    row.Shared != 0,
-			IsDefault: row.IsDefault != 0,
+			ID: strconv.FormatInt(row.ID, 10), Name: row.Name, Shared: row.Shared != 0,
 		})
 	}
 
@@ -229,19 +212,6 @@ func (h *Handler) createCookbook(w http.ResponseWriter, r *http.Request) {
 	}{strconv.FormatInt(id, 10)})
 }
 
-func (h *Handler) setDefault(w http.ResponseWriter, r *http.Request) {
-	id, err := cookbookID(r.PathValue("id"))
-	if err != nil {
-		h.fail(w, err)
-		return
-	}
-
-	rows, err := h.queries.SetDefaultCookbook(r.Context(), db.SetDefaultCookbookParams{
-		CookbookID: id, UserID: auth.UserID(r.Context()),
-	})
-	h.membershipResponse(w, rows, err)
-}
-
 func (h *Handler) membershipResponse(w http.ResponseWriter, rows int64, err error) {
 	if err != nil {
 		h.fail(w, err)
@@ -285,11 +255,6 @@ func (h *Handler) leaveCookbook(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := q.DeleteEmptyCookbook(ctx, id); err != nil {
-		h.fail(w, err)
-		return
-	}
-
-	if err := q.EnsureDefaultCookbook(ctx, user); err != nil {
 		h.fail(w, err)
 		return
 	}

@@ -145,7 +145,10 @@ func (h *Handler) joinCookbook(r *http.Request) (int64, error) {
 		return 0, err
 	}
 
-	if err := addCookbookMember(ctx, q, id, user); err != nil {
+	if err := q.AddCookbookMember(
+		ctx,
+		db.AddCookbookMemberParams{CookbookID: id, UserID: user},
+	); err != nil {
 		return 0, err
 	}
 

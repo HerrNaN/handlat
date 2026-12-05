@@ -380,11 +380,17 @@ func registerRecipeTools(server *mcp.Server, api http.Handler) {
 		func(ctx context.Context, args recipeID) (any, error) {
 			return callAPI(ctx, api, http.MethodGet, path("recipes", args.RecipeID), nil)
 		})
-	addTool(server, "create_recipe", "Create a private recipe with ingredients.", false, false,
+	addTool(
+		server,
+		"create_recipe",
+		"Create a recipe in the only private cookbook, or create one if needed.",
+		false,
+		false,
 		func(ctx context.Context, args createRecipe) (any, error) {
 			args.ID = itemUUID(args.ID)
 			return callAPI(ctx, api, http.MethodPost, "/recipes", args)
-		})
+		},
+	)
 	addTool(
 		server,
 		"update_recipe",
@@ -509,6 +515,12 @@ func callAPI(
 			Code string `json:"code"`
 		}
 		if json.Unmarshal(response.body.Bytes(), &failure) == nil && failure.Code != "" {
+			if failure.Code == "multiple_private_cookbooks" {
+				return nil, errors.New(
+					"open a cookbook in Handlat to add this recipe because you have multiple private cookbooks",
+				)
+			}
+
 			return nil, fmt.Errorf("operation rejected: %s", failure.Code)
 		}
 

@@ -25,7 +25,11 @@ const (
 	maxPortions    = 1<<53 - 1
 )
 
-var errDisabled = errors.New("recipes experiment is disabled")
+var (
+	errDisabled                 = errors.New("recipes experiment is disabled")
+	errCookbookRequired         = errors.New("recipe creation requires a cookbook")
+	errMultiplePrivateCookbooks = errors.New("multiple private cookbooks are available")
+)
 
 type ingredient struct {
 	Name   string     `json:"name"`
@@ -117,44 +121,20 @@ func (h *Handler) index(w http.ResponseWriter, r *http.Request, privateOnly int6
 	}{Enabled: enabled == 1, Recipes: []summary{}}
 
 	if result.Enabled {
-		recipes, err := h.indexRecipes(ctx, user, privateOnly)
+		rows, err := h.queries.ListAccessibleRecipes(ctx, db.ListAccessibleRecipesParams{
+			UserID: user, PrivateOnly: privateOnly,
+		})
 		if err != nil {
 			h.fail(w, err)
 			return
 		}
 
-		result.Recipes = append(result.Recipes, recipes...)
+		for _, row := range rows {
+			result.Recipes = append(result.Recipes, summary{row.ID, row.Name})
+		}
 	}
 
 	h.respond(w, http.StatusOK, result)
-}
-
-func (h *Handler) indexRecipes(
-	ctx context.Context,
-	user []byte,
-	privateOnly int64,
-) ([]summary, error) {
-	var result []summary
-
-	if privateOnly != 0 {
-		rows, err := h.queries.ListPrivateRecipes(ctx, user)
-		for _, row := range rows {
-			result = append(result, summary{row.ID, row.Name})
-		}
-
-		return result, err
-	}
-
-	id, err := h.queries.DefaultCookbook(ctx, user)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-
-	if err != nil {
-		return nil, err
-	}
-
-	return cookbookRecipes(ctx, h.queries, id, user)
 }
 
 func (h *Handler) enable(w http.ResponseWriter, r *http.Request) {
@@ -339,6 +319,18 @@ func (h *Handler) store(
 			return recipe{}, errDisabled
 		}
 
+		// An MCP retry for an existing private recipe needs no destination.
+		if privateOnly != 0 {
+			existing, err := load(ctx, q, value.ID, user, privateOnly)
+			if err == nil {
+				return existing, tx.Commit()
+			}
+
+			if !errors.Is(err, sql.ErrNoRows) {
+				return recipe{}, err
+			}
+		}
+
 		collectionID, err = resolveCookbook(ctx, q, value.CookbookID, user, privateOnly)
 		if err != nil {
 			return recipe{}, err
@@ -432,6 +424,10 @@ func (h *Handler) fail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		util.WriteAPIError(w, http.StatusNotFound, "recipe_unavailable", nil)
+	case errors.Is(err, errCookbookRequired):
+		util.WriteAPIError(w, http.StatusBadRequest, "cookbook_required", nil)
+	case errors.Is(err, errMultiplePrivateCookbooks):
+		util.WriteAPIError(w, http.StatusConflict, "multiple_private_cookbooks", nil)
 	case errors.Is(err, errDisabled):
 		util.WriteAPIError(w, http.StatusForbidden, "recipes_disabled", nil)
 	default:

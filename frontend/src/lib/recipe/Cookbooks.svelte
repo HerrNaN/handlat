@@ -22,7 +22,6 @@
     createCookbookInvitation,
     leaveCookbook,
     recipesKey,
-    setDefaultCookbook,
   } from "./api";
 
   const overview = createQuery(() => cookbooksQuery($session?.id));
@@ -44,10 +43,6 @@
         await navigate("/recipes/cookbooks/:cookbookId", { params: { cookbookId: id } });
       }
     },
-  }));
-  const setDefault = createMutation(() => ({
-    mutationFn: ({ id }: { account: string; id: string }) => setDefaultCookbook(id),
-    onSuccess: (_value, { account }) => refresh(account),
   }));
   const departure = createMutation(() => ({
     mutationFn: ({ id }: { account: string; id: string }) => leaveCookbook(id),
@@ -87,9 +82,6 @@
     if (action === "share") {
       void share();
     }
-    if (action === "default" && !setDefault.isPending) {
-      setDefault.mutate({ id: cookbook.id, account: $session.id });
-    }
     if (action === "leave" && leaveDialog) {
       departure.reset();
       leaving = cookbook;
@@ -115,17 +107,13 @@
     {:else if overview.data.length === 0}
       <p>{$messages.cookbooks.empty}</p>
     {:else}
-      {#if setDefault.isError}<p role="alert">{$messages.cookbooks.saveFailed}</p>{/if}
       <ul>
         {#each overview.data as cookbook (cookbook.id)}
-          {@const name = cookbook.name ?? $messages.cookbooks.defaultName}
+          {@const name = cookbook.name ?? $messages.cookbooks.starterName}
           <li>
             <a href={p("/recipes/cookbooks/:cookbookId", { params: { cookbookId: cookbook.id } })}>
               <wa-icon name="book" aria-hidden="true"></wa-icon>
               <span>{name}</span>
-              {#if cookbook.isDefault}
-                <wa-badge variant="brand" pill>{$messages.cookbooks.defaultBadge}</wa-badge>
-              {/if}
               {#if cookbook.shared}
                 <wa-badge variant="neutral" appearance="filled" pill>
                   {$messages.lists.shared}
@@ -150,11 +138,6 @@
                     ></wa-icon>
                   </wa-button>
                   <wa-dropdown-item value="share">{$messages.cookbooks.share}</wa-dropdown-item>
-                  {#if !cookbook.isDefault}
-                    <wa-dropdown-item value="default" disabled={setDefault.isPending}>
-                      {$messages.cookbooks.makeDefault}
-                    </wa-dropdown-item>
-                  {/if}
                   <wa-dropdown-item value="leave" variant="danger">
                     {cookbook.shared ? $messages.cookbooks.leave : $messages.cookbooks.delete}
                   </wa-dropdown-item>

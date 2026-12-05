@@ -109,7 +109,7 @@ func TestPrivateRecipeCollection(t *testing.T) {
 		draft  = `{"name":"Salsa","portions":4,"ingredients":[{"name":"Tomatoes","amount":"400","unit":"g"},{"name":"Cilantro"}]}`
 	)
 
-	body := `{"id":"` + id + `",` + draft[1:]
+	body := `{"id":"` + id + `","cookbookId":"1",` + draft[1:]
 
 	request("", http.MethodGet, root, "", http.StatusUnauthorized)
 
@@ -121,6 +121,13 @@ func TestPrivateRecipeCollection(t *testing.T) {
 	request(owner, http.MethodPost, root, body, http.StatusForbidden)
 	collectionCount(0)
 	request(owner, http.MethodPost, enable, "", http.StatusNoContent)
+	request(
+		owner,
+		http.MethodPost,
+		root,
+		strings.Replace(body, `"cookbookId":"1",`, "", 1),
+		http.StatusBadRequest,
+	)
 
 	invalid := strings.Replace(body, `"portions":4`, `"portions":0`, 1)
 	request(owner, http.MethodPost, root, invalid, http.StatusBadRequest)

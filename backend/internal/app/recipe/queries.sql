@@ -11,34 +11,17 @@ INSERT INTO recipe_collections (name) VALUES (sqlc.narg(name)) RETURNING id;
 INSERT INTO cookbook_members (cookbook_id, user_id) VALUES (@cookbook_id, @user_id)
 ON CONFLICT DO NOTHING;
 
--- name: EnsureDefaultCookbook :exec
-INSERT INTO default_cookbooks (user_id, cookbook_id)
-SELECT m.user_id, m.cookbook_id FROM cookbook_members m WHERE m.user_id = @user_id
-ORDER BY m.cookbook_id LIMIT 1
-ON CONFLICT (user_id) DO NOTHING;
-
--- name: SetDefaultCookbook :execrows
-INSERT INTO default_cookbooks (user_id, cookbook_id)
-SELECT m.user_id, m.cookbook_id FROM cookbook_members m WHERE m.user_id = @user_id AND m.cookbook_id = @cookbook_id
-ON CONFLICT (user_id) DO UPDATE SET cookbook_id = excluded.cookbook_id;
-
--- name: DefaultCookbook :one
-SELECT cookbook_id FROM default_cookbooks WHERE user_id = @user_id;
-
--- name: PrivateCookbook :one
+-- name: PrivateCookbooksForCreation :many
 SELECT m.cookbook_id FROM cookbook_members m
-LEFT JOIN default_cookbooks d ON d.user_id = m.user_id
 WHERE m.user_id = @user_id AND NOT EXISTS (
     SELECT 1 FROM cookbook_members other WHERE other.cookbook_id = m.cookbook_id AND other.user_id <> m.user_id
 )
-ORDER BY (m.cookbook_id = d.cookbook_id) DESC, m.cookbook_id LIMIT 1;
+LIMIT 2;
 
 -- name: Cookbooks :many
 SELECT c.id, c.name, CAST(EXISTS(
     SELECT 1 FROM cookbook_members other WHERE other.cookbook_id = c.id AND other.user_id <> m.user_id
-) AS INTEGER) AS shared, CAST(EXISTS(
-    SELECT 1 FROM default_cookbooks d WHERE d.user_id = m.user_id AND d.cookbook_id = c.id
-) AS INTEGER) AS is_default
+) AS INTEGER) AS shared
 FROM cookbook_members m JOIN recipe_collections c ON c.id = m.cookbook_id
 WHERE m.user_id = @user_id ORDER BY c.id;
 
@@ -60,12 +43,12 @@ JOIN cookbook_members m ON m.cookbook_id = r.collection_id
 WHERE r.collection_id = @cookbook_id AND m.user_id = @user_id
 ORDER BY r.name COLLATE NOCASE, r.id;
 
--- name: ListPrivateRecipes :many
+-- name: ListAccessibleRecipes :many
 SELECT r.id, r.name FROM recipes r
 JOIN cookbook_members m ON m.cookbook_id = r.collection_id
-WHERE m.user_id = @user_id AND NOT EXISTS (
+WHERE m.user_id = @user_id AND (CAST(@private_only AS INTEGER) = 0 OR NOT EXISTS (
     SELECT 1 FROM cookbook_members other WHERE other.cookbook_id = m.cookbook_id AND other.user_id <> m.user_id
-)
+))
 ORDER BY r.name COLLATE NOCASE, r.id;
 
 -- name: GetRecipe :many

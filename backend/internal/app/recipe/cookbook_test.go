@@ -55,27 +55,6 @@ func TestSharedCookbooks(t *testing.T) {
 
 		return books + "/" + book.ID
 	}
-	expectDefault := func(account, path string) {
-		t.Helper()
-
-		var overview []struct {
-			ID        string
-			IsDefault bool
-		}
-
-		body := request(account, http.MethodGet, books, "", http.StatusOK)
-		require.NoError(t, json.Unmarshal([]byte(body), &overview))
-
-		var defaults []string
-
-		for _, item := range overview {
-			if item.IsDefault {
-				defaults = append(defaults, books+"/"+item.ID)
-			}
-		}
-
-		require.Equal(t, []string{path}, defaults)
-	}
 	invite := func(book string) string {
 		t.Helper()
 
@@ -92,26 +71,28 @@ func TestSharedCookbooks(t *testing.T) {
 
 	first := books + "/1"
 	second := createBook(owner, "Family")
-	third := createBook(owner, "Baking")
-	expectDefault(owner, first)
-	request(owner, http.MethodPut, second+"/default", "", http.StatusNoContent)
-	expectDefault(owner, second)
-	request(owner, http.MethodDelete, second+"/default", "", http.StatusMethodNotAllowed)
-	expectDefault(owner, second)
+	require.JSONEq(
+		t,
+		`[{"id":"1","name":null,"shared":false},{"id":"2","name":"Family","shared":false}]`,
+		request(owner, http.MethodGet, books, "", http.StatusOK),
+	)
+	request(owner, http.MethodPut, second+"/default", "", http.StatusNotFound)
 
 	const (
 		id    = "68a96b78-b9c6-4fee-a942-8f5184d78b50"
 		draft = `{"name":"Salsa","portions":4,"ingredients":[{"name":"Tomatoes"}]}`
 	)
 
-	body := `{"id":"` + id + `",` + draft[1:]
+	body := `{"id":"` + id + `","cookbookId":"` + strings.TrimPrefix(
+		second,
+		books+"/",
+	) + `",` + draft[1:]
 	path := recipes + "/" + id
 	request(owner, http.MethodPost, recipes, body, http.StatusCreated)
 	require.Contains(t, request(owner, http.MethodGet, second, "", http.StatusOK), "Salsa")
 	require.NotContains(t, request(owner, http.MethodGet, first, "", http.StatusOK), "Salsa")
 
 	request(guest, http.MethodGet, second, "", http.StatusNotFound)
-	request(guest, http.MethodPut, second+"/default", "", http.StatusNotFound)
 	request(guest, http.MethodDelete, second, "", http.StatusNotFound)
 	request(guest, http.MethodPost, second+"/invitations", "", http.StatusNotFound)
 
@@ -134,7 +115,6 @@ func TestSharedCookbooks(t *testing.T) {
 	request(guest, http.MethodPost, invitation, "", http.StatusOK)
 	request(outsider, http.MethodPost, invitation, "", http.StatusNotFound)
 	request("", http.MethodGet, invitation, "", http.StatusNotFound)
-	expectDefault(guest, second)
 
 	listBody := `{"name":"Owner groceries"}`
 	require.Contains(
@@ -170,16 +150,13 @@ func TestSharedCookbooks(t *testing.T) {
 
 	request(outsider, http.MethodPost, recipes+"/enable", "", http.StatusNoContent)
 
-	explicit := `{"cookbookId":"` + strings.TrimPrefix(second, books+"/") + `",` + guestBody[1:]
-	request(outsider, http.MethodPost, recipes, explicit, http.StatusNotFound)
+	request(outsider, http.MethodPost, recipes, guestBody, http.StatusNotFound)
 	request(outsider, http.MethodGet, path, "", http.StatusNotFound)
 	request(outsider, http.MethodPut, path, updated, http.StatusNotFound)
 	request(outsider, http.MethodDelete, path, "", http.StatusNotFound)
 
 	request(owner, http.MethodDelete, second, "", http.StatusNoContent)
-	expectDefault(owner, first)
-	request(owner, http.MethodGet, third, "", http.StatusOK)
+	request(owner, http.MethodGet, first, "", http.StatusOK)
 	request(owner, http.MethodGet, path, "", http.StatusNotFound)
 	request(guest, http.MethodGet, path, "", http.StatusOK)
-	expectDefault(guest, second)
 }

@@ -8,7 +8,6 @@ const summarySchema = z.object({ id: z.string(), name: z.string() });
 const cookbookSchema = summarySchema.extend({
   name: z.string().nullable(),
   shared: z.boolean(),
-  isDefault: z.boolean(),
 });
 const cookbookContentsSchema = cookbookSchema.pick({ id: true, name: true }).extend({
   recipes: z.array(summarySchema),
@@ -67,8 +66,6 @@ export const cookbookQuery = (account?: string, id?: string) => ({
 
 export const createCookbook = async (name: string) =>
   cookbookIDSchema.parse(await request(cookbooksURL, { method: "POST", ...json({ name }) }));
-export const setDefaultCookbook = (id: string) =>
-  request(`${cookbookURL(id)}/default`, { method: "PUT" });
 export const leaveCookbook = (id: string) => request(cookbookURL(id), { method: "DELETE" });
 export const createCookbookInvitation = async (id: string) =>
   invitationTokenSchema.parse(await request(`${cookbookURL(id)}/invitations`, { method: "POST" }));

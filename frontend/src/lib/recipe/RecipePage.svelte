@@ -9,27 +9,14 @@
   import { messages } from "../i18n";
   import { queryClient } from "../query";
   import { session } from "../user/session";
-  import {
-    getRecipe,
-    cookbookQuery,
-    cookbooksQuery,
-    recipeKey,
-    recipesKey,
-    type Recipe,
-  } from "./api";
+  import { getRecipe, cookbookQuery, recipeKey, recipesKey, type Recipe } from "./api";
   import RecipeActions from "./RecipeActions.svelte";
   import RecipeEditor from "./RecipeEditor.svelte";
   import RecipeIngredients from "./RecipeIngredients.svelte";
 
   let { id, account, selectedID }: { id: string; account: string; selectedID?: string } = $props();
   const isNew = $derived(id === "new");
-  const overview = createQuery(() => ({
-    ...cookbooksQuery(account),
-    enabled: isNew && !selectedID,
-  }));
-  const draftCookbookId = $derived(selectedID ?? overview.data?.find((book) => book.isDefault)?.id);
-  const collection = createQuery(() => cookbookQuery(account, draftCookbookId));
-  const source = $derived(draftCookbookId ? collection : overview);
+  const collection = createQuery(() => cookbookQuery(account, selectedID));
   const detail = createQuery(() => ({
     queryKey: recipeKey(account, id),
     queryFn: ({ signal }) => getRecipe(id, signal),
@@ -37,10 +24,10 @@
   }));
 
   const back = (replace = false) => {
-    const cookbookId = isNew ? draftCookbookId : detail.data?.cookbookId;
+    const cookbookId = isNew ? selectedID : detail.data?.cookbookId;
     return cookbookId
       ? navigate("/recipes/cookbooks/:cookbookId", { params: { cookbookId }, replace })
-      : navigate(isNew ? "/recipes" : "/recipes/cookbooks", { replace });
+      : navigate("/recipes", { replace });
   };
   const editing = $derived(!isNew && route.search.edit === true);
   const closeEditor = () =>
@@ -85,19 +72,19 @@
       {/if}
     {/snippet}
   </PageHeader>
-  {#if isNew && source.isSuccess}
-    <RecipeEditor cookbookId={draftCookbookId} onSave={saved} onCancel={() => back()} />
+  {#if isNew && collection.isSuccess}
+    <RecipeEditor cookbookId={selectedID} onSave={saved} onCancel={() => back()} />
   {:else if editing && detail.isSuccess}
     <RecipeEditor recipe={detail.data} onSave={saved} onCancel={closeEditor} />
   {:else}
     <div class="recipe-content">
       <section>
         {#if isNew}
-          {#if source.isPending}
+          {#if collection.isPending}
             <p role="status">{$messages.recipes.loading}</p>
-          {:else if source.isError}
+          {:else if collection.isError}
             <p role="alert">{$messages.recipes.loadFailed}</p>
-            <wa-button onclick={() => source.refetch()}>{$messages.common.tryAgain}</wa-button>
+            <wa-button onclick={() => collection.refetch()}>{$messages.common.tryAgain}</wa-button>
           {/if}
         {:else if detail.isPending}
           <p role="status">{$messages.recipes.loading}</p>

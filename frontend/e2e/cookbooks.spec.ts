@@ -26,7 +26,7 @@ const enableRecipes = async (page: Page) => {
   await enable.getByRole("button", { name: "Enable", exact: true }).click();
 };
 
-test("shows the new account's default cookbook in the overview before saving a recipe", async ({
+test("opens the sole cookbook from Recipes and keeps the empty overview usable", async ({
   page,
 }) => {
   await enableRecipes(page);
@@ -37,7 +37,11 @@ test("shows the new account's default cookbook in the overview before saving a r
 
   const starter = page.getByRole("listitem").filter({ hasText: "My cookbook" });
   await expect(starter.getByRole("link", { name: "My cookbook", exact: true })).toBeVisible();
-  await expect(starter.locator("wa-badge")).toHaveText(["Default"]);
+  await expect(starter.locator("wa-badge")).toHaveCount(0);
+
+  await page.goto("/recipes/cookbooks");
+  await expect(page.getByRole("heading", { name: "Cookbooks", exact: true })).toBeVisible();
+  await expect(starter.getByRole("link", { name: "My cookbook", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Actions for My cookbook" }).click();
   await page.getByRole("menuitem", { name: "Delete cookbook" }).click();
@@ -47,6 +51,7 @@ test("shows the new account's default cookbook in the overview before saving a r
     .click();
   await expect(page.getByText("No cookbooks yet")).toBeVisible();
 
+  await page.goto("/user");
   await recipesTab(page).click();
   await expect(page.getByRole("heading", { name: "Cookbooks", exact: true })).toBeVisible();
   await expect(page.getByText("No cookbooks yet")).toBeVisible();
@@ -54,7 +59,7 @@ test("shows the new account's default cookbook in the overview before saving a r
   await expect(starter).toHaveCount(0);
 });
 
-test("opens the default cookbook and lets an invited member edit it and leave", async ({
+test("opens the overview with multiple cookbooks and marks a cookbook shared after joining", async ({
   page,
   browser,
 }) => {
@@ -66,21 +71,15 @@ test("opens the default cookbook and lets an invited member edit it and leave", 
   await back(page);
   await expect(page.getByRole("heading", { name: "Cookbooks", exact: true })).toBeVisible();
 
-  const starter = page.getByRole("listitem").filter({ hasText: "My cookbook" });
-  await expect(starter).toContainText("Default");
   await createCookbook(page, "Family");
   await recipesTab(page).click();
-  await expect(page.getByRole("heading", { name: "My cookbook" })).toBeVisible();
-  await back(page);
-
-  const familyActions = page.getByRole("button", { name: "Actions for Family" });
-  await familyActions.click();
-  await page.getByRole("menuitem", { name: "Make default" }).click();
-  const familyRow = page.getByRole("listitem").filter({ hasText: "Family" });
-  await expect(familyRow).toContainText("Default");
-  await expect(starter).not.toContainText("Default");
-  await recipesTab(page).click();
+  await expect(page.getByRole("heading", { name: "Cookbooks", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "My cookbook", exact: true })).toBeVisible();
+  const familyLink = page.getByRole("link", { name: "Family", exact: true });
+  await expect(familyLink.locator("wa-badge")).toHaveCount(0);
+  await familyLink.click();
   await expect(page.getByRole("heading", { name: "Family", exact: true })).toBeVisible();
+  const familyActions = page.getByRole("button", { name: "Actions for Family" });
 
   await page.getByRole("link", { name: "Add recipe", exact: true }).click();
   await page.getByRole("textbox", { name: "Recipe name" }).fill("Tomato soup");
@@ -133,7 +132,7 @@ test("opens the default cookbook and lets an invited member edit it and leave", 
     await createCookbook(guest, "Guest cookbook");
     await back(guest);
     const shared = guest.getByRole("listitem").filter({ hasText: "Family" });
-    await expect(shared.locator("wa-badge")).toHaveText(["Default", "Shared"]);
+    await expect(shared.locator("wa-badge")).toHaveText(["Shared"]);
     await expect(
       guest.getByRole("listitem").filter({ hasText: "Guest cookbook" }).locator("wa-badge"),
     ).toHaveCount(0);

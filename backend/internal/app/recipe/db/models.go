@@ -21,11 +21,6 @@ type Credential struct {
 	Data   string
 }
 
-type DefaultCookbook struct {
-	UserID     []byte
-	CookbookID int64
-}
-
 type DefaultShoppingList struct {
 	UserID []byte
 	ListID string

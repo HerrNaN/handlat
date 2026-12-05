@@ -14,7 +14,7 @@ export const { p, navigate, isActive, route } = createRouter({
   "/connect": () => import("./lib/user/ConnectApp.svelte"),
   "/user": () => import("./lib/user/User.svelte"),
   "/recipes": {
-    "/": () => import("./lib/recipe/Recipes.svelte"),
+    "/": () => import("./lib/recipe/Cookbooks.svelte"),
     "/cookbooks": {
       "/": () => import("./lib/recipe/Cookbooks.svelte"),
       "/:cookbookId": {
@@ -55,6 +55,10 @@ export const { p, navigate, isActive, route } = createRouter({
       const isRecipePage = pathname === "/recipes" || pathname.startsWith("/recipes/");
       if (isRecipePage && !get(session)?.recipesEnabled) {
         throw await navigate("/user", { replace: true });
+      }
+
+      if (pathname === "/recipes/new") {
+        throw await navigate("/recipes", { replace: true });
       }
     },
     // sv-router swallows hook errors otherwise. Redirects are thrown as
