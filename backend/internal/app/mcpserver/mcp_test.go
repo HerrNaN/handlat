@@ -701,11 +701,12 @@ func TestMCPRecipeCreationWithMultipleCookbooks(t *testing.T) {
 
 	f.exec("INSERT INTO recipe_collections (id, name) VALUES (3, 'Baking')")
 	f.exec("INSERT INTO cookbook_members (cookbook_id, user_id) VALUES (3, ?)", f.user)
-	assert.Contains(
-		t,
-		f.call(token, "create_recipe", draft(ambiguousID, "Cake"), true),
-		"multiple private cookbooks",
-	)
+
+	response := f.rpc(f.server, token, "tools/call",
+		`{"name":"create_recipe","arguments":`+draft(ambiguousID, "Cake")+`}`)
+	require.Equal(t, http.StatusOK, response.Code)
+	assert.Contains(t, response.Body.String(), `"isError":true`)
+	assert.Contains(t, response.Body.String(), "multiple private cookbooks")
 	f.call(token, "get_recipe", `{"recipeId":"`+ambiguousID+`"}`, true)
 	assert.Contains(
 		t,
