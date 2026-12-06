@@ -177,7 +177,25 @@ test.describe("with Recipes enabled", () => {
     await page.getByRole("button", { name: "Remove Parsley", exact: true }).click();
     await expect(parsley).toHaveCount(0);
     await expect(editor).toHaveJSProperty("open", false);
-    await expect(ingredientInput).toBeFocused();
+    await expect(page.getByRole("button", { name: "400 g Tomatoes", exact: true })).toBeFocused();
+  });
+
+  test("keeps focus on buttons when removing recipe ingredients", async ({ page }) => {
+    await openSavedRecipe(page);
+    await page.getByRole("button", { name: "Actions for Tomato sauce", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Edit recipe", exact: true }).click();
+
+    const ingredientInput = page.getByRole("textbox", { name: "Ingredient", exact: true });
+    await page.getByRole("button", { name: "Remove Tomatoes", exact: true }).click();
+    await expect(ingredientInput).not.toBeFocused();
+    await expect(page.getByRole("button", { name: "2 Onions", exact: true })).toBeFocused();
+
+    await page.getByRole("button", { name: "Remove Onions", exact: true }).press("Enter");
+    await expect(page.getByRole("button", { name: "Basil", exact: true })).toBeFocused();
+
+    await page.getByRole("button", { name: "Remove Basil", exact: true }).press("Enter");
+    await expect(page.getByRole("button", { name: "Basil", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Add ingredient", exact: true })).toBeFocused();
   });
 
   test("lays out ingredients and keeps the recipe header pinned on mobile", async ({ page }) => {
