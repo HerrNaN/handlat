@@ -1,7 +1,7 @@
 <script lang="ts">
+  import WaButton from "@awesome.me/webawesome/dist/components/button/button.js";
   import WaDialog from "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import WaInput from "@awesome.me/webawesome/dist/components/input/input.js";
-  import "@awesome.me/webawesome/dist/components/button/button.js";
   import WaNumberInput from "@awesome.me/webawesome/dist/components/number-input/number-input.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import { createMutation } from "@tanstack/svelte-query";
@@ -42,6 +42,7 @@
   let nameInput = $state<WaInput>();
   let yieldInput = $state<WaNumberInput>();
   let ingredientInput = $state<WaInput>();
+  let addIngredientButton = $state<WaButton>();
   let editDialog = $state<WaDialog>();
   let editingKey = $state<number>();
   const editing = $derived(rows.find(({ key }) => key === editingKey));
@@ -120,10 +121,14 @@
       editing.ingredient = { ...editing.ingredient, ...changes };
     }
   };
-  const removeIngredient = (ingredientKey: number) => {
+  const removeIngredient = (ingredientKey: number, removeButton: HTMLElement) => {
+    const row = removeButton.closest("li");
+    const adjacentRow = row?.nextElementSibling ?? row?.previousElementSibling;
+    const focusTarget = adjacentRow?.querySelector("button") ?? addIngredientButton;
+
     rows = rows.filter(({ key }) => key !== ingredientKey);
     ingredientError = undefined;
-    ingredientInput?.focus();
+    focusTarget?.focus();
   };
 </script>
 
@@ -162,7 +167,7 @@
         >
           <span slot="label" class="wa-visually-hidden-force">{$messages.recipes.ingredient}</span>
         </wa-input>
-        <wa-button onclick={addIngredient}>
+        <wa-button bind:this={addIngredientButton} onclick={addIngredient}>
           <wa-icon name="plus" label={$messages.recipes.addIngredient}></wa-icon>
         </wa-button>
       </div>
@@ -187,7 +192,8 @@
                 variant="danger"
                 appearance="plain"
                 disabled={save.isPending}
-                onclick={() => removeIngredient(key)}
+                onclick={(event: MouseEvent) =>
+                  removeIngredient(key, event.currentTarget as HTMLElement)}
               >
                 <wa-icon
                   name="trash-can"
