@@ -47,6 +47,16 @@ const openSavedRecipe = async (page: Page) => {
   await expect(page.getByRole("heading", { name: "Tomato sauce" })).toBeVisible();
 };
 
+const pasteText = async (input: Locator, text: string) => {
+  await input.evaluate((element, text) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", text);
+    return element.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
+    );
+  }, text);
+};
+
 const expectPinned = async (scrollBody: Locator, control: Locator) => {
   await expect(control).toBeInViewport();
   const y = (await control.boundingBox())?.y;
@@ -143,6 +153,134 @@ test.describe("with Recipes enabled", () => {
     await expect(page.getByRole("spinbutton", { name: "Portions", exact: true })).toHaveValue("4");
     await expect(page.getByText("400 g", { exact: true })).toBeVisible();
     await expect(page.getByText("Basil", { exact: true })).toBeVisible();
+  });
+
+  test("keeps exact pasted text in one step and saves edited, reordered instructions", async ({
+    page,
+  }) => {
+    await openSavedRecipe(page);
+    const instructions = page.getByRole("heading", { name: "Instructions", exact: true });
+    const save = page.getByRole("button", { name: "Save recipe", exact: true });
+    const edit = async () => {
+      await page.getByRole("button", { name: "Actions for Tomato sauce" }).tap();
+      await page.getByRole("menuitem", { name: "Edit recipe" }).tap();
+    };
+    const getSteps = async () => {
+      const response = await page.request.get(`/api${new URL(page.url()).pathname}`);
+      expect(response.ok()).toBe(true);
+      const recipe = (await response.json()) as { steps?: { id: string; text: string }[] };
+      return recipe.steps ?? [];
+    };
+
+    await expect(instructions).toHaveCount(0);
+    await edit();
+    await page.getByRole("button", { name: "Add instructions", exact: true }).tap();
+    const first = page.getByRole("textbox", { name: "Step 1", exact: true });
+    await expect(first).toBeFocused();
+    await first.fill("Cook the onions.");
+    await page.getByRole("button", { name: "Add step", exact: true }).tap();
+    const second = page.getByRole("textbox", { name: "Step 2", exact: true });
+    const raw = "  Add the tomatoes.\r\nStir.\r\n\r\nSimmer gently.  ";
+    await pasteText(second, raw);
+
+    const dialog = page.getByRole("dialog", { name: "Paste instructions" });
+    const pasteEditor = page.locator('wa-dialog[label="Paste instructions"]');
+    const preview = pasteEditor.getByRole("list", { name: "Step preview" }).getByRole("listitem");
+    await expect(dialog).toBeVisible();
+    await expect(pasteEditor.getByRole("radio", { name: "Keep as one step" })).toBeChecked();
+    await expect(preview).toHaveCount(1);
+    expect(await preview.textContent()).toBe(raw);
+    expect(await getSteps()).toEqual([]);
+    await pasteEditor.getByRole("button", { name: "Apply to recipe draft" }).tap();
+    await expect(dialog).toBeHidden();
+    await expect(second).toHaveValue(raw.replaceAll("\r\n", "\n"));
+    await page.getByRole("button", { name: "Add step", exact: true }).tap();
+    const third = page.getByRole("textbox", { name: "Step 3", exact: true });
+    await third.fill("Serve warm.");
+    await save.tap();
+
+    await expect(page.getByRole("heading", { name: "Tomato sauce" })).toBeVisible();
+    await expect(instructions).toBeVisible();
+    const original = await getSteps();
+    expect(original.map(({ text }) => text)).toEqual(["Cook the onions.", raw, "Serve warm."]);
+    expect(new Set(original.map(({ id }) => id)).size).toBe(3);
+
+    await edit();
+    await page.getByRole("button", { name: "Move step 3 up", exact: true }).tap();
+    await expect(second).toHaveValue("Serve warm.");
+    await second.fill("Serve with basil.");
+    await page.getByRole("button", { name: "Remove step 1", exact: true }).tap();
+    await expect(page.getByRole("button", { name: "Remove step 1", exact: true })).toBeFocused();
+    await expect(first).toHaveValue("Serve with basil.");
+    await save.tap();
+    await expect(page.getByRole("heading", { name: "Tomato sauce" })).toBeVisible();
+    await page.reload();
+    await expect(instructions).toBeVisible();
+
+    const reader = page.locator("article ol li");
+    expect(await reader.allTextContents()).toEqual(["Serve with basil.", raw]);
+    await expect(reader.last()).toHaveCSS("white-space", "pre-wrap");
+    expect(await getSteps()).toEqual([{ ...original[2], text: "Serve with basil." }, original[1]]);
+
+    await edit();
+    await page.getByRole("button", { name: "Remove step 1", exact: true }).tap();
+    await page.getByRole("button", { name: "Remove step 1", exact: true }).tap();
+    await save.tap();
+    await expect(page.getByRole("heading", { name: "Tomato sauce" })).toBeVisible();
+    await expect(instructions).toHaveCount(0);
+    expect(await getSteps()).toEqual([]);
+  });
+
+  test("previews an explicit paste split and applies it only to the recipe draft", async ({
+    page,
+  }) => {
+    await openStarterCookbook(page);
+    await page.getByRole("link", { name: "Add recipe" }).click();
+    await page.getByRole("textbox", { name: "Recipe name" }).fill("Tomato soup");
+    await page.getByRole("textbox", { name: "Ingredient", exact: true }).fill("Tomatoes");
+
+    const paste = page.getByRole("button", { name: "Paste instructions", exact: true });
+    const dialog = page.getByRole("dialog", { name: "Paste instructions" });
+    const pasteEditor = page.locator('wa-dialog[label="Paste instructions"]');
+    const text = pasteEditor.getByRole("textbox", { name: "Instruction text" });
+    const preview = pasteEditor.getByRole("list", { name: "Step preview" }).getByRole("listitem");
+    const split = pasteEditor.getByRole("radio", { name: "Split on blank lines" });
+    const content = "Chop the tomatoes.\nSet them aside.\n \nHeat the stock.\n\nBlend.";
+
+    await paste.tap();
+    await expect(dialog).toBeVisible();
+    await pasteText(text, content);
+    await expect(preview).toHaveCount(1);
+    await split.check();
+    await expect(preview).toHaveText([
+      "Chop the tomatoes. Set them aside.",
+      "Heat the stock.",
+      "Blend.",
+    ]);
+    await pasteEditor.getByRole("button", { name: "Cancel", exact: true }).tap();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("textbox", { name: "Step 1", exact: true })).toHaveCount(0);
+
+    await paste.tap();
+    await text.fill(content);
+    await split.check();
+    await pasteEditor.getByRole("button", { name: "Apply to recipe draft" }).tap();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("textbox", { name: "Step 1", exact: true })).toHaveValue(
+      "Chop the tomatoes.\nSet them aside.",
+    );
+    await expect(page.getByRole("textbox", { name: "Step 2", exact: true })).toHaveValue(
+      "Heat the stock.",
+    );
+    await expect(page.getByRole("textbox", { name: "Step 3", exact: true })).toHaveValue("Blend.");
+    await expect(page).toHaveURL(/\/recipes\/cookbooks\/\d+\/new$/);
+    await page.getByRole("button", { name: "Save recipe", exact: true }).tap();
+    await expect(page.getByRole("heading", { name: "Tomato soup" })).toBeVisible();
+    await expect(page.locator("article ol li")).toHaveText([
+      "Chop the tomatoes. Set them aside.",
+      "Heat the stock.",
+      "Blend.",
+    ]);
   });
 
   test("edits and removes ingredients in a recipe draft", async ({ page }) => {

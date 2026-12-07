@@ -15,16 +15,19 @@ const cookbookContentsSchema = cookbookSchema.pick({ id: true, name: true }).ext
 const cookbookInvitationSchema = z.object({ name: z.string().nullable() });
 const invitationTokenSchema = z.object({ token: z.string() });
 const cookbookIDSchema = cookbookSchema.pick({ id: true });
+const stepSchema = z.object({ id: z.string(), text: z.string() });
 const recipeSchema = summarySchema.extend({
   cookbookId: z.string(),
   portions: z.number().int().positive(),
   ingredients: z.array(
     z.object({ name: z.string(), amount: AmountSchema.optional(), unit: UnitSchema.optional() }),
   ),
+  steps: z.array(stepSchema).default([]),
 });
 
 export type Recipe = z.infer<typeof recipeSchema>;
 export type RecipeDraft = Omit<Recipe, "id" | "cookbookId">;
+export type RecipeStep = z.infer<typeof stepSchema>;
 
 const url = "/api/recipes";
 const cookbooksURL = "/api/cookbooks";

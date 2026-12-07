@@ -15,6 +15,8 @@
   import { saveRecipe, type Recipe, type RecipeDraft } from "./api";
   import EditIngredient from "./EditIngredient.svelte";
   import { formatIngredientName } from "./ingredientName";
+  import { instructionLength, maxInstructionLength } from "./instructions";
+  import RecipeInstructionsEditor from "./RecipeInstructionsEditor.svelte";
   import { parsePortions } from "./scale";
 
   const maxIngredients = 100;
@@ -38,6 +40,11 @@
   const id = initial?.id ?? crypto.randomUUID();
   let rows = $state(
     initial?.ingredients.map((ingredient) => ({ key: nextKey++, ingredient })) ?? [],
+  );
+  let steps = $state(initial?.steps.map((step) => ({ ...step })) ?? []);
+  const instructionsTooLong = $derived(
+    instructionLength(steps.filter(({ text }) => text.trim()).map(({ text }) => text)) >
+      maxInstructionLength,
   );
   let nameInput = $state<WaInput>();
   let yieldInput = $state<WaNumberInput>();
@@ -105,8 +112,13 @@
       return;
     }
     invalid = !name || portions === undefined || rows.length === 0;
-    if (name && portions !== undefined && rows.length) {
-      save.mutate({ name, portions, ingredients: rows.map(({ ingredient }) => ingredient) });
+    if (name && portions !== undefined && rows.length && !instructionsTooLong) {
+      save.mutate({
+        name,
+        portions,
+        ingredients: rows.map(({ ingredient }) => ingredient),
+        steps: steps.filter(({ text }) => text.trim()),
+      });
     }
   };
 
@@ -203,6 +215,10 @@
             </li>
           {/each}
         </ul>
+      {/if}
+      <RecipeInstructionsEditor bind:steps disabled={save.isPending} />
+      {#if instructionsTooLong}
+        <p role="alert">{$messages.recipes.instructionsTooLong}</p>
       {/if}
       {#if !ingredientError && (invalid || (save.error instanceof ApiError && save.error.code === "invalid_recipe"))}
         <p role="alert">{$messages.recipes.invalid}</p>
