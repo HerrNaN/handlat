@@ -51,6 +51,7 @@
   let yieldInput = $state<WaNumberInput>();
   let ingredientInput = $state<WaInput>();
   let addIngredientButton = $state<WaButton>();
+  let instructionsEditor = $state<ReturnType<typeof RecipeInstructionsEditor>>();
   let editDialog = $state<WaDialog>();
   let editingKey = $state<number>();
   const editing = $derived(rows.find(({ key }) => key === editingKey));
@@ -113,6 +114,9 @@
       return;
     }
     invalid = !name || portions === undefined || rows.length === 0;
+    if (!invalid) {
+      instructionsEditor?.applyEdit();
+    }
     if (name && portions !== undefined && rows.length && !instructionsTooLong) {
       const stepsChanged =
         nonblankSteps.length !== initialSteps.length ||
@@ -224,7 +228,11 @@
           {/each}
         </ul>
       {/if}
-      <RecipeInstructionsEditor bind:steps disabled={save.isPending} />
+      <RecipeInstructionsEditor
+        bind:this={instructionsEditor}
+        bind:steps
+        disabled={save.isPending}
+      />
       {#if instructionsTooLong}
         <p role="alert">{$messages.recipes.instructionsTooLong}</p>
       {/if}
