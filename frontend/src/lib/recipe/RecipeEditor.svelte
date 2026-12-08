@@ -41,10 +41,11 @@
   let rows = $state(
     initial?.ingredients.map((ingredient) => ({ key: nextKey++, ingredient })) ?? [],
   );
-  let steps = $state(initial?.steps.map((step) => ({ ...step })) ?? []);
+  const initialSteps = initial?.steps ?? [];
+  let steps = $state(initialSteps.map((step) => ({ ...step })));
+  const nonblankSteps = $derived(steps.filter(({ text }) => text.trim()));
   const instructionsTooLong = $derived(
-    instructionLength(steps.filter(({ text }) => text.trim()).map(({ text }) => text)) >
-      maxInstructionLength,
+    instructionLength(nonblankSteps.map(({ text }) => text)) > maxInstructionLength,
   );
   let nameInput = $state<WaInput>();
   let yieldInput = $state<WaNumberInput>();
@@ -113,11 +114,18 @@
     }
     invalid = !name || portions === undefined || rows.length === 0;
     if (name && portions !== undefined && rows.length && !instructionsTooLong) {
+      const stepsChanged =
+        nonblankSteps.length !== initialSteps.length ||
+        nonblankSteps.some(
+          ({ id, text }, index) =>
+            id !== initialSteps[index].id || text !== initialSteps[index].text,
+        );
       save.mutate({
         name,
         portions,
         ingredients: rows.map(({ ingredient }) => ingredient),
-        steps: steps.filter(({ text }) => text.trim()),
+        // Omission preserves instructions saved by another editor.
+        steps: !initial || stepsChanged ? nonblankSteps : undefined,
       });
     }
   };

@@ -26,8 +26,8 @@ const recipeSchema = summarySchema.extend({
 });
 
 export type Recipe = z.infer<typeof recipeSchema>;
-export type RecipeDraft = Omit<Recipe, "id" | "cookbookId">;
 export type RecipeStep = z.infer<typeof stepSchema>;
+export type RecipeDraft = Omit<Recipe, "id" | "cookbookId" | "steps"> & { steps?: RecipeStep[] };
 
 const url = "/api/recipes";
 const cookbooksURL = "/api/cookbooks";
