@@ -45,6 +45,21 @@ const openSavedRecipe = async (page: Page) => {
   ).toBe(201);
   await page.goto(`/recipes/${id}`);
   await expect(page.getByRole("heading", { name: "Tomato sauce" })).toBeVisible();
+  return cookbook.id;
+};
+
+const editTomatoSauce = async (page: Page) => {
+  await page.getByRole("button", { name: "Actions for Tomato sauce" }).click();
+  await page.getByRole("menuitem", { name: "Edit recipe" }).click();
+  await expect(page.getByRole("heading", { name: "Edit recipe" })).toBeVisible();
+};
+
+const stepPreview = (page: Page, number: number) =>
+  page.getByRole("button", { name: new RegExp(`^Edit step ${number}:`) });
+
+const stepAction = async (page: Page, number: number, action: string) => {
+  await page.getByRole("button", { name: `Actions for step ${number}`, exact: true }).tap();
+  await page.getByRole("menuitem", { name: action, exact: true }).tap();
 };
 
 const expectPinned = async (scrollBody: Locator, control: Locator) => {
@@ -137,12 +152,153 @@ test.describe("with Recipes enabled", () => {
     await expect(page.getByRole("button", { name: "2 Onions" })).toBeVisible();
     await expect(ingredientInput).toBeFocused();
 
+    await page.getByRole("button", { name: "Add instructions", exact: true }).tap();
+    await page.getByRole("textbox", { name: "Step 1", exact: true }).fill("Simmer gently.");
     await ingredientInput.fill("Basil");
     await page.getByRole("button", { name: "Save recipe" }).click();
     await expect(page.getByRole("heading", { name: "Tomato sauce" })).toBeVisible();
     await expect(page.getByRole("spinbutton", { name: "Portions", exact: true })).toHaveValue("4");
     await expect(page.getByText("400 g", { exact: true })).toBeVisible();
     await expect(page.getByText("Basil", { exact: true })).toBeVisible();
+    await expect(page.locator("article ol li")).toHaveText(["Simmer gently."]);
+  });
+
+  test("expands one step at a time and saves edits and menu actions", async ({ page, context }) => {
+    await openSavedRecipe(page);
+    const instructions = page.getByRole("heading", { name: "Instructions", exact: true });
+    const save = page.getByRole("button", { name: "Save recipe", exact: true });
+    const getSteps = async () => {
+      const response = await page.request.get(`/api${new URL(page.url()).pathname}`);
+      expect(response.ok()).toBe(true);
+      const recipe = (await response.json()) as { steps?: { id: string; text: string }[] };
+      return recipe.steps ?? [];
+    };
+
+    await expect(instructions).toHaveCount(0);
+    await editTomatoSauce(page);
+    await page.getByRole("button", { name: "Add instructions", exact: true }).tap();
+    const first = page.getByRole("textbox", { name: "Step 1", exact: true });
+    await expect(first).toBeFocused();
+    await first.fill("Cook the onions.");
+    await page.getByRole("button", { name: "Apply", exact: true }).tap();
+    await expect(stepPreview(page, 1)).toBeFocused();
+    await page.getByRole("button", { name: "Add step", exact: true }).tap();
+    const second = page.getByRole("textbox", { name: "Step 2", exact: true });
+    const pasted = "  Add the tomatoes.\nStir.\n\nSimmer gently.  ";
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.evaluate((text) => navigator.clipboard.writeText(text), pasted);
+    await second.press("Control+v");
+    await expect(second).toHaveValue(pasted);
+    await expect(page.getByRole("textbox", { name: /^Step \d+$/ })).toHaveCount(1);
+    await expect(stepPreview(page, 1)).toBeVisible();
+    expect(await getSteps()).toEqual([]);
+    await page.getByRole("button", { name: "Add step", exact: true }).tap();
+    const third = page.getByRole("textbox", { name: "Step 3", exact: true });
+    await third.fill("Serve warm.");
+    await save.tap();
+
+    await expect(page.getByRole("heading", { name: "Tomato sauce" })).toBeVisible();
+    await expect(instructions).toBeVisible();
+    const original = await getSteps();
+    expect(original.map(({ text }) => text)).toEqual(["Cook the onions.", pasted, "Serve warm."]);
+    expect(new Set(original.map(({ id }) => id)).size).toBe(3);
+
+    await editTomatoSauce(page);
+    await expect(page.getByRole("textbox", { name: /^Step \d+$/ })).toHaveCount(0);
+    await stepPreview(page, 1).tap();
+    await first.fill("Cook the onions slowly.");
+    await page
+      .getByRole("listitem")
+      .filter({ has: first })
+      .getByRole("button", { name: "Cancel", exact: true })
+      .tap();
+    await expect(stepPreview(page, 1)).toContainText(original[0].text);
+    await page.getByRole("button", { name: "Add step", exact: true }).tap();
+    await page.getByRole("textbox", { name: "Step 4", exact: true }).fill(" \n");
+    const unchanged = page.waitForRequest((request) => request.method() === "PUT");
+    await save.tap();
+    expect((await unchanged).postDataJSON()).not.toHaveProperty("steps");
+    await expect(page.getByRole("heading", { name: "Tomato sauce" })).toBeVisible();
+
+    await editTomatoSauce(page);
+    await stepAction(page, 3, "Move step 3 up");
+    await stepPreview(page, 2).tap();
+    await expect(second).toHaveValue("Serve warm.");
+    await second.fill("Serve with basil.");
+    await page.getByRole("button", { name: "Apply", exact: true }).tap();
+    await stepAction(page, 1, "Remove step 1");
+    await expect(stepPreview(page, 1)).toBeFocused();
+    await expect(stepPreview(page, 1)).toContainText("Serve with basil.");
+    await save.tap();
+    await expect(page.getByRole("heading", { name: "Tomato sauce" })).toBeVisible();
+    await page.reload();
+    await expect(instructions).toBeVisible();
+
+    const reader = page.locator("article ol li");
+    expect(await reader.allTextContents()).toEqual(["Serve with basil.", pasted]);
+    await expect(reader.last()).toHaveCSS("white-space", "pre-wrap");
+    expect(await getSteps()).toEqual([{ ...original[2], text: "Serve with basil." }, original[1]]);
+
+    await editTomatoSauce(page);
+    await stepAction(page, 1, "Remove step 1");
+    await stepAction(page, 1, "Remove step 1");
+    await save.tap();
+    await expect(page.getByRole("heading", { name: "Tomato sauce" })).toBeVisible();
+    await expect(instructions).toHaveCount(0);
+    expect(await getSteps()).toEqual([]);
+  });
+
+  test("preserves another cookbook member's instructions when a stale editor saves portions", async ({
+    page,
+    browser,
+  }) => {
+    const cookbookId = await openSavedRecipe(page);
+    const recipeUrl = page.url();
+    const invite = await page.request.post(`/api/cookbooks/${cookbookId}/invitations`);
+    expect(invite.status()).toBe(201);
+    const { token } = (await invite.json()) as { token: string };
+    const guestContext = await browser.newContext({ locale: "en-US" });
+    try {
+      await guestContext.credentials.install();
+      const guest = await guestContext.newPage();
+      await guest.goto(new URL(`/cookbook-invitations/${token}`, recipeUrl).href);
+      await guest.getByRole("button", { name: "Create Account" }).click();
+      await guest.getByRole("button", { name: "Accept invitation" }).click();
+      await guest.getByRole("link", { name: "Tomato sauce", exact: true }).click();
+
+      await editTomatoSauce(page);
+      await expect(
+        page.getByRole("button", { name: "Add instructions", exact: true }),
+      ).toBeVisible();
+      await editTomatoSauce(guest);
+      await guest.getByRole("button", { name: "Add instructions", exact: true }).click();
+      await guest.getByRole("textbox", { name: "Step 1", exact: true }).fill("Simmer gently.");
+      await guest.getByRole("button", { name: "Save recipe" }).click();
+      await expect(guest.locator("article ol li")).toHaveText(["Simmer gently."]);
+
+      await page.getByRole("spinbutton", { name: "Yield" }).fill("6");
+      await page.getByRole("button", { name: "Save recipe" }).tap();
+      await expect(page.getByRole("spinbutton", { name: "Portions", exact: true })).toHaveValue(
+        "6",
+      );
+      await expect(page.locator("article ol li")).toHaveText(["Simmer gently."]);
+
+      await editTomatoSauce(page);
+      await stepAction(page, 1, "Remove step 1");
+      const clear = page.waitForRequest((request) => request.method() === "PUT");
+      await page.getByRole("button", { name: "Save recipe" }).tap();
+      expect((await clear).postDataJSON()).toHaveProperty("steps", []);
+      await expect(page.getByRole("heading", { name: "Tomato sauce" })).toBeVisible();
+      await guest.reload();
+      await expect(guest.getByRole("spinbutton", { name: "Portions", exact: true })).toHaveValue(
+        "6",
+      );
+      await expect(guest.getByRole("heading", { name: "Instructions", exact: true })).toHaveCount(
+        0,
+      );
+    } finally {
+      await guestContext.close();
+    }
   });
 
   test("edits and removes ingredients in a recipe draft", async ({ page }) => {

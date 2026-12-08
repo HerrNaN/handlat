@@ -95,6 +95,14 @@
           <wa-button onclick={() => detail.refetch()}>{$messages.common.tryAgain}</wa-button>
         {:else if detail.data}
           <RecipeIngredients recipe={detail.data} {account} />
+          {#if detail.data.steps.length}
+            <h2>{$messages.recipes.instructions}</h2>
+            <ol>
+              {#each detail.data.steps as step (step.id)}
+                <li>{step.text}</li>
+              {/each}
+            </ol>
+          {/if}
         {/if}
       </section>
     </div>
@@ -121,5 +129,16 @@
     max-inline-size: 40rem;
     margin-inline: auto;
     padding: var(--wa-space-l);
+  }
+
+  ol {
+    display: grid;
+    gap: var(--wa-space-m);
+    padding-inline-start: var(--wa-space-xl);
+  }
+
+  li {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 </style>

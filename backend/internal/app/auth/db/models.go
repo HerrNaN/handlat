@@ -127,6 +127,13 @@ type RecipeIngredient struct {
 	Unit     *string
 }
 
+type RecipeStep struct {
+	RecipeID string
+	ID       string
+	Position int64
+	Text     string
+}
+
 type RegistrationAttempt struct {
 	TokenHash []byte
 	UserID    []byte
