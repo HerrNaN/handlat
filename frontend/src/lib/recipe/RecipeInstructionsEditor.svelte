@@ -226,7 +226,7 @@
     padding: var(--wa-space-s);
     margin-block: var(--wa-space-2xs);
     border-radius: var(--wa-border-radius-m);
-    background: var(--wa-color-surface-raised);
+    background: var(--wa-color-brand-fill-quiet);
   }
 
   textarea {
