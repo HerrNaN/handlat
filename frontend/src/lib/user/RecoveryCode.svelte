@@ -37,7 +37,7 @@
   let error = $state<unknown>();
   let code = $state<string>();
   let feedback = $state<"copied" | "copyFailed" | "acknowledgeToClose">();
-  let savedButton: WaButton;
+  let savedButton = $state<WaButton>();
   const recovered = $derived($accountNotice === "recovered");
 
   const generate = async () => {
@@ -72,7 +72,7 @@
   };
 
   const guardDismissal = (event: WaHideEvent) => {
-    if (code && event.detail?.source !== savedButton) {
+    if (code && (!savedButton || event.detail?.source !== savedButton)) {
       event.preventDefault();
       feedback = "acknowledgeToClose";
     }

@@ -12,9 +12,9 @@
   let code = $state("");
   let pending = $state(false);
   let error = $state<unknown>();
-  let heading: HTMLHeadingElement;
+  let heading = $state<HTMLHeadingElement>();
 
-  onMount(() => heading.focus());
+  onMount(() => heading?.focus());
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
