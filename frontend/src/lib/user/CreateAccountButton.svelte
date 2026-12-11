@@ -5,7 +5,7 @@
   import { post } from "../api";
   import { messages } from "../i18n";
   import { passkeyErrorMessage } from "../i18n/errors";
-  import { clearSession, refreshSession } from "./session";
+  import { clearSession, refreshSession, setAccountNotice } from "./session";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
@@ -28,6 +28,7 @@
     onSuccess: async () => {
       clearSession();
       await refreshSession();
+      setAccountNotice("enrolled");
       await onsuccess?.();
     },
     onSettled: () => {

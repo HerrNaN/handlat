@@ -18,6 +18,7 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/herrnan/handlat/internal/app/auth/db"
 	"github.com/herrnan/handlat/internal/util"
+	"golang.org/x/time/rate"
 )
 
 const (
@@ -30,10 +31,11 @@ const (
 )
 
 type Handler struct {
-	dbConn  *sql.DB
-	queries *db.Queries
-	wa      *webauthn.WebAuthn
-	log     *slog.Logger
+	dbConn        *sql.DB
+	queries       *db.Queries
+	wa            *webauthn.WebAuthn
+	log           *slog.Logger
+	recoveryLimit *rate.Limiter
 }
 
 type user struct {
@@ -80,7 +82,10 @@ func New(conn *sql.DB, rpID, origin string, log *slog.Logger) (*Handler, error) 
 		return nil, fmt.Errorf("configure passkeys: %w", err)
 	}
 
-	return &Handler{dbConn: conn, queries: db.New(conn), wa: wa, log: log}, nil
+	return &Handler{
+		dbConn: conn, queries: db.New(conn), wa: wa, log: log,
+		recoveryLimit: rate.NewLimiter(rate.Every(time.Second), 20),
+	}, nil
 }
 
 func (h *Handler) Register(mux *http.ServeMux) {
@@ -90,6 +95,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /auth/login/finish", h.finishLogin)
 	mux.HandleFunc("POST /auth/logout", h.logout)
 	mux.HandleFunc("GET /auth/me", h.me)
+	h.registerRecovery(mux)
 }
 
 func (h *Handler) cookie(w http.ResponseWriter, name, value, path string, ttl time.Duration) {
@@ -271,6 +277,10 @@ func (h *Handler) beginLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) BeginPasskey(w http.ResponseWriter, r *http.Request, path string) {
+	h.beginPasskey(w, r, path, path)
+}
+
+func (h *Handler) beginPasskey(w http.ResponseWriter, r *http.Request, path, scope string) {
 	options, ceremony, err := h.wa.BeginDiscoverableLogin(
 		webauthn.WithUserVerification(protocol.VerificationRequired),
 	)
@@ -292,7 +302,7 @@ func (h *Handler) BeginPasskey(w http.ResponseWriter, r *http.Request, path stri
 	}
 
 	err = h.queries.InsertLoginAttempt(r.Context(), db.InsertLoginAttemptParams{
-		TokenHash: passkeyTokenHash(hash, path),
+		TokenHash: passkeyTokenHash(hash, scope),
 		Ceremony:  string(ceremonyJSON),
 		ExpiresAt: time.Now().Add(loginTTL).Unix(),
 	})
@@ -308,7 +318,7 @@ func (h *Handler) BeginPasskey(w http.ResponseWriter, r *http.Request, path stri
 func (h *Handler) verifyPasskey(
 	w http.ResponseWriter,
 	r *http.Request,
-	path string,
+	path, scope string,
 ) (webauthn.User, *webauthn.Credential) {
 	cookie, err := r.Cookie(loginCookie)
 	if err != nil {
@@ -323,7 +333,7 @@ func (h *Handler) verifyPasskey(
 	}
 
 	// Consume the challenge atomically to prevent replaying a login ceremony.
-	ceremonyJSON, err := h.queries.PopLoginAttempt(r.Context(), passkeyTokenHash(hash, path))
+	ceremonyJSON, err := h.queries.PopLoginAttempt(r.Context(), passkeyTokenHash(hash, scope))
 	if errors.Is(err, sql.ErrNoRows) {
 		util.WriteAPIError(w, http.StatusBadRequest, "sign_in_expired", nil)
 		return nil, nil
@@ -375,7 +385,15 @@ func (h *Handler) verifyPasskey(
 }
 
 func (h *Handler) ConfirmPasskey(w http.ResponseWriter, r *http.Request, path string) []byte {
-	u, credential := h.verifyPasskey(w, r, path)
+	return h.confirmPasskey(w, r, path, path)
+}
+
+func (h *Handler) confirmPasskey(
+	w http.ResponseWriter,
+	r *http.Request,
+	path, scope string,
+) []byte {
+	u, credential := h.verifyPasskey(w, r, path, scope)
 	if u == nil {
 		return nil
 	}
@@ -409,7 +427,7 @@ func (h *Handler) ConfirmPasskey(w http.ResponseWriter, r *http.Request, path st
 }
 
 func (h *Handler) finishLogin(w http.ResponseWriter, r *http.Request) {
-	u, credential := h.verifyPasskey(w, r, "/api/auth/login")
+	u, credential := h.verifyPasskey(w, r, "/api/auth/login", "/api/auth/login")
 	if u == nil {
 		return
 	}

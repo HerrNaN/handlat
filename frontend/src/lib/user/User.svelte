@@ -22,6 +22,7 @@
   import "@awesome.me/webawesome/dist/components/radio/radio.js";
 
   import ConnectedApps from "./ConnectedApps.svelte";
+  import RecoveryCode from "./RecoveryCode.svelte";
   import { session, clearSession, markRecipesEnabled } from "./session";
 
   const appVersion = document.querySelector<HTMLMetaElement>(
@@ -90,6 +91,9 @@
       <p role="alert">{errorMessage(logout.error, $messages, $messages.errors.logout)}</p>
     {/if}
     {#if $session}
+      {#key $session.id}
+        <RecoveryCode account={$session.id} />
+      {/key}
       <ConnectedApps account={$session.id} />
     {/if}
     <section aria-labelledby="appearance-heading">
