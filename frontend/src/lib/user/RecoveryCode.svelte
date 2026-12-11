@@ -38,7 +38,23 @@
   let code = $state<string>();
   let feedback = $state<"copied" | "copyFailed" | "acknowledgeToClose">();
   let savedButton = $state<WaButton>();
+  let passkeysButton = $state<WaButton>();
+  let passkeysPreference = $state<boolean>();
   const recovered = $derived($accountNotice === "recovered");
+  const passkeysOpen = $derived(passkeysPreference ?? recovered);
+
+  $effect(() => {
+    const button = passkeysButton;
+    const expanded = String(passkeysOpen);
+    if (button) {
+      // Web Awesome renders the focusable button in its shadow root.
+      void button.updateComplete.then(() => {
+        button.shadowRoot
+          ?.querySelector('[part~="button"]')
+          ?.setAttribute("aria-expanded", expanded);
+      });
+    }
+  });
 
   const generate = async () => {
     if (pending) {
@@ -87,74 +103,82 @@
     new Intl.DateTimeFormat($language, { dateStyle: "medium" }).format(timestamp * 1000);
 </script>
 
-<section aria-labelledby="recovery-account-heading">
-  <h2 id="recovery-account-heading">{$messages.recovery.account}</h2>
-  {#if recovered}
-    <wa-callout variant="success" role="status">
-      <wa-icon slot="icon" name="check" library="system" aria-hidden="true"></wa-icon>
-      <strong>{$messages.recovery.recovered}</strong>
-      <p>
-        {status.data?.ready
-          ? $messages.recovery.reviewAfterRecovery
-          : $messages.recovery.afterRecovery}
-      </p>
-    </wa-callout>
-  {/if}
-  <div class="settings">
-    <div class="setting">
-      <div>
-        <h3>{$messages.recovery.code}</h3>
-        {#if status.data}
-          <p>{status.data.ready ? $messages.recovery.ready : $messages.recovery.notSet}</p>
-        {/if}
-      </div>
+{#if recovered}
+  <wa-callout variant="success" role="status">
+    <wa-icon slot="icon" name="check" library="system" aria-hidden="true"></wa-icon>
+    <strong>{$messages.recovery.recovered}</strong>
+    <p>
+      {status.data?.ready
+        ? $messages.recovery.reviewAfterRecovery
+        : $messages.recovery.afterRecovery}
+    </p>
+  </wa-callout>
+{/if}
+<ul class="account-rows">
+  <li>
+    <div>
+      <strong>{$messages.recovery.code}</strong>
       {#if status.data}
-        {@const recoveryAction = recovered && !status.data.ready}
-        <wa-button
-          variant={recoveryAction ? "brand" : "neutral"}
-          appearance={recoveryAction ? "filled" : "outlined"}
-          disabled={pending}
-          loading={pending}
-          onclick={generate}
-        >
-          {#if status.data.ready}
-            {$messages.recovery.replace}
-          {:else if recoveryAction}
-            {$messages.recovery.saveNewCode}
-          {:else}
-            <span aria-hidden="true">{$messages.recovery.setUpAction}</span>
-            <span class="wa-visually-hidden-force">{$messages.recovery.setUp}</span>
-          {/if}
-        </wa-button>
-      {:else if status.isError}
-        <wa-button appearance="outlined" onclick={() => status.refetch()}>
-          {$messages.common.tryAgain}
-        </wa-button>
-      {/if}
-      {#if error}
-        <p class="error" role="alert">
-          {passkeyErrorMessage(error, $messages, $messages.recovery.setupFailed)}
-        </p>
-      {:else if status.isError}
-        <p class="error" role="alert">{$messages.recovery.statusFailed}</p>
+        <small>{status.data.ready ? $messages.recovery.ready : $messages.recovery.notSet}</small>
       {/if}
     </div>
     {#if status.data}
-      <details open={recovered}>
-        <summary>{$messages.recovery.passkeys}</summary>
-        <ul>
-          {#each status.data.passkeys as date, index (index)}
-            <li>
-              {date === null
-                ? $messages.recovery.existingPasskey
-                : $messages.recovery.passkeyAdded(formattedDate(date))}
-            </li>
-          {/each}
-        </ul>
-      </details>
+      {@const recoveryAction = recovered && !status.data.ready}
+      <wa-button
+        size="s"
+        variant={recoveryAction ? "brand" : "neutral"}
+        disabled={pending}
+        loading={pending}
+        onclick={generate}
+      >
+        {#if status.data.ready}
+          {$messages.recovery.replace}
+        {:else if recoveryAction}
+          {$messages.recovery.saveNewCode}
+        {:else}
+          <span aria-hidden="true">{$messages.recovery.setUpAction}</span>
+          <span class="wa-visually-hidden-force">{$messages.recovery.setUp}</span>
+        {/if}
+      </wa-button>
+    {:else if status.isError}
+      <wa-button size="s" onclick={() => status.refetch()}>{$messages.common.tryAgain}</wa-button>
     {/if}
-  </div>
-</section>
+    {#if error}
+      <p class="error" role="alert">
+        {passkeyErrorMessage(error, $messages, $messages.recovery.setupFailed)}
+      </p>
+    {:else if status.isError}
+      <p class="error" role="alert">{$messages.recovery.statusFailed}</p>
+    {/if}
+  </li>
+  {#if status.data}
+    <li>
+      <strong>{$messages.recovery.passkeys}</strong>
+      <wa-button
+        bind:this={passkeysButton}
+        size="s"
+        appearance="plain"
+        onclick={() => (passkeysPreference = !passkeysOpen)}
+      >
+        <span aria-hidden="true">
+          {passkeysOpen ? $messages.recovery.hideAction : $messages.recovery.viewAction}
+        </span>
+        <span class="wa-visually-hidden-force">
+          {passkeysOpen ? $messages.recovery.hidePasskeys : $messages.recovery.viewPasskeys}
+        </span>
+      </wa-button>
+      <ul class="passkeys" hidden={!passkeysOpen}>
+        {#each status.data.passkeys as date, index (index)}
+          <li>
+            {date === null
+              ? $messages.recovery.existingPasskey
+              : $messages.recovery.passkeyAdded(formattedDate(date))}
+          </li>
+        {/each}
+      </ul>
+    </li>
+  {/if}
+</ul>
 
 <wa-dialog
   label={$messages.recovery.saveCode}
@@ -187,65 +211,49 @@
 </wa-dialog>
 
 <style>
-  section {
-    max-inline-size: 42rem;
-  }
-
-  h2,
-  h3,
   p {
     margin: 0;
   }
 
-  h2 {
-    margin-block-end: var(--wa-space-m);
-  }
-
   wa-callout {
-    margin-block-end: var(--wa-space-m);
+    margin-block-start: var(--wa-space-m);
   }
 
-  .settings {
-    border: 1px solid var(--wa-color-surface-border);
-    border-radius: var(--wa-border-radius-m);
+  .account-rows {
+    padding: 0;
+    margin: var(--wa-space-m) 0 0;
+    list-style: none;
   }
 
-  .setting {
+  .account-rows > li {
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
     gap: var(--wa-space-s);
-    padding: var(--wa-space-s) var(--wa-space-m);
+    border-block-start: 1px solid var(--wa-color-surface-border);
+    padding-block: var(--wa-space-s);
   }
 
-  h3 {
-    font-size: inherit;
+  .account-rows > li > wa-button {
+    margin-inline-start: auto;
   }
 
-  .setting p,
-  .feedback {
-    font-size: var(--wa-font-size-s);
+  .account-rows strong,
+  small {
+    display: block;
   }
 
   .error {
     flex-basis: 100%;
     color: var(--wa-color-danger-on-quiet);
+    font-size: var(--wa-font-size-s);
   }
 
-  details {
-    border-block-start: 1px solid var(--wa-color-surface-border);
-  }
-
-  summary {
-    padding: var(--wa-space-s) var(--wa-space-m);
-    cursor: pointer;
-    font-weight: var(--wa-font-weight-semibold);
-  }
-
-  ul {
-    margin-block-start: 0;
-    padding-inline: calc(var(--wa-space-m) + var(--wa-space-l)) var(--wa-space-m);
+  .passkeys {
+    flex-basis: 100%;
+    margin: 0;
+    padding-inline-start: var(--wa-space-m);
   }
 
   .show-code {
@@ -270,6 +278,7 @@
 
   .feedback {
     display: grid;
+    font-size: var(--wa-font-size-s);
   }
 
   .feedback > * {

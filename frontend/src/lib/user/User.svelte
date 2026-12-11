@@ -76,25 +76,26 @@
     {/snippet}
   </PageHeader>
   <div class="content">
-    <div>
-      {#if $session}
+    {#if $session}
+      <section aria-labelledby="recovery-account-heading">
+        <h2 id="recovery-account-heading">{$messages.recovery.account}</h2>
         <p>
           {$messages.profile.signedInAs.beforeName}<span class="username">{$session.name}</span
           >{$messages.profile.signedInAs.afterName}
         </p>
-      {:else}
+        {#if logout.isError}
+          <p role="alert">{errorMessage(logout.error, $messages, $messages.errors.logout)}</p>
+        {/if}
+        {#key $session.id}
+          <RecoveryCode account={$session.id} />
+        {/key}
+      </section>
+      <ConnectedApps account={$session.id} />
+    {:else}
+      <div>
         <p>{$messages.profile.signedOut}</p>
         <p><a href={p("/login")}>{$messages.profile.loginOrCreate}</a></p>
-      {/if}
-    </div>
-    {#if logout.isError}
-      <p role="alert">{errorMessage(logout.error, $messages, $messages.errors.logout)}</p>
-    {/if}
-    {#if $session}
-      {#key $session.id}
-        <RecoveryCode account={$session.id} />
-      {/key}
-      <ConnectedApps account={$session.id} />
+      </div>
     {/if}
     <section aria-labelledby="appearance-heading">
       <h2 id="appearance-heading">{$messages.profile.appearance}</h2>

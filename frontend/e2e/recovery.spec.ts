@@ -101,6 +101,10 @@ test("sets up, replaces, and recovers the same account with a new passkey", asyn
       recoveryPage.getByRole("status").filter({ hasText: "Account recovered" }),
     ).toBeVisible();
     await expect(recoveryPage.getByRole("button", { name: "Save new code" })).toBeVisible();
+    await expect(recoveryPage.getByRole("button", { name: "Hide passkeys" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     await expect(
       recoveryPage.getByRole("listitem").filter({ hasText: /^Passkey added / }),
     ).toHaveCount(2);
@@ -159,12 +163,21 @@ for (const width of [320, 393, 1280]) {
       await expect(entry).toBeFocused();
 
       await page.getByRole("button", { name: "Create Account" }).click();
-      const passkeys = page.getByText("Passkeys", { exact: true });
-      const passkey = page.getByRole("listitem").filter({ hasText: /^Passkey added / });
+      const account = page.getByRole("region", { name: "Account", exact: true });
+      await expect(account.getByText(/You are logged in as/)).toBeVisible();
+      const viewPasskeys = account.getByRole("button", { name: "View passkeys" });
+      const hidePasskeys = account.getByRole("button", { name: "Hide passkeys" });
+      const passkey = account.getByRole("listitem").filter({ hasText: /^Passkey added / });
+      await expect(viewPasskeys).toHaveAttribute("aria-expanded", "false");
       await expect(passkey).toBeHidden();
-      await passkeys.click();
+      await viewPasskeys.focus();
+      await page.keyboard.press("Enter");
+      await expect(hidePasskeys).toBeFocused();
+      await expect(hidePasskeys).toHaveAttribute("aria-expanded", "true");
       await expect(passkey).toBeVisible();
-      await passkeys.click();
+      await page.keyboard.press("Space");
+      await expect(viewPasskeys).toBeFocused();
+      await expect(viewPasskeys).toHaveAttribute("aria-expanded", "false");
       await expect(passkey).toBeHidden();
 
       await page.getByRole("button", { name: "Set up recovery code" }).click();
