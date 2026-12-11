@@ -1,6 +1,7 @@
 <script lang="ts">
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import { startRegistration } from "@simplewebauthn/browser";
+  import { onMount } from "svelte";
 
   import { post } from "../api";
   import { messages } from "../i18n";
@@ -11,6 +12,9 @@
   let code = $state("");
   let pending = $state(false);
   let error = $state<unknown>();
+  let heading: HTMLHeadingElement;
+
+  onMount(() => heading.focus());
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -36,7 +40,7 @@
   };
 </script>
 
-<h1>{$messages.recovery.recover}</h1>
+<h1 bind:this={heading} tabindex="-1">{$messages.recovery.recover}</h1>
 <p>{$messages.recovery.enterCode}</p>
 <form autocomplete="off" onsubmit={submit}>
   <label>
@@ -48,12 +52,15 @@
       autocomplete="off"
       spellcheck={false}
       maxlength={100}
+      aria-describedby={error ? "recovery-entry-error" : undefined}
       required
       disabled={pending}
     />
   </label>
   {#if error}
-    <p role="alert">{passkeyErrorMessage(error, $messages, $messages.recovery.recoverFailed)}</p>
+    <p id="recovery-entry-error" role="alert">
+      {passkeyErrorMessage(error, $messages, $messages.recovery.recoverFailed)}
+    </p>
   {/if}
   <wa-button type="submit" variant="brand" disabled={pending || !code.trim()} loading={pending}>
     {$messages.recovery.createPasskey}
@@ -72,7 +79,6 @@
 
   form {
     gap: var(--wa-space-m);
-    max-inline-size: 26rem;
   }
 
   input {

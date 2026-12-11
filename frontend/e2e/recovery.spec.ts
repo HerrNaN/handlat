@@ -37,9 +37,7 @@ test("sets up, replaces, and recovers the same account with a new passkey", asyn
   await page.goto("/login");
   await page.getByRole("button", { name: "Create Account" }).tap();
   await expect(page).toHaveURL(/\/user$/);
-  await expect(
-    page.getByText("You can set up a recovery code now or come back to this later."),
-  ).toBeVisible();
+  await expect(page.getByText("Not set up", { exact: true })).toBeVisible();
   const originalAccount = (await (await page.request.get("/api/auth/me")).json()) as {
     id: string;
     name: string;
@@ -55,19 +53,19 @@ test("sets up, replaces, and recovers the same account with a new passkey", asyn
     const code = (await displayed.textContent())?.trim() ?? "";
     expect(code.length).toBe(29);
     await dialog.getByRole("button", { name: "Copy code", exact: true }).tap();
-    await expect(dialog.getByRole("status")).toHaveText("Recovery code copied.");
+    await expect(dialog.getByRole("status")).toHaveText("Code copied.");
     expect(
       await page.evaluate(async (code) => (await navigator.clipboard.readText()) === code, code),
     ).toBe(true);
     await page.evaluate(() => navigator.clipboard.writeText(""));
-    await dialog.getByRole("button", { name: "Done", exact: true }).tap();
+    await dialog.getByRole("button", { name: "I’ve saved it", exact: true }).tap();
     await expect(displayed).toHaveCount(0);
     return code;
   };
 
   await page.getByRole("button", { name: "Set up recovery code" }).tap();
   const first = await showCode();
-  await expect(page.getByText("Recovery code ready")).toBeVisible();
+  await expect(page.getByText("Ready", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.locator(".recovery-secret")).toHaveCount(0);
 
@@ -100,10 +98,9 @@ test("sets up, replaces, and recovers the same account with a new passkey", asyn
     await recoveryPage.getByRole("button", { name: "Create new passkey" }).tap();
     await expect(recoveryPage).toHaveURL(/\/user$/);
     await expect(
-      recoveryPage.getByText(
-        "Account recovered. Save a new recovery code and review your passkeys below.",
-      ),
+      recoveryPage.getByRole("status").filter({ hasText: "Account recovered" }),
     ).toBeVisible();
+    await expect(recoveryPage.getByRole("button", { name: "Save new code" })).toBeVisible();
     await expect(
       recoveryPage.getByRole("listitem").filter({ hasText: /^Passkey added / }),
     ).toHaveCount(2);
@@ -134,3 +131,91 @@ test("sets up, replaces, and recovers the same account with a new passkey", asyn
     await newDevice.close();
   }
 });
+
+for (const width of [320, 393, 1280]) {
+  test.describe(`recovery layout at ${width}px`, () => {
+    test.use({
+      viewport: { width, height: 850 },
+      isMobile: width < 500,
+      hasTouch: width < 500,
+      reducedMotion: "reduce",
+    });
+
+    test("keeps auth focused and protects the one-time code reveal", async ({ page, context }) => {
+      await context.credentials.install();
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await page.goto("/login");
+      const entry = page.getByRole("button", { name: "Recover account" });
+      const login = page.getByRole("button", { name: "Login", exact: true });
+      const loginBox = await login.boundingBox();
+      await entry.click();
+      await expect(page.getByRole("heading", { name: "Recover account" })).toBeFocused();
+      const createPasskey = page.getByRole("button", { name: "Create new passkey" });
+      await expect(createPasskey).toBeDisabled();
+      const recoveryBox = await createPasskey.boundingBox();
+      expect(recoveryBox?.x).toBe(loginBox?.x);
+      expect(recoveryBox?.width).toBe(loginBox?.width);
+      await page.getByRole("button", { name: "Back to sign in" }).click();
+      await expect(entry).toBeFocused();
+
+      await page.getByRole("button", { name: "Create Account" }).click();
+      const passkeys = page.getByText("Passkeys", { exact: true });
+      const passkey = page.getByRole("listitem").filter({ hasText: /^Passkey added / });
+      await expect(passkey).toBeHidden();
+      await passkeys.click();
+      await expect(passkey).toBeVisible();
+      await passkeys.click();
+      await expect(passkey).toBeHidden();
+
+      await page.getByRole("button", { name: "Set up recovery code" }).click();
+      const dialog = page.locator('wa-dialog[label="Save your recovery code"]');
+      const code = dialog.locator(".recovery-secret");
+      await expect(code).toBeVisible();
+      const fragments = await code.locator("span").evaluateAll((groups) =>
+        groups.map((group) => {
+          const range = document.createRange();
+          range.selectNodeContents(group);
+          const bounds = range.getClientRects();
+          return { lines: bounds.length, top: bounds[0].top };
+        }),
+      );
+      expect(fragments).toHaveLength(6);
+      expect(fragments.every(({ lines }) => lines === 1)).toBe(true);
+      if (width === 320) {
+        expect(new Set(fragments.map(({ top }) => top)).size).toBeGreaterThan(1);
+      }
+
+      const copy = dialog.getByRole("button", { name: "Copy code" });
+      const saved = dialog.getByRole("button", { name: "I’ve saved it" });
+      const feedback = dialog.getByRole("status");
+      await expect(dialog.locator('wa-button[variant="brand"]')).toHaveText("Copy code");
+      await expect(dialog.locator('wa-button[appearance="outlined"]')).toHaveText("I’ve saved it");
+      await page.keyboard.press("Escape");
+      await expect(feedback).toHaveText("Choose “I’ve saved it” to close.");
+      await expect(code).toBeVisible();
+      await dialog.locator('[part="close-button"]').click();
+      await expect(code).toBeVisible();
+      await page.mouse.click(3, 3);
+      await expect(code).toBeVisible();
+
+      await dialog.locator("dialog").evaluate(async (modal) => {
+        await Promise.allSettled(modal.getAnimations().map((animation) => animation.finished));
+      });
+      const copyPosition = await copy.boundingBox();
+      const savedPosition = await saved.boundingBox();
+      await copy.click();
+      await expect(feedback).toHaveText("Code copied.");
+      expect(await copy.boundingBox()).toEqual(copyPosition);
+      expect(await saved.boundingBox()).toEqual(savedPosition);
+      await page.evaluate(() => navigator.clipboard.writeText(""));
+      await saved.click();
+      await expect(code).toHaveCount(0);
+
+      await page.getByRole("button", { name: "Replace code" }).click();
+      await expect(code).toBeVisible();
+      await saved.click();
+      await expect(code).toHaveCount(0);
+      await expect(page.getByText("Ready", { exact: true })).toBeVisible();
+    });
+  });
+}
