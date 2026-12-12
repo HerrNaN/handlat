@@ -159,17 +159,24 @@ test.describe("with Recipes enabled", () => {
     const editUnit = editor.getByRole("combobox", { name: "Unit" });
     await expect(editName).toHaveValue("chopped tomatoes");
     await expect(editAmount).toHaveValue("450");
+    await expect(editAmount).toHaveAttribute("inputmode", "decimal");
+    await expect(editAmount).toHaveCSS("touch-action", "manipulation");
     await expect(editUnit).toHaveValue("ml");
     await editName.fill("tomatoes");
-    await editAmount.fill("400");
+    await editAmount.fill("abc");
+    await editAmount.press("Tab");
+    await expect(editor.getByRole("alert")).toContainText("Enter a positive amount");
+    await editAmount.selectText();
+    await editAmount.pressSequentially("400,5");
+    await expect(editAmount).toHaveValue("400,5");
     await editUnit.click();
     await editor.getByRole("option", { name: "g", exact: true }).click();
     await expect(
-      page.getByRole("button", { name: "400 g Tomatoes", includeHidden: true }),
+      page.getByRole("button", { name: "400.5 g Tomatoes", includeHidden: true }),
     ).toHaveCount(1);
     await editor.getByRole("button", { name: "Close", exact: true }).click();
     await expect(editor).toHaveJSProperty("open", false);
-    await expect(page.getByRole("button", { name: "400 g Tomatoes" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "400.5 g Tomatoes" })).toBeVisible();
 
     await ingredientInput.fill("Parsley");
     await ingredientInput.press("Enter");
@@ -177,7 +184,7 @@ test.describe("with Recipes enabled", () => {
     await page.getByRole("button", { name: "Remove Parsley", exact: true }).click();
     await expect(parsley).toHaveCount(0);
     await expect(editor).toHaveJSProperty("open", false);
-    await expect(page.getByRole("button", { name: "400 g Tomatoes", exact: true })).toBeFocused();
+    await expect(page.getByRole("button", { name: "400.5 g Tomatoes", exact: true })).toBeFocused();
   });
 
   test("keeps focus on buttons when removing recipe ingredients", async ({ page }) => {
