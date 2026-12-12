@@ -133,20 +133,7 @@
   }
 
   wa-button {
-    margin: var(--wa-space-s) var(--wa-space-m);
-    --wa-form-control-height: 3rem;
-  }
-
-  wa-button::part(base) {
-    box-shadow: 0 4px 12px rgb(23 45 131 / 18%);
-    font-size: 1rem;
-    font-weight: 600;
-  }
-
-  wa-drawer::part(body) {
-    width: min(100%, var(--content-width));
-    box-sizing: border-box;
-    margin-inline: auto;
+    margin: var(--wa-space-m);
   }
 
   wa-drawer {

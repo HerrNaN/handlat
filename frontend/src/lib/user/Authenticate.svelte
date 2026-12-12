@@ -2,31 +2,42 @@
   import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 
   import { navigate } from "../../router";
-  import Welcome from "../components/Welcome.svelte";
   import { messages } from "../i18n";
   import { navigateToDefaultList } from "../list/navigation";
   import CreateAccountButton from "./CreateAccountButton.svelte";
   import LoginButton from "./LoginButton.svelte";
 
   let pending = $state(false);
+  const onLogin = async () => {
+    await navigateToDefaultList();
+  };
+  const onCreate = async () => {
+    await navigate("/lists", { replace: true });
+  };
 </script>
 
-<Welcome title={$messages.auth.welcome}>
+<section>
+  <h1>{$messages.auth.welcome}</h1>
   <p>{$messages.auth.passkeyPrompt}</p>
   {#if browserSupportsWebAuthn()}
-    <LoginButton
-      bind:pending
-      onsuccess={async () => {
-        await navigateToDefaultList();
-      }}
-    />
-    <CreateAccountButton
-      bind:pending
-      onsuccess={async () => {
-        await navigate("/lists", { replace: true });
-      }}
-    />
+    <div>
+      <LoginButton bind:pending onsuccess={onLogin} />
+      <CreateAccountButton bind:pending onsuccess={onCreate} />
+    </div>
   {:else}
     <p>{$messages.auth.passkeysUnsupported}</p>
   {/if}
-</Welcome>
+</section>
+
+<style>
+  section {
+    padding: var(--wa-space-l);
+  }
+
+  div {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--wa-space-m);
+  }
+</style>

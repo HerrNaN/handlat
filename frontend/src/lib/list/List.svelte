@@ -141,12 +141,6 @@
       {/if}
     {/snippet}
   </PageHeader>
-  {#if total > 0}
-    <div class="progress">
-      <progress value={bought} max={total} aria-label={$messages.items.checked}></progress>
-      {$messages.items.progress(bought, total)}
-    </div>
-  {/if}
   {#if error}
     <aside role="alert">
       <p>{displayedError}</p>
@@ -177,10 +171,15 @@
           onDelete={(itemID) => remove.mutateAsync({ ...target, itemID })}
           onClear={() => clear.mutate({ ...target })}
         />
-        <AddItem
-          error={error ? displayedError : undefined}
-          onAdd={(item) => addition.mutateAsync({ ...target, item })}
-        />
+        <footer>
+          {#if total > 0}
+            <output>{$messages.items.progress(bought, total)}</output>
+          {/if}
+          <AddItem
+            error={error ? displayedError : undefined}
+            onAdd={(item) => addition.mutateAsync({ ...target, item })}
+          />
+        </footer>
       {/key}
     {/if}
   </div>
@@ -229,38 +228,16 @@
     }
   }
 
-  .progress {
+  footer {
     display: flex;
     align-items: center;
-    gap: var(--wa-space-s);
-    padding: var(--wa-space-s) var(--gutter);
-    color: var(--wa-color-text-quiet);
+    justify-content: flex-end;
+  }
+
+  output {
+    margin-inline: var(--wa-space-m) auto;
     font-size: var(--wa-font-size-s);
-    font-variant-numeric: tabular-nums;
-    background: var(--canvas);
-  }
-
-  progress {
-    flex: 1;
-    min-width: 0;
-    height: 0.375rem;
-    border: 0;
-    overflow: hidden;
-    background: var(--wa-color-surface-border);
-    appearance: none;
-    accent-color: var(--wa-color-success-fill-loud);
-  }
-
-  progress::-webkit-progress-bar {
-    background: var(--wa-color-surface-border);
-  }
-
-  progress::-webkit-progress-value {
-    background: var(--wa-color-success-fill-loud);
-  }
-
-  progress::-moz-progress-bar {
-    background: var(--wa-color-success-fill-loud);
+    color: var(--wa-color-text-quiet);
   }
 
   .list-area {
@@ -269,7 +246,7 @@
     display: flex;
     flex-direction: column;
     overflow-y: auto;
-    background-color: var(--canvas);
+    background-color: var(--wa-color-surface-lowered);
   }
 
   .empty-area {

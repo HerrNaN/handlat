@@ -89,12 +89,12 @@ test("creates a list, adds an item, and keeps its checked state after reload", a
   await expect(input).not.toBeVisible();
 
   await expect(emptyList).not.toBeVisible();
-  await expect(page.getByRole("progressbar")).toHaveAttribute("value", "0");
+  await expect(page.getByText("0 of 1 bought")).toBeVisible();
   const milk = page.getByRole("checkbox", { name: "Milk", exact: true });
   const editor = page.locator('wa-dialog[label="Edit Item"]');
   await milk.click();
   await expect(milk).toBeChecked();
-  await expect(page.getByRole("progressbar")).toHaveAttribute("value", "1");
+  await expect(page.getByText("1 of 1 bought")).toBeVisible();
   await expect(editor).toHaveJSProperty("open", false);
   await expect(milk).toBeEnabled();
   await expect(emptyList).not.toBeVisible();
@@ -129,17 +129,17 @@ test("shows only unchecked items in the lists overview", async ({ page, context 
   const list = page.getByRole("link", { name: /^Shopping List/ });
   const count = list.locator(".count");
   await back.click();
-  await expect(count).toHaveText("1");
+  await expect(count).toHaveText("1 left");
   await list.click();
   await milk.click();
   await expect(milk).toBeChecked();
   await back.click();
-  await expect(count).toHaveText("0");
+  await expect(count).toHaveText("0 left");
   await list.click();
   await milk.click();
   await expect(milk).not.toBeChecked();
   await back.click();
-  await expect(count).toHaveText("1");
+  await expect(count).toHaveText("1 left");
 });
 
 test("deletes a list from its actions menu only after confirmation", async ({ page, context }) => {

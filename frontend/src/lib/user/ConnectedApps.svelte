@@ -86,8 +86,6 @@
 
 <style>
   h2 {
-    font-size: var(--wa-font-size-l);
-    letter-spacing: -0.025em;
     margin: 0 0 var(--wa-space-m);
   }
 

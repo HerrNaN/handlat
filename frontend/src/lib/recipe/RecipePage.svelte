@@ -118,7 +118,8 @@
   }
 
   section {
+    max-inline-size: 40rem;
     margin-inline: auto;
-    padding: var(--gutter);
+    padding: var(--wa-space-l);
   }
 </style>

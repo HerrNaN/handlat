@@ -4,7 +4,6 @@
 
   import { navigate, route } from "../../router";
   import { ApiError } from "../api";
-  import Welcome from "../components/Welcome.svelte";
   import { messages } from "../i18n";
   import "@awesome.me/webawesome/dist/components/button/button.js";
 
@@ -67,7 +66,8 @@
   };
 </script>
 
-<Welcome title={$messages.invitations.title}>
+<section>
+  <h1>{$messages.invitations.title}</h1>
   {#if unavailable}
     <p>{$messages.errors.invitationUnavailable}</p>
     <wa-button onclick={cancel}>{$messages.invitations.goBack}</wa-button>
@@ -115,9 +115,13 @@
         >{$messages.common.tryAgain}</wa-button
       >{/if}
   {/if}
-</Welcome>
+</section>
 
 <style>
+  section {
+    padding: var(--wa-space-l);
+  }
+
   div {
     display: flex;
     flex-direction: column;

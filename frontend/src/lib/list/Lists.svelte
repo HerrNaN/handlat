@@ -2,21 +2,19 @@
   import { createMutation, createQuery } from "@tanstack/svelte-query";
 
   import { p, navigate } from "../../router";
-  import CollectionRow from "../components/CollectionRow.svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import { messages } from "../i18n";
   import { errorMessage } from "../i18n/errors";
   import { session } from "../user/session";
   import EmptyState from "./EmptyState.svelte";
   import ListActions from "./ListActions.svelte";
-  import ListDetails from "./ListDetails.svelte";
   import ListSkeleton from "./ListSkeleton.svelte";
+  import { listLabel, nextListName } from "./names";
+  import { createListMutation, defaultShoppingListMutation, summariesQuery } from "./queries";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
-
-  import { listLabel, nextListName } from "./names";
-  import { createListMutation, defaultShoppingListMutation, summariesQuery } from "./queries";
+  import "@awesome.me/webawesome/dist/components/badge/badge.js";
 
   const createList = createMutation(() => createListMutation());
   const setDefault = createMutation(() => defaultShoppingListMutation());
@@ -50,8 +48,7 @@
     {#snippet actions()}
       <wa-button
         onclick={handleCreateList}
-        variant="brand"
-        appearance="filled"
+        appearance="plain"
         disabled={!$session || query.isPending || createList.isPending}
       >
         <wa-icon name="plus" label={$messages.lists.newList}></wa-icon>
@@ -85,7 +82,7 @@
       >
         <wa-button
           onclick={handleCreateList}
-          variant="brand"
+          appearance="outlined"
           disabled={!$session || createList.isPending}
         >
           <wa-icon slot="start" name="plus"></wa-icon>
@@ -95,21 +92,34 @@
     {:else}
       <ul>
         {#each query.data ?? [] as list (list.id)}
-          <CollectionRow
-            href={p("/lists/:id", { params: { id: list.id } })}
-            icon="list-check"
-            name={listLabel(list, query.data ?? [])}
-          >
-            {#snippet details()}
-              <ListDetails {list} multiple={hasMultipleLists} />
-            {/snippet}
+          {@const showDefaultBadge = hasMultipleLists && list.isDefault}
+          <li>
+            <a href={p("/lists/:id", { params: { id: list.id } })}>
+              <wa-icon name="list-check"></wa-icon>
+              <span class="name">{listLabel(list, query.data ?? [])}</span>
+              {#if showDefaultBadge || list.memberCount > 1}
+                <span class="badges">
+                  {#if showDefaultBadge}
+                    <wa-badge variant="brand" appearance="filled" pill
+                      >{$messages.lists.defaultBadge}</wa-badge
+                    >
+                  {/if}
+                  {#if list.memberCount > 1}
+                    <wa-badge variant="neutral" appearance="filled" pill
+                      >{$messages.lists.shared}</wa-badge
+                    >
+                  {/if}
+                </span>
+              {/if}
+              <span class="count">{list.uncheckedItemCount} {$messages.lists.remaining}</span>
+            </a>
             <ListActions
               {list}
               onSetDefault={canChangeDefault && !list.isDefault
                 ? () => changeDefault(list.id)
                 : undefined}
             />
-          </CollectionRow>
+          </li>
         {/each}
       </ul>
     {/if}
@@ -138,8 +148,59 @@
   }
 
   ul {
+    flex: 1;
     list-style: none;
     margin: 0;
-    padding: 0 var(--gutter);
+    padding: var(--wa-space-2xs);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--wa-space-2xs);
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    padding-inline-end: var(--wa-space-xs);
+    background-color: var(--wa-color-neutral-fill-quiet);
+    border-radius: var(--wa-border-radius-s);
+  }
+
+  a {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wa-space-s);
+    padding: var(--wa-space-m);
+    text-decoration: none;
+    color: var(--wa-color-text-normal);
+    background-color: var(--wa-color-neutral-fill-quiet);
+    border-radius: var(--wa-border-radius-s);
+  }
+
+  .name {
+    flex: 1 1 6rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  a > wa-icon,
+  .badges,
+  .count {
+    flex-shrink: 0;
+  }
+
+  .badges {
+    display: flex;
+    align-items: center;
+    gap: inherit;
+    block-size: 1lh;
+  }
+
+  .count {
+    color: var(--wa-color-text-quiet);
+    font-size: var(--wa-font-size-s);
   }
 </style>

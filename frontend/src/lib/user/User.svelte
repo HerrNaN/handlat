@@ -219,14 +219,12 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--wa-space-l);
-    padding: var(--gutter);
+    gap: var(--wa-space-xl);
+    padding: var(--wa-space-l);
     overflow-y: auto;
   }
 
   h2 {
-    font-size: var(--wa-font-size-l);
-    letter-spacing: -0.025em;
     margin: 0 0 var(--wa-space-m);
   }
 
@@ -272,7 +270,7 @@
   }
 
   wa-radio-group {
-    width: 100%;
+    max-width: 24rem;
   }
 
   .preview-feature {

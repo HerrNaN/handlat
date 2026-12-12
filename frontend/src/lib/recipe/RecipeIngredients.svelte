@@ -13,7 +13,6 @@
   import { language, messages } from "../i18n";
   import { addItems, type ListSummary, type NewItem, type ShoppingList } from "../list/api";
   import { classify, departments } from "../list/classifier";
-  import ListDetails from "../list/ListDetails.svelte";
   import { listLabel } from "../list/names";
   import { formatQuantity, maxAmountLength } from "../list/quantity";
   import { listKey, preferredList, summariesKey, summariesQuery } from "../list/queries";
@@ -226,8 +225,12 @@
           {#each lists.data as list (list.id)}
             {@const label = listLabel(list, lists.data)}
             <wa-option value={list.id} {label}>
-              <strong>{label}</strong>
-              <ListDetails {list} multiple={lists.data.length > 1} />
+              {label} · {list.uncheckedItemCount}
+              {$messages.lists.remaining}
+              {#if lists.data.length > 1 && list.isDefault}
+                · {$messages.lists.defaultBadge}{/if}
+              {#if list.memberCount > 1}
+                · {$messages.lists.shared}{/if}
             </wa-option>
           {/each}
         </wa-select>
@@ -243,7 +246,7 @@
       {/if}
     {/if}
     <div class="actions">
-      <wa-button appearance="outlined" data-dialog="close" disabled={transfer.isPending}>
+      <wa-button data-dialog="close" disabled={transfer.isPending}>
         {$messages.common.cancel}
       </wa-button>
       <wa-button
@@ -259,26 +262,19 @@
 </wa-dialog>
 
 <style>
-  wa-option:state(current) {
-    --list-detail-color: currentColor;
-  }
-
-  wa-option strong {
-    display: block;
-    overflow-wrap: anywhere;
+  wa-option {
     white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .ingredient-heading {
     display: flex;
     align-items: center;
-    gap: var(--wa-space-s);
-    flex-wrap: wrap;
+    gap: var(--wa-space-xs);
     margin-block: var(--wa-space-m) var(--wa-space-s);
   }
 
   .ingredient-heading h2 {
-    letter-spacing: -0.025em;
     margin: 0;
     font-size: var(--wa-font-size-l);
   }
@@ -293,6 +289,11 @@
   }
 
   @media (max-width: 23rem) {
+    .ingredient-heading {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
     .ingredient-heading wa-button {
       width: 100%;
     }
@@ -329,7 +330,7 @@
 
   ul {
     display: grid;
-    grid-template-columns: fit-content(45%) minmax(0, 1fr);
+    grid-template-columns: fit-content(45%) minmax(0, 1fr) var(--ingredient-row-height);
     column-gap: var(--wa-space-s);
     list-style: none;
     padding: 0;
@@ -360,11 +361,6 @@
     box-sizing: border-box;
     min-block-size: var(--ingredient-row-height);
     padding-block: var(--wa-space-2xs);
-  }
-
-  .choice > span:first-child {
-    color: var(--wa-color-text-quiet);
-    font-variant-numeric: tabular-nums;
   }
 
   wa-checkbox.choice {

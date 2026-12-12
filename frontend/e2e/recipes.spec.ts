@@ -383,8 +383,8 @@ test.describe("with Recipes enabled", () => {
     const defaultList = page.getByRole("link", { name: /Family/ }).filter({ hasText: "Default" });
     const otherList = page.getByRole("link", { name: /Family/ }).filter({ hasNotText: "Default" });
     await expect(defaultList).toBeVisible();
-    const defaultName = await defaultList.locator("strong").innerText();
-    const otherName = await otherList.locator("strong").innerText();
+    const defaultName = await defaultList.locator(".name").innerText();
+    const otherName = await otherList.locator(".name").innerText();
     expect(otherName).not.toBe(defaultName);
     const target = await otherList.getAttribute("href");
 
