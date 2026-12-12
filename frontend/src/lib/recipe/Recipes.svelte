@@ -6,6 +6,7 @@
 
   import { navigate, p, route } from "../../router";
   import { ApiError } from "../api";
+  import CollectionRow from "../components/CollectionRow.svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import { messages } from "../i18n";
   import EmptyState from "../list/EmptyState.svelte";
@@ -36,7 +37,7 @@
     {/snippet}
     {#snippet actions()}
       {#if collection.isSuccess}
-        <wa-button href={newRecipeURL} appearance="plain">
+        <wa-button href={newRecipeURL} variant="brand" appearance="filled">
           <wa-icon name="plus" label={$messages.cookbooks.addRecipe}></wa-icon>
         </wa-button>
       {/if}
@@ -58,11 +59,11 @@
       </aside>
     {:else if recipes.length === 0}
       <EmptyState
-        icon="kitchen-set"
+        icon="book-open"
         heading={$messages.recipes.emptyTitle}
         description={$messages.recipes.empty}
       >
-        <wa-button href={newRecipeURL} appearance="outlined">
+        <wa-button href={newRecipeURL} variant="brand">
           <wa-icon slot="start" name="plus"></wa-icon>
           {$messages.recipes.create}
         </wa-button>
@@ -70,11 +71,11 @@
     {:else}
       <ul>
         {#each recipes as recipe (recipe.id)}
-          <li>
-            <a href={p("/recipes/:recipeId", { params: { recipeId: recipe.id } })}>
-              <wa-icon name="kitchen-set" aria-hidden="true"></wa-icon>
-              <span>{recipe.name}</span>
-            </a>
+          <CollectionRow
+            href={p("/recipes/:recipeId", { params: { recipeId: recipe.id } })}
+            icon="utensils"
+            name={recipe.name}
+          >
             {#if $session}
               <RecipeActions
                 {recipe}
@@ -87,7 +88,7 @@
                 }}
               />
             {/if}
-          </li>
+          </CollectionRow>
         {/each}
       </ul>
     {/if}
@@ -125,40 +126,6 @@
   ul {
     list-style: none;
     margin: 0;
-    padding: var(--wa-space-2xs);
-    display: flex;
-    flex-direction: column;
-    gap: var(--wa-space-2xs);
-  }
-
-  li {
-    display: flex;
-    align-items: center;
-    padding-inline-end: var(--wa-space-xs);
-    background-color: var(--wa-color-neutral-fill-quiet);
-    border-radius: var(--wa-border-radius-s);
-  }
-
-  a {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: var(--wa-space-s);
-    padding: var(--wa-space-m);
-    text-decoration: none;
-    color: var(--wa-color-text-normal);
-    border-radius: var(--wa-border-radius-s);
-  }
-
-  a > wa-icon {
-    flex-shrink: 0;
-  }
-
-  a > span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    padding: 0 var(--gutter);
   }
 </style>

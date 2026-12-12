@@ -15,8 +15,7 @@ test.beforeEach(async ({ page, context }) => {
   await context.credentials.install();
   await page.goto("/login");
   await page.getByRole("button", { name: "Create Account" }).click();
-  await expect(page).toHaveURL(/\/user$/);
-  await page.goto("/lists");
+  await expect(page).toHaveURL(/\/lists$/);
   await page.getByRole("button", { name: "New list", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Shopping List" })).toBeVisible();
   const api = page.url().replace("/lists/", "/api/lists/");

@@ -1,3 +1,18 @@
 :root {
-  background-color: var(--wa-color-surface-default);
+  --content-width: 43rem;
+  --gutter: clamp(1rem, 5vw, 1.5rem);
+  --canvas: light-dark(#f4f6fb, #0d111c);
+  --accent: light-dark(#304cc4, #acc0ff);
+  --accent-soft: light-dark(#eaf0ff, #202f57);
+  --wa-color-surface-default: light-dark(#fff, #161c2b);
+  --wa-color-surface-border: light-dark(#e1e6f0, #30394f);
+  --wa-color-text-normal: light-dark(#192341, #f3f5ff);
+  --wa-color-text-quiet: light-dark(#586683, #acb7ce);
+  --wa-color-brand-fill-loud: light-dark(#3454d1, #a9bdff);
+  --wa-color-brand-on-loud: light-dark(white, #0c1a42);
+  --wa-color-brand-fill-normal: var(--accent-soft);
+  --wa-color-brand-on-normal: var(--accent);
+  --wa-border-radius-m: 0.75rem;
+  --wa-form-control-border-radius: 0.75rem;
+  background-color: var(--canvas);
 }

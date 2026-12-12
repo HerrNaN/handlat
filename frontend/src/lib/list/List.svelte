@@ -38,6 +38,10 @@
     }),
   );
   const loading = $derived(query.isPending && !query.data);
+  const total = $derived(query.data?.items.length ?? 0);
+  const bought = $derived(
+    query.data?.items.filter((item) => item.checkedAt !== undefined).length ?? 0,
+  );
   const summaries = createQuery(() => summariesQuery($session?.id));
   const setDefault = createMutation(() => defaultShoppingListMutation());
   const canSetDefault = $derived(
@@ -137,6 +141,12 @@
       {/if}
     {/snippet}
   </PageHeader>
+  {#if total > 0}
+    <div class="progress">
+      <progress value={bought} max={total} aria-label={$messages.items.checked}></progress>
+      {$messages.items.progress(bought, total)}
+    </div>
+  {/if}
   {#if error}
     <aside role="alert">
       <p>{displayedError}</p>
@@ -188,6 +198,7 @@
       item={itemToEdit}
       onUpdate={(itemID, changes) => update.mutate({ ...target, itemID, changes })}
     />
+    <p class="hint">{$messages.items.autosave} <span>{$messages.items.swipe}</span></p>
   {/if}
 </wa-dialog>
 
@@ -206,13 +217,61 @@
     overflow-y: hidden;
   }
 
+  .hint {
+    margin-bottom: 0;
+    font-size: var(--wa-font-size-s);
+    color: var(--wa-color-text-quiet);
+  }
+
+  @media (pointer: fine) {
+    .hint span {
+      display: none;
+    }
+  }
+
+  .progress {
+    display: flex;
+    align-items: center;
+    gap: var(--wa-space-s);
+    padding: var(--wa-space-s) var(--gutter);
+    color: var(--wa-color-text-quiet);
+    font-size: var(--wa-font-size-s);
+    font-variant-numeric: tabular-nums;
+    background: var(--canvas);
+  }
+
+  progress {
+    flex: 1;
+    min-width: 0;
+    height: 0.375rem;
+    border: 0;
+    border-radius: 1rem;
+    overflow: hidden;
+    background: var(--wa-color-surface-border);
+    appearance: none;
+    accent-color: var(--wa-color-success-fill-loud);
+  }
+
+  progress::-webkit-progress-bar {
+    background: var(--wa-color-surface-border);
+  }
+
+  progress::-webkit-progress-value {
+    background: var(--wa-color-success-fill-loud);
+    border-radius: inherit;
+  }
+
+  progress::-moz-progress-bar {
+    background: var(--wa-color-success-fill-loud);
+  }
+
   .list-area {
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
     overflow-y: auto;
-    background-color: var(--wa-color-surface-lowered);
+    background-color: var(--canvas);
   }
 
   .empty-area {

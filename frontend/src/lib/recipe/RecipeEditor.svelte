@@ -167,7 +167,12 @@
         >
           <span slot="label" class="wa-visually-hidden-force">{$messages.recipes.ingredient}</span>
         </wa-input>
-        <wa-button bind:this={addIngredientButton} onclick={addIngredient}>
+        <wa-button
+          variant="brand"
+          appearance="filled"
+          bind:this={addIngredientButton}
+          onclick={addIngredient}
+        >
           <wa-icon name="plus" label={$messages.recipes.addIngredient}></wa-icon>
         </wa-button>
       </div>
@@ -213,7 +218,9 @@
   </div>
   <footer>
     <div class="actions">
-      <wa-button onclick={onCancel} disabled={save.isPending}>{$messages.common.cancel}</wa-button>
+      <wa-button appearance="outlined" onclick={onCancel} disabled={save.isPending}
+        >{$messages.common.cancel}</wa-button
+      >
       <wa-button variant="brand" type="submit" loading={save.isPending}>
         {$messages.recipes.save}
       </wa-button>
@@ -253,14 +260,24 @@
   fieldset,
   .actions {
     box-sizing: border-box;
-    max-inline-size: 40rem;
     margin: 0 auto;
-    padding: var(--wa-space-l);
+    padding: var(--gutter);
   }
 
   fieldset {
     border: 0;
     min-inline-size: 0;
+  }
+
+  h2 {
+    font-size: var(--wa-font-size-l);
+    letter-spacing: -0.025em;
+    margin-block: var(--wa-space-l) var(--wa-space-s);
+  }
+
+  li > button span:first-child {
+    color: var(--wa-color-text-quiet);
+    font-variant-numeric: tabular-nums;
   }
 
   .details,

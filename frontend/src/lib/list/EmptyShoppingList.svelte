@@ -13,8 +13,8 @@
   <!-- Apple adapted from Font Awesome Free 7.3.1, Copyright 2026 Fonticons, Inc. CC BY 4.0: https://fontawesome.com/license/free -->
   <defs>
     <linearGradient id={`${id}-basket`} x2="0.6" y2="1">
-      <stop stop-color="var(--wa-color-neutral-50)" />
-      <stop offset="1" stop-color="var(--wa-color-neutral-40)" />
+      <stop stop-color="var(--wa-color-brand-50)" />
+      <stop offset="1" stop-color="var(--wa-color-brand-30)" />
     </linearGradient>
     <linearGradient id={`${id}-carton`} x2="0.35" y2="1">
       <stop stop-color="var(--wa-color-brand-80)" />
@@ -48,13 +48,13 @@
     cx="160"
     cy="160"
     r="140"
-    fill="light-dark(var(--wa-color-neutral-90), var(--wa-color-neutral-fill-quiet))"
+    fill="light-dark(var(--wa-color-brand-90), var(--wa-color-brand-20))"
   />
   <g transform="translate(8 15) scale(0.92) rotate(-8 111 117)">
     <path
       d="M111 102c1-8-3-13-9-17"
       fill="none"
-      stroke="var(--wa-color-neutral-40)"
+      stroke="var(--wa-color-brand-30)"
       stroke-width="4"
       stroke-linecap="round"
     />
@@ -110,6 +110,6 @@
     width: 12rem;
     max-width: 100%;
     height: auto;
-    margin: 0 auto var(--wa-space-l);
+    margin: 0 auto;
   }
 </style>

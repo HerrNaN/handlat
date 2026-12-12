@@ -59,9 +59,8 @@
     width: 6rem;
     height: 6rem;
     border-radius: 50%;
-    background: var(--wa-color-neutral-fill-quiet);
-    color: var(--wa-color-neutral-on-quiet);
-    margin-block-end: var(--wa-space-l);
+    background: var(--accent-soft);
+    color: var(--accent);
   }
 
   wa-icon {
@@ -83,7 +82,8 @@
   }
 
   h3 {
-    margin: 0;
+    letter-spacing: -0.03em;
+    margin: var(--wa-space-m) 0 0;
     font-size: var(--wa-font-size-l);
     color: var(--wa-color-text-normal);
   }

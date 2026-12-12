@@ -10,6 +10,7 @@
   import { createMutation, createQuery } from "@tanstack/svelte-query";
 
   import { navigate, p } from "../../router";
+  import CollectionRow from "../components/CollectionRow.svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import ShareInvitation from "../components/ShareInvitation.svelte";
   import { messages } from "../i18n";
@@ -110,16 +111,18 @@
       <ul>
         {#each overview.data as cookbook (cookbook.id)}
           {@const name = cookbook.name ?? $messages.cookbooks.starterName}
-          <li>
-            <a href={p("/recipes/cookbooks/:cookbookId", { params: { cookbookId: cookbook.id } })}>
-              <wa-icon name="book" aria-hidden="true"></wa-icon>
-              <span>{name}</span>
+          <CollectionRow
+            href={p("/recipes/cookbooks/:cookbookId", { params: { cookbookId: cookbook.id } })}
+            icon="book"
+            {name}
+          >
+            {#snippet details()}
               {#if cookbook.shared}
                 <wa-badge variant="neutral" appearance="filled" pill>
                   {$messages.lists.shared}
                 </wa-badge>
               {/if}
-            </a>
+            {/snippet}
             <ShareInvitation
               {name}
               label={$messages.cookbooks.share}
@@ -153,7 +156,7 @@
                 </wa-dropdown>
               {/snippet}
             </ShareInvitation>
-          </li>
+          </CollectionRow>
         {/each}
       </ul>
     {/if}
@@ -220,34 +223,6 @@
   ul {
     list-style: none;
     margin: 0;
-    padding: var(--wa-space-2xs);
-    display: grid;
-    gap: var(--wa-space-2xs);
-  }
-
-  li {
-    display: flex;
-    align-items: center;
-    padding-inline-end: var(--wa-space-xs);
-    background-color: var(--wa-color-neutral-fill-quiet);
-    border-radius: var(--wa-border-radius-s);
-  }
-
-  a {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: var(--wa-space-xs);
-    padding: var(--wa-space-m);
-    color: var(--wa-color-text-normal);
-    text-decoration: none;
-  }
-
-  a span {
-    flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    padding: 0 var(--gutter);
   }
 </style>

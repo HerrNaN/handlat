@@ -63,7 +63,7 @@ test.beforeEach(async ({ page, context }) => {
   await context.credentials.install();
   await page.goto("/recipes");
   await page.getByRole("button", { name: "Create Account" }).click();
-  await expect(page).toHaveURL(/\/user$/);
+  await expect(page).toHaveURL(/\/lists$/);
 });
 
 test("requires acknowledgement before enabling Recipes", async ({ page }) => {
@@ -237,8 +237,10 @@ test.describe("with Recipes enabled", () => {
       throw new Error("The recipe header, controls, and ingredients must be visible.");
     }
     expect(actionBounds.y).toBeGreaterThan(portionBounds.y + portionBounds.height);
-    expect(actionBounds.y).toBeLessThan(ingredientHeadingBounds.y + ingredientHeadingBounds.height);
-    expect(actionBounds.y + actionBounds.height).toBeGreaterThan(ingredientHeadingBounds.y);
+    expect(actionBounds.y).toBeGreaterThan(
+      ingredientHeadingBounds.y + ingredientHeadingBounds.height,
+    );
+    expect(actionBounds.x).toBeCloseTo(ingredientRowBounds.x);
     expect(actionBounds.x + actionBounds.width).toBeCloseTo(
       ingredientRowBounds.x + ingredientRowBounds.width,
     );
@@ -365,11 +367,41 @@ test.describe("with Recipes enabled", () => {
     await expect(destination).toHaveValue("Shopping List");
     await expect(confirmTransfer).toBeEnabled();
     await destination.click();
-    await page.getByRole("option", { name: "Weekend", exact: true }).click();
+    await page.getByRole("option", { name: /^Weekend/ }).click();
     await expect(destination).toHaveValue("Weekend");
     await expect(confirmTransfer).toBeEnabled();
     await transferFooter.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(transferDialog).toBeHidden();
+  });
+
+  test("distinguishes existing lists with identical names when transferring ingredients", async ({
+    page,
+  }) => {
+    expect(await postFixture(page, "/api/lists", { name: "Family" })).toBe(201);
+    expect(await postFixture(page, "/api/lists", { name: "Family" })).toBe(201);
+    await page.goto("/lists");
+    const defaultList = page.getByRole("link", { name: /Family/ }).filter({ hasText: "Default" });
+    const otherList = page.getByRole("link", { name: /Family/ }).filter({ hasNotText: "Default" });
+    await expect(defaultList).toBeVisible();
+    const defaultName = await defaultList.locator("strong").innerText();
+    const otherName = await otherList.locator("strong").innerText();
+    expect(otherName).not.toBe(defaultName);
+    const target = await otherList.getAttribute("href");
+
+    await openSavedRecipe(page);
+    await page.getByRole("button", { name: "Add to shopping list" }).click();
+    const dialog = page.locator('wa-dialog[label="Add to shopping list"]');
+    const destination = dialog.getByRole("combobox", { name: "Shopping list" });
+    await expect(destination).toHaveValue(defaultName);
+    await destination.click();
+    await expect(page.getByRole("option", { name: defaultName })).toContainText("Default");
+    await page.getByRole("option", { name: otherName }).click();
+    await expect(destination).toHaveValue(otherName);
+    await dialog.getByRole("button", { name: "Add to shopping list" }).click();
+    await expect(page.getByRole("link", { name: "Open shopping list" })).toHaveAttribute(
+      "href",
+      target!,
+    );
   });
 
   test("switches the default shopping list from the list actions", async ({ page }) => {
@@ -422,7 +454,7 @@ test.describe("with Recipes enabled", () => {
     await openTransfer.click();
     await expect(destination).toHaveValue("Weekend");
     await destination.click();
-    await page.getByRole("option", { name: "Shopping List", exact: true }).click();
+    await page.getByRole("option", { name: /^Shopping List/ }).click();
     await expect(destination).toHaveValue("Shopping List");
     await footer.getByRole("button", { name: "Add to shopping list", exact: true }).click();
     await expect(dialog).toBeHidden();

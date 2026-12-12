@@ -13,6 +13,8 @@
   import { language, messages } from "../i18n";
   import { addItems, type ListSummary, type NewItem, type ShoppingList } from "../list/api";
   import { classify, departments } from "../list/classifier";
+  import ListDetails from "../list/ListDetails.svelte";
+  import { listLabel } from "../list/names";
   import { formatQuantity, maxAmountLength } from "../list/quantity";
   import { listKey, preferredList, summariesKey, summariesQuery } from "../list/queries";
   import { queryClient } from "../query";
@@ -222,7 +224,11 @@
           }}
         >
           {#each lists.data as list (list.id)}
-            <wa-option value={list.id}>{list.name}</wa-option>
+            {@const label = listLabel(list, lists.data)}
+            <wa-option value={list.id} {label}>
+              <strong>{label}</strong>
+              <ListDetails {list} multiple={lists.data.length > 1} />
+            </wa-option>
           {/each}
         </wa-select>
         {#if destination && destination.memberCount > 1}
@@ -237,7 +243,7 @@
       {/if}
     {/if}
     <div class="actions">
-      <wa-button data-dialog="close" disabled={transfer.isPending}>
+      <wa-button appearance="outlined" data-dialog="close" disabled={transfer.isPending}>
         {$messages.common.cancel}
       </wa-button>
       <wa-button
@@ -253,14 +259,26 @@
 </wa-dialog>
 
 <style>
+  wa-option:state(current) {
+    --list-detail-color: currentColor;
+  }
+
+  wa-option strong {
+    display: block;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
   .ingredient-heading {
     display: flex;
     align-items: center;
-    gap: var(--wa-space-xs);
+    gap: var(--wa-space-s);
+    flex-wrap: wrap;
     margin-block: var(--wa-space-m) var(--wa-space-s);
   }
 
   .ingredient-heading h2 {
+    letter-spacing: -0.025em;
     margin: 0;
     font-size: var(--wa-font-size-l);
   }
@@ -271,6 +289,12 @@
 
     &::part(label) {
       white-space: normal;
+    }
+  }
+
+  @media (max-width: 23rem) {
+    .ingredient-heading wa-button {
+      width: 100%;
     }
   }
 
@@ -305,7 +329,7 @@
 
   ul {
     display: grid;
-    grid-template-columns: fit-content(45%) minmax(0, 1fr) var(--ingredient-row-height);
+    grid-template-columns: fit-content(45%) minmax(0, 1fr);
     column-gap: var(--wa-space-s);
     list-style: none;
     padding: 0;
@@ -336,6 +360,11 @@
     box-sizing: border-box;
     min-block-size: var(--ingredient-row-height);
     padding-block: var(--wa-space-2xs);
+  }
+
+  .choice > span:first-child {
+    color: var(--wa-color-text-quiet);
+    font-variant-numeric: tabular-nums;
   }
 
   wa-checkbox.choice {

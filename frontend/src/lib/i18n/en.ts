@@ -16,7 +16,6 @@ export const en = {
     recipesInfo: "About Recipes",
     recipesExperimental: "Experimental",
     recipesEnableInProfile: "Enable in profile",
-    user: "User",
   },
   install: {
     title: `Install ${appName}`,
@@ -149,6 +148,7 @@ export const en = {
   lists: {
     title: "Lists",
     newList: "New list",
+    remaining: "left",
     defaultName: "Shopping List",
     create: "Create list",
     emptyTitle: "Your first list starts here",
@@ -176,6 +176,9 @@ export const en = {
     emptyListDescription: "Add your first item using the plus button.",
   },
   items: {
+    progress: (bought: number, total: number) => `${bought} of ${total} bought`,
+    autosave: "Changes save automatically.",
+    swipe: "Swipe left on an item to remove it.",
     add: "Add item",
     example: "e.g. 2 kg potatoes",
     mergeUpdated: (name: string, quantity: string) => `Updated ${name} to ${quantity}.`,

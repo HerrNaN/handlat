@@ -55,6 +55,12 @@
 </SwipeAction>
 
 <style>
+  /* Round the painted surfaces without clipping the row’s full edit target. */
+  .content,
+  .underlay {
+    border-radius: var(--row-top, 0) var(--row-top, 0) var(--row-bottom, 0) var(--row-bottom, 0);
+  }
+
   .content {
     position: relative;
     width: 100%;
@@ -62,7 +68,6 @@
     display: grid;
     grid-template-columns: var(--wa-space-2xs) auto minmax(0, 1fr);
     background-color: var(--wa-color-surface-default);
-    border-radius: var(--wa-border-radius-s);
   }
   button {
     display: flex;
@@ -76,6 +81,17 @@
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
+  button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -3px;
+  }
+
+  @media (hover: hover) {
+    .content:has(.edit:hover) {
+      background-color: var(--accent-soft);
+    }
+  }
+
   button[role="checkbox"] {
     grid-area: 1 / 2;
     align-self: center;
@@ -89,13 +105,9 @@
   wa-checkbox {
     pointer-events: none;
     -webkit-tap-highlight-color: transparent;
-    padding: 0.675rem;
-    border-radius: var(--wa-border-radius-s);
-    background-color: var(--wa-color-neutral-fill-quiet);
+    padding: 0.6875rem;
 
     &:state(checked) {
-      background-color: var(--wa-color-success-fill-quiet);
-
       &::part(control) {
         color: var(--wa-color-success-on-loud);
         background-color: var(--wa-color-success-fill-loud);
@@ -105,18 +117,29 @@
 
     &::part(control) {
       margin-inline-end: 0;
+      border-radius: 50%;
+      border-width: 2px;
+      width: 1.375rem;
+      height: 1.375rem;
     }
   }
   .label {
     grid-column: 3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wa-space-xs);
     font-weight: var(--wa-font-weight-semibold);
     min-width: 0;
     overflow-wrap: anywhere;
     padding-block: var(--wa-space-xs);
-    padding-inline: var(--wa-space-s);
+    padding-inline: var(--wa-space-2xs) var(--wa-space-m);
   }
   .quantity {
-    white-space: nowrap;
+    max-width: 45%;
+    text-align: end;
+    font-size: var(--wa-font-size-s);
+    font-variant-numeric: tabular-nums;
     color: var(--wa-color-text-quiet);
     font-weight: var(--wa-font-weight-normal);
   }
@@ -126,15 +149,12 @@
   }
   .underlay {
     position: absolute;
-    inset: 0;
+    inset: 1px;
     display: flex;
     align-items: center;
     justify-content: end;
     padding: var(--wa-space-s) var(--wa-space-m);
     background-color: var(--wa-color-danger-fill-loud);
     color: var(--wa-color-danger-on-loud);
-    border-radius: var(--wa-border-radius-s);
-    border-style: var(--wa-border-style);
-    border-width: var(--wa-border-width-s);
   }
 </style>

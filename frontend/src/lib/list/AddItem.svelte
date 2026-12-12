@@ -113,7 +113,8 @@
     {/if}
   </wa-drawer>
   <wa-button size="l" variant="brand" onclick={open}>
-    <wa-icon name="plus" label={$messages.items.add}></wa-icon>
+    <wa-icon slot="start" name="plus" aria-hidden="true"></wa-icon>
+    {$messages.items.add}
   </wa-button>
 </div>
 
@@ -126,15 +127,27 @@
     margin-block-start: auto;
     align-self: flex-end;
     flex-shrink: 0;
-    position: sticky;
-    bottom: 0;
     display: flex;
     justify-content: flex-end;
     align-items: flex-end;
   }
 
   wa-button {
-    margin: var(--wa-space-m);
+    margin: var(--wa-space-s) var(--wa-space-m);
+    --wa-form-control-height: 3rem;
+  }
+
+  wa-button::part(base) {
+    border-radius: 2rem;
+    box-shadow: 0 4px 12px rgb(23 45 131 / 18%);
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  wa-drawer::part(body) {
+    width: min(100%, var(--content-width));
+    box-sizing: border-box;
+    margin-inline: auto;
   }
 
   wa-drawer {

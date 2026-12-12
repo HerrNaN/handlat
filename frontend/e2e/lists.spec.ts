@@ -4,8 +4,7 @@ test("keeps item input focused and editable while saving", async ({ page, contex
   await context.credentials.install();
   await page.goto("/login");
   await page.getByRole("button", { name: "Create Account" }).click();
-  await expect(page).toHaveURL(/\/user$/);
-  await page.goto("/lists");
+  await expect(page).toHaveURL(/\/lists$/);
   await page.getByRole("button", { name: "New list", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Shopping List" })).toBeVisible();
   await page.getByRole("button", { name: "Add item", exact: true }).click();
@@ -74,9 +73,7 @@ test("creates a list, adds an item, and keeps its checked state after reload", a
   await context.credentials.install();
   await page.goto("/login");
   await page.getByRole("button", { name: "Create Account" }).click();
-  await expect(page).toHaveURL(/\/user$/);
-
-  await page.goto("/lists");
+  await expect(page).toHaveURL(/\/lists$/);
   await expect(page.getByRole("heading", { name: "Your first list starts here" })).toBeVisible();
   await page.getByRole("button", { name: "Create list", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Shopping List" })).toBeVisible();
@@ -92,10 +89,12 @@ test("creates a list, adds an item, and keeps its checked state after reload", a
   await expect(input).not.toBeVisible();
 
   await expect(emptyList).not.toBeVisible();
+  await expect(page.getByRole("progressbar")).toHaveAttribute("value", "0");
   const milk = page.getByRole("checkbox", { name: "Milk", exact: true });
   const editor = page.locator('wa-dialog[label="Edit Item"]');
   await milk.click();
   await expect(milk).toBeChecked();
+  await expect(page.getByRole("progressbar")).toHaveAttribute("value", "1");
   await expect(editor).toHaveJSProperty("open", false);
   await expect(milk).toBeEnabled();
   await expect(emptyList).not.toBeVisible();
@@ -113,8 +112,7 @@ test("shows only unchecked items in the lists overview", async ({ page, context 
   await context.credentials.install();
   await page.goto("/login");
   await page.getByRole("button", { name: "Create Account" }).click();
-  await expect(page).toHaveURL(/\/user$/);
-  await page.goto("/lists");
+  await expect(page).toHaveURL(/\/lists$/);
   await page.getByRole("button", { name: "New list", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Shopping List", exact: true })).toBeVisible();
 
@@ -148,8 +146,7 @@ test("deletes a list from its actions menu only after confirmation", async ({ pa
   await context.credentials.install();
   await page.goto("/login");
   await page.getByRole("button", { name: "Create Account" }).click();
-  await expect(page).toHaveURL(/\/user$/);
-  await page.goto("/lists");
+  await expect(page).toHaveURL(/\/lists$/);
   await page.getByRole("button", { name: "New list", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Shopping List" })).toBeVisible();
   const listURL = page.url();
@@ -196,8 +193,7 @@ test("keeps a list after a failed deletion and allows retrying", async ({ page, 
   await context.credentials.install();
   await page.goto("/login");
   await page.getByRole("button", { name: "Create Account" }).click();
-  await expect(page).toHaveURL(/\/user$/);
-  await page.goto("/lists");
+  await expect(page).toHaveURL(/\/lists$/);
   await page.getByRole("button", { name: "New list", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Shopping List" })).toBeVisible();
   const listURL = page.url();
@@ -257,8 +253,7 @@ test("streams list changes between independent clients without refreshing", asyn
   await context.credentials.install();
   await page.goto("/login");
   await page.getByRole("button", { name: "Create Account" }).click();
-  await expect(page).toHaveURL(/\/user$/);
-  await page.goto("/lists");
+  await expect(page).toHaveURL(/\/lists$/);
   await page.getByRole("button", { name: "New list", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Shopping List" })).toBeVisible();
 
@@ -297,8 +292,7 @@ test("renames a list from both actions menus and deletes it from the open list",
   await context.credentials.install();
   await page.goto("/login");
   await page.getByRole("button", { name: "Create Account", exact: true }).click();
-  await expect(page).toHaveURL(/\/user$/);
-  await page.goto("/lists");
+  await expect(page).toHaveURL(/\/lists$/);
   await page.getByRole("button", { name: "New list", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Shopping List", exact: true })).toBeVisible();
   const actions = page.getByRole("button", { name: "Actions for Shopping List", exact: true });
@@ -336,8 +330,7 @@ test("parses quantities and edits amount and unit independently", async ({ page,
   await context.credentials.install();
   await page.goto("/login");
   await page.getByRole("button", { name: "Create Account" }).click();
-  await expect(page).toHaveURL(/\/user$/);
-  await page.goto("/lists");
+  await expect(page).toHaveURL(/\/lists$/);
   await page.getByRole("button", { name: "New list", exact: true }).click();
   await page.getByRole("button", { name: "Add item", exact: true }).click();
   const input = page.getByRole("textbox", { name: "Add item", exact: true });
@@ -415,8 +408,7 @@ test("keeps focus and typed text when switching edit fields during a save", asyn
   await context.credentials.install();
   await page.goto("/login");
   await page.getByRole("button", { name: "Create Account" }).click();
-  await expect(page).toHaveURL(/\/user$/);
-  await page.goto("/lists");
+  await expect(page).toHaveURL(/\/lists$/);
   await page.getByRole("button", { name: "New list", exact: true }).click();
   await page.getByRole("button", { name: "Add item", exact: true }).click();
   const input = page.getByRole("textbox", { name: "Add item", exact: true });
