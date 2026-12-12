@@ -76,9 +76,8 @@
     {/snippet}
   </PageHeader>
   <div class="content">
-    {#if $session}
-      <section aria-labelledby="recovery-account-heading">
-        <h2 id="recovery-account-heading">{$messages.recovery.account}</h2>
+    <div>
+      {#if $session}
         <p>
           {$messages.profile.signedInAs.beforeName}<span class="username">{$session.name}</span
           >{$messages.profile.signedInAs.afterName}
@@ -86,17 +85,11 @@
         {#if logout.isError}
           <p role="alert">{errorMessage(logout.error, $messages, $messages.errors.logout)}</p>
         {/if}
-        {#key $session.id}
-          <RecoveryCode account={$session.id} />
-        {/key}
-      </section>
-      <ConnectedApps account={$session.id} />
-    {:else}
-      <div>
+      {:else}
         <p>{$messages.profile.signedOut}</p>
         <p><a href={p("/login")}>{$messages.profile.loginOrCreate}</a></p>
-      </div>
-    {/if}
+      {/if}
+    </div>
     <section aria-labelledby="appearance-heading">
       <h2 id="appearance-heading">{$messages.profile.appearance}</h2>
       <wa-radio-group
@@ -130,6 +123,15 @@
         <wa-radio appearance="button" value="browser">{$messages.profile.browserLanguage}</wa-radio>
       </wa-radio-group>
     </section>
+    {#if $session}
+      <section aria-labelledby="recovery-account-heading">
+        <h2 id="recovery-account-heading">{$messages.recovery.account}</h2>
+        {#key $session.id}
+          <RecoveryCode account={$session.id} />
+        {/key}
+      </section>
+      <ConnectedApps account={$session.id} />
+    {/if}
     {#if $canInstall}
       <section class="install-details" aria-labelledby="install-heading">
         <div>

@@ -164,7 +164,6 @@ for (const width of [320, 393, 1280]) {
 
       await page.getByRole("button", { name: "Create Account" }).click();
       const account = page.getByRole("region", { name: "Account", exact: true });
-      await expect(account.getByText(/You are logged in as/)).toBeVisible();
       const viewPasskeys = account.getByRole("button", { name: "View passkeys" });
       const hidePasskeys = account.getByRole("button", { name: "Hide passkeys" });
       const passkey = account.getByRole("listitem").filter({ hasText: /^Passkey added / });
