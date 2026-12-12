@@ -141,15 +141,6 @@
     overflow: clip;
   }
 
-  .heading + li {
-    --row-top: var(--wa-border-radius-m);
-  }
-
-  li:last-child,
-  li:has(+ .heading) {
-    --row-bottom: var(--wa-border-radius-m);
-  }
-
   li:not(.heading) + li:not(.heading) {
     margin-top: 1px;
   }

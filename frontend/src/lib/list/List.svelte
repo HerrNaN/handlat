@@ -245,7 +245,6 @@
     min-width: 0;
     height: 0.375rem;
     border: 0;
-    border-radius: 1rem;
     overflow: hidden;
     background: var(--wa-color-surface-border);
     appearance: none;
@@ -258,7 +257,6 @@
 
   progress::-webkit-progress-value {
     background: var(--wa-color-success-fill-loud);
-    border-radius: inherit;
   }
 
   progress::-moz-progress-bar {

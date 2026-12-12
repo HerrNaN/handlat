@@ -135,7 +135,7 @@
     justify-content: center;
     gap: var(--wa-space-2xs);
     border: 0;
-    border-radius: 1rem;
+    border-radius: var(--wa-border-radius-s);
     background: transparent;
     color: var(--wa-color-text-quiet);
     font: inherit;
@@ -161,7 +161,6 @@
     }
 
     .wrapper {
-      border-radius: 1.25rem;
       border: 1px solid var(--wa-color-surface-border);
       box-shadow: 0 6px 24px rgb(21 38 88 / 5%);
     }

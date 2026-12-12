@@ -138,7 +138,6 @@
   }
 
   wa-button::part(base) {
-    border-radius: 2rem;
     box-shadow: 0 4px 12px rgb(23 45 131 / 18%);
     font-size: 1rem;
     font-weight: 600;

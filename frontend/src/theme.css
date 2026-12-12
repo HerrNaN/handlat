@@ -12,7 +12,5 @@
   --wa-color-brand-on-loud: light-dark(white, #0c1a42);
   --wa-color-brand-fill-normal: var(--accent-soft);
   --wa-color-brand-on-normal: var(--accent);
-  --wa-border-radius-m: 0.75rem;
-  --wa-form-control-border-radius: 0.75rem;
   background-color: var(--canvas);
 }

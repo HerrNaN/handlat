@@ -55,12 +55,6 @@
 </SwipeAction>
 
 <style>
-  /* Round the painted surfaces without clipping the row’s full edit target. */
-  .content,
-  .underlay {
-    border-radius: var(--row-top, 0) var(--row-top, 0) var(--row-bottom, 0) var(--row-bottom, 0);
-  }
-
   .content {
     position: relative;
     width: 100%;
@@ -117,7 +111,6 @@
 
     &::part(control) {
       margin-inline-end: 0;
-      border-radius: 50%;
       border-width: 2px;
       width: 1.375rem;
       height: 1.375rem;

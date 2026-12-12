@@ -54,7 +54,7 @@
   wa-icon {
     flex: none;
     padding: var(--wa-space-s);
-    border-radius: var(--wa-border-radius-m);
+    border-radius: var(--wa-border-radius-s);
     font-size: 1.125rem;
     background: var(--accent-soft);
     color: var(--accent);
