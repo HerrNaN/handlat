@@ -9,8 +9,7 @@ export const nextListName = (base: string, lists: ListSummary[]) => {
   return name;
 };
 
-// Shared and renamed lists can still have the same name. Keep the same numbering
-// in the overview and the ingredient picker without changing the saved names.
+// Distinguish shared or renamed lists in the overview without changing their saved names.
 export const listLabel = (list: ListSummary, lists: ListSummary[]) => {
   const matches = lists.filter(({ name }) => name === list.name);
   return matches.length > 1

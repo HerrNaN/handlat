@@ -176,7 +176,6 @@ export const sv: Messages = {
     emptyListDescription: "Lägg till din första vara med plusknappen.",
   },
   items: {
-    progress: (bought: number, total: number) => `${bought} av ${total} köpta`,
     autosave: "Ändringar sparas automatiskt.",
     swipe: "Svep åt vänster på en vara för att ta bort den.",
     add: "Lägg till vara",

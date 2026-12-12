@@ -13,7 +13,6 @@
   import { language, messages } from "../i18n";
   import { addItems, type ListSummary, type NewItem, type ShoppingList } from "../list/api";
   import { classify, departments } from "../list/classifier";
-  import { listLabel } from "../list/names";
   import { formatQuantity, maxAmountLength } from "../list/quantity";
   import { listKey, preferredList, summariesKey, summariesQuery } from "../list/queries";
   import { queryClient } from "../query";
@@ -223,15 +222,7 @@
           }}
         >
           {#each lists.data as list (list.id)}
-            {@const label = listLabel(list, lists.data)}
-            <wa-option value={list.id} {label}>
-              {label} · {list.uncheckedItemCount}
-              {$messages.lists.remaining}
-              {#if lists.data.length > 1 && list.isDefault}
-                · {$messages.lists.defaultBadge}{/if}
-              {#if list.memberCount > 1}
-                · {$messages.lists.shared}{/if}
-            </wa-option>
+            <wa-option value={list.id}>{list.name}</wa-option>
           {/each}
         </wa-select>
         {#if destination && destination.memberCount > 1}
@@ -262,11 +253,6 @@
 </wa-dialog>
 
 <style>
-  wa-option {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-
   .ingredient-heading {
     display: flex;
     align-items: center;

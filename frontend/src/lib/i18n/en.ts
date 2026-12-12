@@ -176,7 +176,6 @@ export const en = {
     emptyListDescription: "Add your first item using the plus button.",
   },
   items: {
-    progress: (bought: number, total: number) => `${bought} of ${total} bought`,
     autosave: "Changes save automatically.",
     swipe: "Swipe left on an item to remove it.",
     add: "Add item",

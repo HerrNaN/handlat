@@ -113,8 +113,7 @@
     {/if}
   </wa-drawer>
   <wa-button size="l" variant="brand" onclick={open}>
-    <wa-icon slot="start" name="plus" aria-hidden="true"></wa-icon>
-    {$messages.items.add}
+    <wa-icon name="plus" label={$messages.items.add}></wa-icon>
   </wa-button>
 </div>
 
@@ -127,6 +126,8 @@
     margin-block-start: auto;
     align-self: flex-end;
     flex-shrink: 0;
+    position: sticky;
+    bottom: 0;
     display: flex;
     justify-content: flex-end;
     align-items: flex-end;

@@ -38,10 +38,6 @@
     }),
   );
   const loading = $derived(query.isPending && !query.data);
-  const total = $derived(query.data?.items.length ?? 0);
-  const bought = $derived(
-    query.data?.items.filter((item) => item.checkedAt !== undefined).length ?? 0,
-  );
   const summaries = createQuery(() => summariesQuery($session?.id));
   const setDefault = createMutation(() => defaultShoppingListMutation());
   const canSetDefault = $derived(
@@ -171,15 +167,10 @@
           onDelete={(itemID) => remove.mutateAsync({ ...target, itemID })}
           onClear={() => clear.mutate({ ...target })}
         />
-        <footer>
-          {#if total > 0}
-            <output>{$messages.items.progress(bought, total)}</output>
-          {/if}
-          <AddItem
-            error={error ? displayedError : undefined}
-            onAdd={(item) => addition.mutateAsync({ ...target, item })}
-          />
-        </footer>
+        <AddItem
+          error={error ? displayedError : undefined}
+          onAdd={(item) => addition.mutateAsync({ ...target, item })}
+        />
       {/key}
     {/if}
   </div>
@@ -226,18 +217,6 @@
     .hint span {
       display: none;
     }
-  }
-
-  footer {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-  }
-
-  output {
-    margin-inline: var(--wa-space-m) auto;
-    font-size: var(--wa-font-size-s);
-    color: var(--wa-color-text-quiet);
   }
 
   .list-area {

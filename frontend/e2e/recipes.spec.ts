@@ -25,7 +25,7 @@ const openStarterCookbook = async (page: Page) => {
   await expect(page.getByRole("heading", { name: "My cookbook", exact: true })).toBeVisible();
 };
 
-const openSavedRecipe = async (page: Page) => {
+const openSavedRecipe = async (page: Page, name = "Tomato sauce") => {
   const id = randomUUID();
   const response = await page.request.get("/api/cookbooks");
   expect(response.ok()).toBe(true);
@@ -34,7 +34,7 @@ const openSavedRecipe = async (page: Page) => {
     await postFixture(page, "/api/recipes", {
       id,
       cookbookId: cookbook.id,
-      name: "Tomato sauce",
+      name,
       portions: 4,
       ingredients: [
         { name: "tomatoes", amount: "400", unit: "g" },
@@ -44,7 +44,7 @@ const openSavedRecipe = async (page: Page) => {
     }),
   ).toBe(201);
   await page.goto(`/recipes/${id}`);
-  await expect(page.getByRole("heading", { name: "Tomato sauce" })).toBeVisible();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
 };
 
 const expectPinned = async (scrollBody: Locator, control: Locator) => {
@@ -196,6 +196,21 @@ test.describe("with Recipes enabled", () => {
     await page.getByRole("button", { name: "Remove Basil", exact: true }).press("Enter");
     await expect(page.getByRole("button", { name: "Basil", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Add ingredient", exact: true })).toBeFocused();
+  });
+
+  test("keeps the header and back button in place for long recipe names", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await openStarterCookbook(page);
+    const header = page.locator("article > header");
+    const back = page.getByRole("button", { name: "Back", exact: true });
+    await expect(back).toBeVisible();
+    const headerBox = await header.boundingBox();
+    const backBox = await back.boundingBox();
+
+    await openSavedRecipe(page, "Tomato and basil pasta with roasted vegetables");
+    await expect(back).toBeVisible();
+    expect(await header.boundingBox()).toEqual(headerBox);
+    expect(await back.boundingBox()).toEqual(backBox);
   });
 
   test("lays out ingredients and keeps the recipe header pinned on mobile", async ({ page }) => {
@@ -367,16 +382,14 @@ test.describe("with Recipes enabled", () => {
     await expect(destination).toHaveValue("Shopping List");
     await expect(confirmTransfer).toBeEnabled();
     await destination.click();
-    await page.getByRole("option", { name: /^Weekend/ }).click();
+    await page.getByRole("option", { name: "Weekend", exact: true }).click();
     await expect(destination).toHaveValue("Weekend");
     await expect(confirmTransfer).toBeEnabled();
     await transferFooter.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(transferDialog).toBeHidden();
   });
 
-  test("distinguishes existing lists with identical names when transferring ingredients", async ({
-    page,
-  }) => {
+  test("shows only saved list names and transfers to the selected list by ID", async ({ page }) => {
     expect(await postFixture(page, "/api/lists", { name: "Family" })).toBe(201);
     expect(await postFixture(page, "/api/lists", { name: "Family" })).toBe(201);
     await page.goto("/lists");
@@ -392,11 +405,11 @@ test.describe("with Recipes enabled", () => {
     await page.getByRole("button", { name: "Add to shopping list" }).click();
     const dialog = page.locator('wa-dialog[label="Add to shopping list"]');
     const destination = dialog.getByRole("combobox", { name: "Shopping list" });
-    await expect(destination).toHaveValue(defaultName);
+    await expect(destination).toHaveValue("Family");
     await destination.click();
-    await expect(page.getByRole("option", { name: defaultName })).toContainText("Default");
-    await page.getByRole("option", { name: otherName }).click();
-    await expect(destination).toHaveValue(otherName);
+    await expect(page.getByRole("option", { name: "Family", exact: true })).toHaveCount(2);
+    await page.getByRole("option", { name: "Family", exact: true, selected: false }).click();
+    await expect(destination).toHaveValue("Family");
     await dialog.getByRole("button", { name: "Add to shopping list" }).click();
     await expect(page.getByRole("link", { name: "Open shopping list" })).toHaveAttribute(
       "href",
@@ -454,7 +467,7 @@ test.describe("with Recipes enabled", () => {
     await openTransfer.click();
     await expect(destination).toHaveValue("Weekend");
     await destination.click();
-    await page.getByRole("option", { name: /^Shopping List/ }).click();
+    await page.getByRole("option", { name: "Shopping List", exact: true }).click();
     await expect(destination).toHaveValue("Shopping List");
     await footer.getByRole("button", { name: "Add to shopping list", exact: true }).click();
     await expect(dialog).toBeHidden();

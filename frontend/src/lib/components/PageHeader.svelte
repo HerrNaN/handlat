@@ -51,11 +51,8 @@
     min-width: 0;
     margin: 0;
     overflow: hidden;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow-wrap: anywhere;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: var(--wa-font-size-xl);
     font-weight: var(--wa-font-weight-normal);
     color: var(--wa-color-text-normal);

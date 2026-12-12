@@ -89,12 +89,10 @@ test("creates a list, adds an item, and keeps its checked state after reload", a
   await expect(input).not.toBeVisible();
 
   await expect(emptyList).not.toBeVisible();
-  await expect(page.getByText("0 of 1 bought")).toBeVisible();
   const milk = page.getByRole("checkbox", { name: "Milk", exact: true });
   const editor = page.locator('wa-dialog[label="Edit Item"]');
   await milk.click();
   await expect(milk).toBeChecked();
-  await expect(page.getByText("1 of 1 bought")).toBeVisible();
   await expect(editor).toHaveJSProperty("open", false);
   await expect(milk).toBeEnabled();
   await expect(emptyList).not.toBeVisible();
