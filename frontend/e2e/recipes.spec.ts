@@ -25,7 +25,7 @@ const openStarterCookbook = async (page: Page) => {
   await expect(page.getByRole("heading", { name: "My cookbook", exact: true })).toBeVisible();
 };
 
-const openSavedRecipe = async (page: Page) => {
+const openSavedRecipe = async (page: Page, name = "Tomato sauce") => {
   const id = randomUUID();
   const response = await page.request.get("/api/cookbooks");
   expect(response.ok()).toBe(true);
@@ -34,7 +34,7 @@ const openSavedRecipe = async (page: Page) => {
     await postFixture(page, "/api/recipes", {
       id,
       cookbookId: cookbook.id,
-      name: "Tomato sauce",
+      name,
       portions: 4,
       ingredients: [
         { name: "tomatoes", amount: "400", unit: "g" },
@@ -44,7 +44,7 @@ const openSavedRecipe = async (page: Page) => {
     }),
   ).toBe(201);
   await page.goto(`/recipes/${id}`);
-  await expect(page.getByRole("heading", { name: "Tomato sauce" })).toBeVisible();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
 };
 
 const expectPinned = async (scrollBody: Locator, control: Locator) => {
@@ -63,7 +63,7 @@ test.beforeEach(async ({ page, context }) => {
   await context.credentials.install();
   await page.goto("/recipes");
   await page.getByRole("button", { name: "Create Account" }).click();
-  await expect(page).toHaveURL(/\/user$/);
+  await expect(page).toHaveURL(/\/lists$/);
 });
 
 test("requires acknowledgement before enabling Recipes", async ({ page }) => {
@@ -198,6 +198,21 @@ test.describe("with Recipes enabled", () => {
     await expect(page.getByRole("button", { name: "Add ingredient", exact: true })).toBeFocused();
   });
 
+  test("keeps the header and back button in place for long recipe names", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await openStarterCookbook(page);
+    const header = page.locator("article > header");
+    const back = page.getByRole("button", { name: "Back", exact: true });
+    await expect(back).toBeVisible();
+    const headerBox = await header.boundingBox();
+    const backBox = await back.boundingBox();
+
+    await openSavedRecipe(page, "Tomato and basil pasta with roasted vegetables");
+    await expect(back).toBeVisible();
+    expect(await header.boundingBox()).toEqual(headerBox);
+    expect(await back.boundingBox()).toEqual(backBox);
+  });
+
   test("lays out ingredients and keeps the recipe header pinned on mobile", async ({ page }) => {
     await openSavedRecipe(page);
     const recipeHeading = page.getByRole("heading", { name: "Tomato sauce" });
@@ -237,8 +252,10 @@ test.describe("with Recipes enabled", () => {
       throw new Error("The recipe header, controls, and ingredients must be visible.");
     }
     expect(actionBounds.y).toBeGreaterThan(portionBounds.y + portionBounds.height);
-    expect(actionBounds.y).toBeLessThan(ingredientHeadingBounds.y + ingredientHeadingBounds.height);
-    expect(actionBounds.y + actionBounds.height).toBeGreaterThan(ingredientHeadingBounds.y);
+    expect(actionBounds.y).toBeGreaterThan(
+      ingredientHeadingBounds.y + ingredientHeadingBounds.height,
+    );
+    expect(actionBounds.x).toBeCloseTo(ingredientRowBounds.x);
     expect(actionBounds.x + actionBounds.width).toBeCloseTo(
       ingredientRowBounds.x + ingredientRowBounds.width,
     );
@@ -370,6 +387,34 @@ test.describe("with Recipes enabled", () => {
     await expect(confirmTransfer).toBeEnabled();
     await transferFooter.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(transferDialog).toBeHidden();
+  });
+
+  test("shows only saved list names and transfers to the selected list by ID", async ({ page }) => {
+    expect(await postFixture(page, "/api/lists", { name: "Family" })).toBe(201);
+    expect(await postFixture(page, "/api/lists", { name: "Family" })).toBe(201);
+    await page.goto("/lists");
+    const defaultList = page.getByRole("link", { name: /Family/ }).filter({ hasText: "Default" });
+    const otherList = page.getByRole("link", { name: /Family/ }).filter({ hasNotText: "Default" });
+    await expect(defaultList).toBeVisible();
+    const defaultName = await defaultList.locator(".name").innerText();
+    const otherName = await otherList.locator(".name").innerText();
+    expect(otherName).not.toBe(defaultName);
+    const target = await otherList.getAttribute("href");
+
+    await openSavedRecipe(page);
+    await page.getByRole("button", { name: "Add to shopping list" }).click();
+    const dialog = page.locator('wa-dialog[label="Add to shopping list"]');
+    const destination = dialog.getByRole("combobox", { name: "Shopping list" });
+    await expect(destination).toHaveValue("Family");
+    await destination.click();
+    await expect(page.getByRole("option", { name: "Family", exact: true })).toHaveCount(2);
+    await page.getByRole("option", { name: "Family", exact: true, selected: false }).click();
+    await expect(destination).toHaveValue("Family");
+    await dialog.getByRole("button", { name: "Add to shopping list" }).click();
+    await expect(page.getByRole("link", { name: "Open shopping list" })).toHaveAttribute(
+      "href",
+      target!,
+    );
   });
 
   test("switches the default shopping list from the list actions", async ({ page }) => {

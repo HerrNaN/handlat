@@ -11,7 +11,11 @@ test("creates an account with a passkey and stays logged in after reload", async
   await expect(page.getByRole("heading", { name: "Welcome to Handlat" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Login", exact: true })).toBeVisible();
 
+  await expect(page.getByRole("navigation")).toHaveCount(0);
   await page.getByRole("button", { name: "Create Account" }).click();
+  await expect(page).toHaveURL(/\/lists$/);
+  await expect(page.getByRole("heading", { name: "Your first list starts here" })).toBeVisible();
+  await page.getByRole("navigation").getByRole("button", { name: "Profile" }).click();
   await expect(page).toHaveURL(/\/user$/);
 
   const account = page.getByText(/^You are logged in as: /);

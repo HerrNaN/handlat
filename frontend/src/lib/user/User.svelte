@@ -89,9 +89,6 @@
     {#if logout.isError}
       <p role="alert">{errorMessage(logout.error, $messages, $messages.errors.logout)}</p>
     {/if}
-    {#if $session}
-      <ConnectedApps account={$session.id} />
-    {/if}
     <section aria-labelledby="appearance-heading">
       <h2 id="appearance-heading">{$messages.profile.appearance}</h2>
       <wa-radio-group
@@ -193,6 +190,9 @@
         </wa-button>
       </wa-dialog>
     {/if}
+    {#if $session}
+      <ConnectedApps account={$session.id} />
+    {/if}
     {#if appVersion}
       <section aria-labelledby="about-heading">
         <h2 id="about-heading">{$messages.profile.about}</h2>
@@ -290,6 +290,12 @@
 
   .preview-feature-heading > :is(wa-button, wa-tag) {
     margin-inline-start: auto;
+  }
+
+  @media (max-width: 23rem) {
+    wa-radio wa-icon {
+      display: none;
+    }
   }
 
   h3 {

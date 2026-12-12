@@ -127,6 +127,8 @@
 
 <style>
   ul {
+    flex: 1;
+    overflow-y: auto;
     list-style: none;
     margin: 0;
     padding: 0;

@@ -9,8 +9,7 @@ test("closes the item drawer after keyboard viewport recovery and preserves the 
   await context.credentials.install();
   await page.goto("/login");
   await page.getByRole("button", { name: "Create Account", exact: true }).click();
-  await expect(page).toHaveURL(/\/user$/);
-  await page.goto("/lists");
+  await expect(page).toHaveURL(/\/lists$/);
   await page.getByRole("button", { name: "New list", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Shopping List", exact: true })).toBeVisible();
 

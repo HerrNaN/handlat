@@ -42,39 +42,57 @@
     {/if}
   </div>
 
-  <nav hidden={route.pathname === "/connect"}>
+  <nav hidden={!$session || route.pathname === "/connect" || route.pathname === "/login"}>
     <ul>
-      <li class:active={recipesEnabled && route.pathname.startsWith("/recipes")}>
-        {#if recipesEnabled}
-          <wa-button onclick={navigateFromRecipesTab} appearance="plain">
-            <wa-icon name="kitchen-set" label={$messages.nav.recipes}></wa-icon>
-          </wa-button>
-        {:else}
-          <wa-button id="recipes-nav" appearance="plain">
-            <wa-icon name="kitchen-set" label={$messages.nav.recipesInfo}></wa-icon>
-          </wa-button>
+      <li>
+        <wa-button
+          id={recipesEnabled ? undefined : "recipes-nav"}
+          onclick={recipesEnabled ? navigateFromRecipesTab : undefined}
+          aria-current={route.pathname.startsWith("/recipes") ? "page" : undefined}
+          appearance="plain"
+        >
+          <span>
+            <wa-icon
+              name="kitchen-set"
+              label={recipesEnabled ? $messages.nav.recipes : $messages.nav.recipesInfo}
+            ></wa-icon>
+            <span aria-hidden="true">{$messages.nav.recipes}</span>
+          </span>
+        </wa-button>
+        {#if !recipesEnabled}
           <wa-popover for="recipes-nav" placement="top-start">
             <strong>
               <wa-icon name="flask" aria-hidden="true"></wa-icon>
               {$messages.nav.recipesExperimental}
             </strong>
-            <span>{$messages.nav.recipesEnableInProfile}</span>
+            <a href="/user">{$messages.nav.recipesEnableInProfile}</a>
           </wa-popover>
         {/if}
       </li>
-      <li class:active={route.pathname.startsWith("/lists")}>
-        <wa-button onclick={navigateToDefaultList} appearance="plain" disabled={!$session}>
-          <wa-icon name="list-check" label={$messages.lists.title}></wa-icon>
-        </wa-button>
-      </li>
-      <li class:active={route.pathname.startsWith("/user")}>
+      <li>
         <wa-button
-          onclick={() => navigate("/user")}
-          aria-label={$messages.nav.user}
+          onclick={navigateToDefaultList}
+          aria-current={route.pathname.startsWith("/lists") ? "page" : undefined}
           appearance="plain"
           disabled={!$session}
         >
-          <wa-icon name="user"></wa-icon>
+          <span>
+            <wa-icon name="list-check" aria-hidden="true"></wa-icon>
+            {$messages.lists.title}
+          </span>
+        </wa-button>
+      </li>
+      <li>
+        <wa-button
+          onclick={() => navigate("/user")}
+          aria-current={route.pathname.startsWith("/user") ? "page" : undefined}
+          appearance="plain"
+          disabled={!$session}
+        >
+          <span>
+            <wa-icon name="user" aria-hidden="true"></wa-icon>
+            {$messages.profile.title}
+          </span>
         </wa-button>
       </li>
     </ul>
@@ -102,6 +120,20 @@
   nav {
     height: 4rem;
 
+    wa-button > span {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 5.25rem;
+      min-height: 3rem;
+      font-size: var(--wa-font-size-xs);
+    }
+
+    wa-button wa-icon {
+      font-size: var(--wa-font-size-m);
+    }
+
     #recipes-nav wa-icon {
       opacity: 0.5;
     }
@@ -125,6 +157,7 @@
       &::part(base) {
         width: 100%;
         height: 100%;
+        padding-inline: 0;
         background-color: transparent;
       }
     }
@@ -145,13 +178,10 @@
         justify-content: center;
         align-items: center;
 
-        &.active {
-          wa-icon {
-            color: var(--wa-color-brand-on-normal);
-            padding: var(--wa-space-m) var(--wa-space-xl);
-            border-radius: var(--wa-border-radius-l);
-            background-color: var(--wa-color-brand-fill-normal);
-          }
+        wa-button[aria-current] > span {
+          color: var(--wa-color-brand-on-normal);
+          border-radius: var(--wa-border-radius-l);
+          background-color: var(--wa-color-brand-fill-normal);
         }
       }
     }
