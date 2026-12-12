@@ -368,10 +368,14 @@ test("parses quantities and edits amount and unit independently", async ({ page,
   const unit = unitSelect.getByRole("combobox");
   const unitOptions = unitSelect.getByRole("listbox", { includeHidden: true });
   await expect(amount).toHaveValue("1.75");
+  await expect(amount).toHaveAttribute("inputmode", "decimal");
+  await expect(amount).toHaveCSS("touch-action", "manipulation");
 
   const patch = () => page.waitForRequest((request) => request.method() === "PATCH");
   let update = patch();
-  await amount.fill("2.25");
+  await amount.selectText();
+  await amount.pressSequentially("2,25");
+  await expect(amount).toHaveValue("2,25");
   await amount.press("Tab");
   expect((await update).postDataJSON()).toEqual({ amount: "2.25" });
   await expect(amount).toBeEnabled();

@@ -58,6 +58,7 @@
   {/if}
   <div class="quantity">
     <wa-input
+      class="amount"
       label={$messages.recipes.amount}
       value={amount}
       inputmode="decimal"
@@ -86,6 +87,11 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--wa-space-s);
+  }
+
+  .amount,
+  .amount::part(input) {
+    touch-action: manipulation;
   }
 
   p {
