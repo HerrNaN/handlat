@@ -278,6 +278,10 @@
     inline-size: min(12rem, 100%);
   }
 
+  wa-number-input::part(stepper) {
+    touch-action: manipulation;
+  }
+
   wa-dialog::part(footer) {
     padding-block-start: var(--wa-space-s);
   }

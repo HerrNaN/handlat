@@ -205,6 +205,42 @@ test.describe("with Recipes enabled", () => {
     await expect(page.getByRole("button", { name: "Add ingredient", exact: true })).toBeFocused();
   });
 
+  test("keeps portion steppers responsive to repeated taps in the reader and editor", async ({
+    page,
+  }) => {
+    const exerciseSteppers = async () => {
+      const control = page.locator("wa-number-input");
+      const portions = control.getByRole("spinbutton");
+      const plus = control.getByRole("button", { name: "Increment", exact: true });
+      const minus = control.getByRole("button", { name: "Decrement", exact: true });
+      await expect(plus).toHaveCSS("touch-action", "manipulation");
+      await expect(minus).toHaveCSS("touch-action", "manipulation");
+      await expect(portions).toHaveValue("4");
+
+      await plus.tap();
+      await expect(portions).toHaveValue("5");
+      await plus.tap();
+      await plus.tap();
+      await expect(portions).toHaveValue("7");
+      await minus.tap();
+      await expect(portions).toHaveValue("6");
+      await minus.tap();
+      await minus.tap();
+      await expect(portions).toHaveValue("4");
+
+      await portions.press("ArrowUp");
+      await expect(portions).toHaveValue("5");
+      await portions.press("ArrowDown");
+      await expect(portions).toHaveValue("4");
+    };
+
+    await openSavedRecipe(page);
+    await exerciseSteppers();
+    await page.getByRole("button", { name: "Actions for Tomato sauce", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Edit recipe", exact: true }).click();
+    await exerciseSteppers();
+  });
+
   test("lays out ingredients and keeps the recipe header pinned on mobile", async ({ page }) => {
     await openSavedRecipe(page);
     const recipeHeading = page.getByRole("heading", { name: "Tomato sauce" });
