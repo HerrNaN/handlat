@@ -49,7 +49,7 @@ export const { p, navigate, isActive, route } = createRouter({
       }
 
       if (isAuthPage && isLoggedIn) {
-        throw await navigate("/user", { replace: true });
+        throw await navigate("/lists", { replace: true });
       }
 
       const isRecipePage = pathname === "/recipes" || pathname.startsWith("/recipes/");

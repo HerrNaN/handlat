@@ -3,12 +3,16 @@
 
   import { navigate } from "../../router";
   import { messages } from "../i18n";
+  import { navigateToDefaultList } from "../list/navigation";
   import CreateAccountButton from "./CreateAccountButton.svelte";
   import LoginButton from "./LoginButton.svelte";
 
   let pending = $state(false);
-  const onSuccess = async () => {
-    await navigate("/user");
+  const onLogin = async () => {
+    await navigateToDefaultList();
+  };
+  const onCreate = async () => {
+    await navigate("/lists", { replace: true });
   };
 </script>
 
@@ -17,8 +21,8 @@
   <p>{$messages.auth.passkeyPrompt}</p>
   {#if browserSupportsWebAuthn()}
     <div>
-      <LoginButton bind:pending onsuccess={onSuccess} />
-      <CreateAccountButton bind:pending onsuccess={onSuccess} />
+      <LoginButton bind:pending onsuccess={onLogin} />
+      <CreateAccountButton bind:pending onsuccess={onCreate} />
     </div>
   {:else}
     <p>{$messages.auth.passkeysUnsupported}</p>

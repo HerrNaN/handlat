@@ -21,6 +21,7 @@ export const navigateToDefaultList = async () => {
   if (defaultList) {
     return navigate("/lists/:id", {
       params: { id: defaultList.id },
+      replace: pathname === "/login",
     });
   }
   return navigate("/lists", { replace: true });

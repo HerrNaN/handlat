@@ -274,6 +274,17 @@
     }
   }
 
+  @media (max-width: 23rem) {
+    .ingredient-heading {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .ingredient-heading wa-button {
+      width: 100%;
+    }
+  }
+
   wa-number-input {
     inline-size: min(12rem, 100%);
   }

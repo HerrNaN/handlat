@@ -188,6 +188,7 @@
       item={itemToEdit}
       onUpdate={(itemID, changes) => update.mutate({ ...target, itemID, changes })}
     />
+    <p class="hint">{$messages.items.autosave} <span>{$messages.items.swipe}</span></p>
   {/if}
 </wa-dialog>
 
@@ -204,6 +205,18 @@
     flex-direction: column;
     background-color: var(--wa-color-surface-default);
     overflow-y: hidden;
+  }
+
+  .hint {
+    margin-bottom: 0;
+    font-size: var(--wa-font-size-s);
+    color: var(--wa-color-text-quiet);
+  }
+
+  @media (pointer: fine) {
+    .hint span {
+      display: none;
+    }
   }
 
   .list-area {

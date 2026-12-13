@@ -15,7 +15,6 @@ export const sv: Messages = {
     recipesInfo: "Om recept",
     recipesExperimental: "Experimentellt",
     recipesEnableInProfile: "Aktivera i profilen",
-    user: "Profil",
   },
   install: {
     title: `Installera ${appName}`,
@@ -149,6 +148,7 @@ export const sv: Messages = {
   lists: {
     title: "Listor",
     newList: "Ny lista",
+    remaining: "kvar",
     defaultName: "Inköpslista",
     create: "Skapa lista",
     emptyTitle: "Här börjar din första lista",
@@ -176,6 +176,8 @@ export const sv: Messages = {
     emptyListDescription: "Lägg till din första vara med plusknappen.",
   },
   items: {
+    autosave: "Ändringar sparas automatiskt.",
+    swipe: "Svep åt vänster på en vara för att ta bort den.",
     add: "Lägg till vara",
     example: "t.ex. 2 kg potatis",
     mergeUpdated: (name, quantity) => `Uppdaterade ${name} till ${quantity}.`,

@@ -9,6 +9,7 @@
   import EmptyState from "./EmptyState.svelte";
   import ListActions from "./ListActions.svelte";
   import ListSkeleton from "./ListSkeleton.svelte";
+  import { listLabel, nextListName } from "./names";
   import { createListMutation, defaultShoppingListMutation, summariesQuery } from "./queries";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/button/button.js";
@@ -25,7 +26,7 @@
       return;
     }
     createList.mutate(
-      { account: $session.id, name: $messages.lists.defaultName },
+      { account: $session.id, name: nextListName($messages.lists.defaultName, query.data ?? []) },
       {
         onSuccess: (list, { account }) => {
           if (account === $session?.id) {
@@ -45,7 +46,11 @@
 <article>
   <PageHeader title={$messages.lists.title}>
     {#snippet actions()}
-      <wa-button onclick={handleCreateList} appearance="plain" disabled={!$session}>
+      <wa-button
+        onclick={handleCreateList}
+        appearance="plain"
+        disabled={!$session || query.isPending || createList.isPending}
+      >
         <wa-icon name="plus" label={$messages.lists.newList}></wa-icon>
       </wa-button>
     {/snippet}
@@ -75,7 +80,11 @@
         heading={$messages.lists.emptyTitle}
         description={$messages.lists.emptyDescription}
       >
-        <wa-button onclick={handleCreateList} appearance="outlined" disabled={!$session}>
+        <wa-button
+          onclick={handleCreateList}
+          appearance="outlined"
+          disabled={!$session || createList.isPending}
+        >
           <wa-icon slot="start" name="plus"></wa-icon>
           {$messages.lists.create}
         </wa-button>
@@ -87,7 +96,7 @@
           <li>
             <a href={p("/lists/:id", { params: { id: list.id } })}>
               <wa-icon name="list-check"></wa-icon>
-              <span class="name">{list.name}</span>
+              <span class="name">{listLabel(list, query.data ?? [])}</span>
               {#if showDefaultBadge || list.memberCount > 1}
                 <span class="badges">
                   {#if showDefaultBadge}
@@ -102,7 +111,7 @@
                   {/if}
                 </span>
               {/if}
-              <span class="count">{list.uncheckedItemCount}</span>
+              <span class="count">{list.uncheckedItemCount} {$messages.lists.remaining}</span>
             </a>
             <ListActions
               {list}
@@ -161,6 +170,7 @@
     flex: 1;
     min-width: 0;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--wa-space-s);
     padding: var(--wa-space-m);
@@ -171,11 +181,9 @@
   }
 
   .name {
-    flex: 1;
+    flex: 1 1 6rem;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   a > wa-icon,

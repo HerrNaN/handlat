@@ -17,6 +17,8 @@ const enableRecipes = async (page: Page) => {
   await page.context().credentials.install();
   await page.goto("/recipes");
   await page.getByRole("button", { name: "Create Account" }).click();
+  await expect(page).toHaveURL(/\/lists$/);
+  await page.getByRole("navigation").getByRole("button", { name: "Profile" }).click();
   await expect(page).toHaveURL(/\/user$/);
   const experiments = page.getByRole("region", { name: "Experimental features" });
   await experiments.getByRole("button", { name: "Enable", exact: true }).click();

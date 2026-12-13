@@ -76,8 +76,14 @@
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
+  button:focus-visible {
+    outline-offset: -3px;
+  }
   button[role="checkbox"] {
     grid-area: 1 / 2;
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    justify-content: center;
     align-self: center;
     z-index: 1;
   }
@@ -116,7 +122,7 @@
     padding-inline: var(--wa-space-s);
   }
   .quantity {
-    white-space: nowrap;
+    overflow-wrap: anywhere;
     color: var(--wa-color-text-quiet);
     font-weight: var(--wa-font-weight-normal);
   }
