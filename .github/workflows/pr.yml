@@ -89,7 +89,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           base_version=$(yq -r '.version' deploy/charts/handlat/Chart.yaml)
-          version="${base_version}-pr.${PR_NUMBER}.$(date -u +%Y%m%d%H%M%S)"
+          version="${base_version}-pr.${PR_NUMBER}.$(date -u +%Y%m%d%H%M%S).g${HEAD_SHA}"
           package_dir="$RUNNER_TEMP/preview-charts"
           registry="oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts/preview"
 
