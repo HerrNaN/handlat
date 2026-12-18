@@ -48,12 +48,43 @@ func (q *Queries) AddRecipeIngredient(ctx context.Context, arg AddRecipeIngredie
 	return err
 }
 
+const addRecipeStep = `-- name: AddRecipeStep :exec
+INSERT INTO recipe_steps (recipe_id, id, position, text)
+VALUES (?1, ?2, ?3, ?4)
+`
+
+type AddRecipeStepParams struct {
+	RecipeID string
+	ID       string
+	Position int64
+	Text     string
+}
+
+func (q *Queries) AddRecipeStep(ctx context.Context, arg AddRecipeStepParams) error {
+	_, err := q.db.ExecContext(ctx, addRecipeStep,
+		arg.RecipeID,
+		arg.ID,
+		arg.Position,
+		arg.Text,
+	)
+	return err
+}
+
 const clearRecipeIngredients = `-- name: ClearRecipeIngredients :exec
 DELETE FROM recipe_ingredients WHERE recipe_id = ?1
 `
 
 func (q *Queries) ClearRecipeIngredients(ctx context.Context, recipeID string) error {
 	_, err := q.db.ExecContext(ctx, clearRecipeIngredients, recipeID)
+	return err
+}
+
+const clearRecipeSteps = `-- name: ClearRecipeSteps :exec
+DELETE FROM recipe_steps WHERE recipe_id = ?1
+`
+
+func (q *Queries) ClearRecipeSteps(ctx context.Context, recipeID string) error {
+	_, err := q.db.ExecContext(ctx, clearRecipeSteps, recipeID)
 	return err
 }
 
@@ -293,6 +324,38 @@ func (q *Queries) GetRecipe(ctx context.Context, arg GetRecipeParams) ([]GetReci
 			&i.Amount,
 			&i.Unit,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getRecipeSteps = `-- name: GetRecipeSteps :many
+SELECT id, text FROM recipe_steps WHERE recipe_id = ?1 ORDER BY position
+`
+
+type GetRecipeStepsRow struct {
+	ID   string
+	Text string
+}
+
+func (q *Queries) GetRecipeSteps(ctx context.Context, recipeID string) ([]GetRecipeStepsRow, error) {
+	rows, err := q.db.QueryContext(ctx, getRecipeSteps, recipeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetRecipeStepsRow
+	for rows.Next() {
+		var i GetRecipeStepsRow
+		if err := rows.Scan(&i.ID, &i.Text); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

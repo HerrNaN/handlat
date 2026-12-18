@@ -23,6 +23,8 @@ const (
 	maxNameLength  = 200
 	maxIngredients = 100
 	maxPortions    = 1<<53 - 1
+	maxSteps       = 100
+	maxStepText    = 20_000
 )
 
 var (
@@ -37,12 +39,18 @@ type ingredient struct {
 	Unit   *list.Unit `json:"unit,omitempty"`
 }
 
+type step struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+}
+
 type recipe struct {
 	ID          string       `json:"id,omitempty"`
 	CookbookID  string       `json:"cookbookId,omitempty"`
 	Name        string       `json:"name"`
 	Portions    int64        `json:"portions"`
 	Ingredients []ingredient `json:"ingredients"`
+	Steps       []step       `json:"steps,omitempty"`
 }
 
 type summary struct {
@@ -199,6 +207,15 @@ func load(
 	}
 	if privateOnly == 0 {
 		result.CookbookID = strconv.FormatInt(first.CollectionID, 10)
+
+		steps, err := q.GetRecipeSteps(ctx, id)
+		if err != nil {
+			return recipe{}, err
+		}
+
+		for _, row := range steps {
+			result.Steps = append(result.Steps, step{ID: row.ID, Text: row.Text})
+		}
 	}
 
 	for _, row := range rows {
@@ -213,14 +230,28 @@ func load(
 }
 
 func (h *Handler) get(w http.ResponseWriter, r *http.Request, privateOnly int64) {
+	ctx := r.Context()
+
+	tx, err := h.conn.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	defer h.rollback(tx)
+
 	result, err := load(
-		r.Context(),
-		h.queries,
+		ctx,
+		h.queries.WithTx(tx),
 		r.PathValue("id"),
-		auth.UserID(r.Context()),
+		auth.UserID(ctx),
 		privateOnly,
 	)
 	if err != nil {
+		h.fail(w, err)
+		return
+	}
+
+	if err := tx.Commit(); err != nil {
 		h.fail(w, err)
 		return
 	}
@@ -231,6 +262,31 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request, privateOnly int64)
 func validName(value *string) bool {
 	*value = strings.TrimSpace(*value)
 	return *value != "" && utf8.RuneCountInString(*value) <= maxNameLength
+}
+
+func validSteps(steps []step) bool {
+	if len(steps) > maxSteps {
+		return false
+	}
+
+	ids := make(map[uuid.UUID]bool, len(steps))
+	length := 0
+
+	for i := range steps {
+		step := &steps[i]
+		id, err := uuid.Parse(step.ID)
+		length += utf8.RuneCountInString(step.Text)
+
+		if err != nil || id == uuid.Nil || ids[id] || length > maxStepText ||
+			strings.TrimSpace(step.Text) == "" {
+			return false
+		}
+
+		step.ID = id.String()
+		ids[id] = true
+	}
+
+	return true
 }
 
 func readRecipe(w http.ResponseWriter, r *http.Request) (recipe, bool) {
@@ -263,7 +319,7 @@ func readRecipe(w http.ResponseWriter, r *http.Request) (recipe, bool) {
 		}
 	}
 
-	return value, true
+	return value, validSteps(value.Steps)
 }
 
 func (h *Handler) save(w http.ResponseWriter, r *http.Request, privateOnly int64) {
@@ -305,7 +361,7 @@ func (h *Handler) store(
 	q := h.queries.WithTx(tx)
 
 	user := auth.UserID(ctx)
-	writeIngredients := true
+	writeContents := true
 
 	var collectionID int64
 
@@ -347,7 +403,7 @@ func (h *Handler) store(
 			return recipe{}, err
 		}
 
-		writeIngredients = rows != 0
+		writeContents = rows != 0
 	} else {
 		rows, err := q.UpdateRecipe(ctx, db.UpdateRecipeParams{
 			ID:          value.ID,
@@ -369,13 +425,28 @@ func (h *Handler) store(
 		}
 	}
 
-	if writeIngredients {
+	if writeContents {
 		for position, item := range value.Ingredients {
 			if err := q.AddRecipeIngredient(ctx, db.AddRecipeIngredientParams{
 				RecipeID: value.ID, Position: int64(position), Name: item.Name,
 				Amount: item.Amount, Unit: (*string)(item.Unit),
 			}); err != nil {
 				return recipe{}, err
+			}
+		}
+
+		// Legacy web clients and MCP updates omit steps. An empty array clears them.
+		if value.Steps != nil {
+			if err := q.ClearRecipeSteps(ctx, value.ID); err != nil {
+				return recipe{}, err
+			}
+
+			for position, item := range value.Steps {
+				if err := q.AddRecipeStep(ctx, db.AddRecipeStepParams{
+					RecipeID: value.ID, ID: item.ID, Position: int64(position), Text: item.Text,
+				}); err != nil {
+					return recipe{}, err
+				}
 			}
 		}
 	}
@@ -385,7 +456,7 @@ func (h *Handler) store(
 		return recipe{}, err
 	}
 
-	if create && !writeIngredients && privateOnly == 0 &&
+	if create && !writeContents && privateOnly == 0 &&
 		result.CookbookID != strconv.FormatInt(collectionID, 10) {
 		return recipe{}, sql.ErrNoRows
 	}

@@ -84,6 +84,16 @@ VALUES (@recipe_id, @position, @name, @amount, @unit);
 -- name: ClearRecipeIngredients :exec
 DELETE FROM recipe_ingredients WHERE recipe_id = @recipe_id;
 
+-- name: GetRecipeSteps :many
+SELECT id, text FROM recipe_steps WHERE recipe_id = @recipe_id ORDER BY position;
+
+-- name: AddRecipeStep :exec
+INSERT INTO recipe_steps (recipe_id, id, position, text)
+VALUES (@recipe_id, @id, @position, @text);
+
+-- name: ClearRecipeSteps :exec
+DELETE FROM recipe_steps WHERE recipe_id = @recipe_id;
+
 -- name: DeleteRecipe :execrows
 DELETE FROM recipes WHERE id = @id AND collection_id IN (
     SELECT m.cookbook_id FROM cookbook_members m WHERE m.user_id = @user_id

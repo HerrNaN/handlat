@@ -15,6 +15,8 @@
   import { saveRecipe, type Recipe, type RecipeDraft } from "./api";
   import EditIngredient from "./EditIngredient.svelte";
   import { formatIngredientName } from "./ingredientName";
+  import { instructionLength, maxInstructionLength } from "./instructions";
+  import RecipeInstructionsEditor from "./RecipeInstructionsEditor.svelte";
   import { parsePortions } from "./scale";
 
   const maxIngredients = 100;
@@ -39,10 +41,17 @@
   let rows = $state(
     initial?.ingredients.map((ingredient) => ({ key: nextKey++, ingredient })) ?? [],
   );
+  const initialSteps = initial?.steps ?? [];
+  let steps = $state(initialSteps.map((step) => ({ ...step })));
+  const nonblankSteps = $derived(steps.filter(({ text }) => text.trim()));
+  const instructionsTooLong = $derived(
+    instructionLength(nonblankSteps.map(({ text }) => text)) > maxInstructionLength,
+  );
   let nameInput = $state<WaInput>();
   let yieldInput = $state<WaNumberInput>();
   let ingredientInput = $state<WaInput>();
   let addIngredientButton = $state<WaButton>();
+  let instructionsEditor = $state<ReturnType<typeof RecipeInstructionsEditor>>();
   let editDialog = $state<WaDialog>();
   let editingKey = $state<number>();
   const editing = $derived(rows.find(({ key }) => key === editingKey));
@@ -105,8 +114,23 @@
       return;
     }
     invalid = !name || portions === undefined || rows.length === 0;
-    if (name && portions !== undefined && rows.length) {
-      save.mutate({ name, portions, ingredients: rows.map(({ ingredient }) => ingredient) });
+    if (!invalid) {
+      instructionsEditor?.applyEdit();
+    }
+    if (name && portions !== undefined && rows.length && !instructionsTooLong) {
+      const stepsChanged =
+        nonblankSteps.length !== initialSteps.length ||
+        nonblankSteps.some(
+          ({ id, text }, index) =>
+            id !== initialSteps[index].id || text !== initialSteps[index].text,
+        );
+      save.mutate({
+        name,
+        portions,
+        ingredients: rows.map(({ ingredient }) => ingredient),
+        // Omission preserves instructions saved by another editor.
+        steps: !initial || stepsChanged ? nonblankSteps : undefined,
+      });
     }
   };
 
@@ -203,6 +227,14 @@
             </li>
           {/each}
         </ul>
+      {/if}
+      <RecipeInstructionsEditor
+        bind:this={instructionsEditor}
+        bind:steps
+        disabled={save.isPending}
+      />
+      {#if instructionsTooLong}
+        <p role="alert">{$messages.recipes.instructionsTooLong}</p>
       {/if}
       {#if !ingredientError && (invalid || (save.error instanceof ApiError && save.error.code === "invalid_recipe"))}
         <p role="alert">{$messages.recipes.invalid}</p>
