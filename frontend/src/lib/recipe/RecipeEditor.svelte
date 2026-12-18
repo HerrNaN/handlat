@@ -273,6 +273,10 @@
     max-inline-size: 18rem;
   }
 
+  wa-number-input::part(stepper) {
+    touch-action: manipulation;
+  }
+
   ul {
     display: grid;
     grid-template-columns: fit-content(45%) minmax(0, 1fr) var(--ingredient-row-height);

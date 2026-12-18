@@ -73,6 +73,7 @@
   <wa-input value={text} label={$messages.items.name} onchange={onChangeName}></wa-input>
   <div>
     <wa-input
+      class="amount"
       bind:this={amountInput}
       value={amount}
       label={$messages.items.amount}
@@ -102,6 +103,11 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: var(--wa-space-m);
+  }
+
+  .amount,
+  .amount::part(input) {
+    touch-action: manipulation;
   }
 
   p {
