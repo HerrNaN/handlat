@@ -1,7 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("browser language preference", () => {
-  test.use({ locale: "sv-SE" });
+  test.use({
+    locale: "sv-SE",
+    viewport: { width: 320, height: 720 },
+    isMobile: true,
+    hasTouch: true,
+  });
 
   test("uses Swedish by default and remembers an explicit choice", async ({ page }) => {
     await page.route("**/api/auth/me", (route) =>
@@ -10,6 +15,13 @@ test.describe("browser language preference", () => {
     await page.goto("/user");
     await expect(page.getByRole("heading", { name: "Profil", exact: true })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "sv");
+    const profile = page.locator("article > .content");
+    await expect(profile.locator(":scope > :first-child")).toHaveText(
+      "Du är inloggad som: Language User.",
+    );
+    const settings = profile.getByRole("region");
+    await expect(settings.nth(0)).toHaveAccessibleName("Utseende");
+    await expect(settings.nth(1)).toHaveAccessibleName("Konto");
     const username = page.getByText("Language User", { exact: true });
     const boldWeight = await username.evaluate((element) =>
       getComputedStyle(element).getPropertyValue("--wa-font-weight-bold").trim(),
@@ -18,6 +30,11 @@ test.describe("browser language preference", () => {
 
     await page.getByRole("radio", { name: "English", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Profile", exact: true })).toBeVisible();
+    await expect(profile.locator(":scope > :first-child")).toHaveText(
+      "You are logged in as: Language User.",
+    );
+    await expect(settings.nth(0)).toHaveAccessibleName("Appearance");
+    await expect(settings.nth(1)).toHaveAccessibleName("Account");
     await expect(username).toHaveCSS("font-weight", boldWeight);
     await page.reload();
     await expect(page.getByRole("radio", { name: "English", exact: true })).toBeChecked();

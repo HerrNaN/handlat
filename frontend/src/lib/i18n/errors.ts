@@ -32,6 +32,16 @@ export const errorMessage = (error: unknown, messages: Messages, fallback: strin
       return errors.registrationExpired;
     case "passkey_verification_failed":
       return errors.passkeyVerificationFailed;
+    case "passkey_account_mismatch":
+      return messages.recovery.accountMismatch;
+    case "recovery_code_invalid":
+      return messages.recovery.invalidCode;
+    case "recovery_expired":
+      return messages.recovery.expired;
+    case "recovery_throttled":
+      return messages.recovery.throttled;
+    case "recovery_sign_out_required":
+      return messages.recovery.signOutRequired;
     default:
       return fallback;
   }
