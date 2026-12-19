@@ -17,7 +17,10 @@
   import { listKey, summariesKey } from "./queries";
 
   const token = $derived(route.params.token ?? "");
-  const cookbook = $derived(route.pathname.startsWith("/cookbook-invitations/"));
+  const cookbook = $derived(
+    route.pathname.startsWith("/invitations/cookbooks/") ||
+      route.pathname.startsWith("/cookbook-invitations/"),
+  );
   let pending = $state(false);
   const invitation = createQuery(() => ({
     queryKey: ["invitation", cookbook, token, $session?.id],

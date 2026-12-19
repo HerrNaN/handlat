@@ -64,7 +64,7 @@ func TestSharedCookbooks(t *testing.T) {
 		require.NoError(t, json.Unmarshal([]byte(body), &invitation))
 		require.NotEmpty(t, invitation.Token)
 
-		return "/cookbook-invitations/" + invitation.Token
+		return "/invitations/cookbooks/" + invitation.Token
 	}
 
 	request(owner, http.MethodPost, recipes+"/enable", "", http.StatusNoContent)
@@ -103,17 +103,20 @@ func TestSharedCookbooks(t *testing.T) {
 		time.Now().Add(-time.Minute).Unix(),
 	)
 	require.NoError(t, err)
-	request(guest, http.MethodPost, expired, "", http.StatusNotFound)
+	request(guest, http.MethodPost, expired+"/accept", "", http.StatusNotFound)
 
 	invitation := invite(second)
+	listInvitation := strings.Replace(invitation, "/invitations/cookbooks/", "/invitations/lists/", 1)
+	request("", http.MethodGet, listInvitation, "", http.StatusNotFound)
+	request(guest, http.MethodPost, listInvitation+"/accept", "", http.StatusNotFound)
 	require.JSONEq(
 		t,
 		`{"name":"Family"}`,
 		request("", http.MethodGet, invitation, "", http.StatusOK),
 	)
-	request("", http.MethodPost, invitation, "", http.StatusUnauthorized)
-	request(guest, http.MethodPost, invitation, "", http.StatusOK)
-	request(outsider, http.MethodPost, invitation, "", http.StatusNotFound)
+	request("", http.MethodPost, invitation+"/accept", "", http.StatusUnauthorized)
+	request(guest, http.MethodPost, invitation+"/accept", "", http.StatusOK)
+	request(outsider, http.MethodPost, invitation+"/accept", "", http.StatusNotFound)
 	request("", http.MethodGet, invitation, "", http.StatusNotFound)
 
 	listBody := `{"name":"Owner groceries"}`

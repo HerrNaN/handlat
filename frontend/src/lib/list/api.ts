@@ -79,7 +79,7 @@ export const deleteItem = (listID: string, itemID: string) =>
 export const clearCheckedItems = (listID: string) =>
   requestList(`${listURL(listID)}/checked-items`, { method: "DELETE" });
 
-const invitationURL = (token: string) => `/api/invitations/${encodeURIComponent(token)}`;
+const invitationURL = (token: string) => `/api/invitations/lists/${encodeURIComponent(token)}`;
 
 export const createInvitation = async (listID: string) =>
   z
