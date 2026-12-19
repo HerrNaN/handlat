@@ -878,7 +878,9 @@ func assertToolAnnotations(t *testing.T, result *httptest.ResponseRecorder) {
 
 	assert.Contains(t, annotations, "clear_checked_items")
 	assert.True(t, annotations["clear_checked_items"])
-	assert.True(t, annotations["accept_list_invitation"])
+	assert.Contains(t, annotations, "get_list_invitation")
+	assert.NotContains(t, annotations, "create_list_invitation")
+	assert.NotContains(t, annotations, "accept_list_invitation")
 	assert.True(t, annotations["delete_recipe"])
 	assert.False(t, annotations["add_shopping_list_item"])
 }
