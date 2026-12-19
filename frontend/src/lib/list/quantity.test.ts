@@ -5,6 +5,11 @@ import { formatAmount, parseItemInput, units } from "./quantity";
 describe("item quantities", () => {
   it.each([
     ["milk", { text: "milk" }],
+    ["en burk krossade tomater", { text: "burk krossade tomater", amount: "1" }],
+    ["En burk krossade tomater", { text: "burk krossade tomater", amount: "1" }],
+    ["ett äpple", { text: "äpple", amount: "1" }],
+    ["enbär", { text: "enbär" }],
+    ["en", { text: "en" }],
     ["  1,5 kg potatoes  ", { text: "potatoes", amount: "1.5", unit: "kg" }],
     ["1.25 l milk", { text: "milk", amount: "1.25", unit: "l" }],
     ["2 pcs apples", { text: "apples", amount: "2", unit: "st" }],
