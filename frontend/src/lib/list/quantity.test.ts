@@ -50,4 +50,35 @@ describe("item quantities", () => {
       });
     }
   });
+
+  it.each([
+    ["styck", "st"],
+    ["stycken", "st"],
+    ["paket", "pkt"],
+    ["förpackning", "pkt"],
+    ["kilo", "kg"],
+    ["kilogram", "kg"],
+    ["gram", "g"],
+    ["gramm", "g"],
+    ["gr", "g"],
+    ["liter", "l"],
+    ["litre", "l"],
+    ["deciliter", "dl"],
+    ["decilitre", "dl"],
+    ["centiliter", "cl"],
+    ["centilitre", "cl"],
+    ["milliliter", "ml"],
+    ["millilitre", "ml"],
+    ["matsked", "msk"],
+    ["matskedar", "msk"],
+    ["tesked", "tsk"],
+    ["teskedar", "tsk"],
+    ["kryddmått", "krm"],
+  ] as const)("recognizes the unit alias %s as %s and preserves the item name", (alias, unit) => {
+    expect(parseItemInput(`200 ${alias} färskost`)).toEqual({
+      text: "färskost",
+      amount: "200",
+      unit,
+    });
+  });
 });
