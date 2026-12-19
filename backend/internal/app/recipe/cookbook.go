@@ -33,6 +33,7 @@ func (h *Handler) registerCookbooks(
 	protected := requireSession(routes)
 	mux.Handle("/cookbooks", protected)
 	mux.Handle("/cookbooks/", protected)
+
 	acceptInvitation := requireSession(http.HandlerFunc(h.acceptCookbookInvitation))
 	mux.HandleFunc("GET /invitations/cookbooks/{token}", h.getCookbookInvitation)
 	mux.Handle("POST /invitations/cookbooks/{token}/accept", acceptInvitation)
