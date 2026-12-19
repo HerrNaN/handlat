@@ -106,7 +106,12 @@ func TestSharedCookbooks(t *testing.T) {
 	request(guest, http.MethodPost, expired+"/accept", "", http.StatusNotFound)
 
 	invitation := invite(second)
-	listInvitation := strings.Replace(invitation, "/invitations/cookbooks/", "/invitations/lists/", 1)
+	listInvitation := strings.Replace(
+		invitation,
+		"/invitations/cookbooks/",
+		"/invitations/lists/",
+		1,
+	)
 	request("", http.MethodGet, listInvitation, "", http.StatusNotFound)
 	request(guest, http.MethodPost, listInvitation+"/accept", "", http.StatusNotFound)
 	require.JSONEq(
