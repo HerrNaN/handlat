@@ -8,10 +8,10 @@ import { hasActiveSession, session } from "./lib/user/session";
 // sv-router's returned helpers are designed to be destructured and do not use `this`.
 // oxlint-disable-next-line typescript/unbound-method
 export const { p, navigate, isActive, route } = createRouter({
-  "/invitations/lists/:token": () => import("./lib/list/Invitation.svelte"),
-  "/invitations/cookbooks/:token": () => import("./lib/list/Invitation.svelte"),
-  "/invitations/:token": () => import("./lib/list/Invitation.svelte"),
-  "/cookbook-invitations/:token": () => import("./lib/list/Invitation.svelte"),
+  "/invitations/lists/:token": () => import("./lib/components/Invitation.svelte"),
+  "/invitations/cookbooks/:token": () => import("./lib/components/Invitation.svelte"),
+  "/invitations/:token": () => import("./lib/components/Invitation.svelte"),
+  "/cookbook-invitations/:token": () => import("./lib/components/Invitation.svelte"),
   "/login": () => import("./lib/user/Authenticate.svelte"),
   "/connect": () => import("./lib/user/ConnectApp.svelte"),
   "/user": () => import("./lib/user/User.svelte"),
