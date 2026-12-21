@@ -77,12 +77,8 @@ type ParsedItem = { text: string; amount?: string; unit?: Unit };
 
 export const parseItemInput = (input: string): ParsedItem => {
   const text = input.trim();
-  const numberWordMatch = /^(?:en|ett)\s+(.+)$/i.exec(text);
-  if (numberWordMatch) {
-    return { text: numberWordMatch[1]!.trim(), amount: "1" };
-  }
-
-  const match = /^([0-9]+(?:[.,][0-9]+)?)(\S*)\s+(.+)$/s.exec(text);
+  const normalized = text.replace(/^(?:en|ett)\s+/i, "1 ");
+  const match = /^([0-9]+(?:[.,][0-9]+)?)(\S*)\s+(.+)$/s.exec(normalized);
   if (!match) {
     return { text };
   }

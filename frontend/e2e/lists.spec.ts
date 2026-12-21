@@ -341,6 +341,12 @@ test("parses quantities and edits amount and unit independently", async ({ page,
   await page.getByRole("button", { name: "New list", exact: true }).click();
   await page.getByRole("button", { name: "Add item", exact: true }).click();
   const input = page.getByRole("textbox", { name: "Add item", exact: true });
+  await input.fill("en matsked olja");
+  await input.press("Enter");
+  await expect(
+    page.getByRole("checkbox", { name: "Olja 1 tbsp", exact: true, includeHidden: true }),
+  ).toHaveCount(1);
+
   await input.fill("1,5tsp salt");
   await input.press("Enter");
   await expect(
