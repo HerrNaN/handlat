@@ -506,7 +506,7 @@ test.describe("with Recipes enabled", () => {
     await expect(editor.getByRole("textbox", { name: "Ingredient name" })).toHaveValue("tomatoes");
     await editor.getByRole("button", { name: "Close", exact: true }).click();
     await expect(editor).toHaveJSProperty("open", false);
-    const saveRecipe = page.locator("form > footer").getByRole("button", { name: "Save recipe" });
+    const saveRecipe = page.getByRole("button", { name: "Save recipe", exact: true });
     await page.setViewportSize({ width: 390, height: 360 });
     await expectPinned(page.locator("form > .fields"), saveRecipe);
     await page.getByRole("textbox", { name: "Recipe name" }).fill("Sunday tomato sauce");
@@ -520,6 +520,42 @@ test.describe("with Recipes enabled", () => {
     await expect(page.getByRole("textbox", { name: "Recipe name" })).toHaveValue(
       "Sunday tomato sauce",
     );
+  });
+
+  test("edits a section in place and keeps preview fields out of the recipe API", async ({
+    page,
+  }) => {
+    await openSavedRecipe(page);
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByLabel("Source", { exact: true }).fill("My cookbook, p. 12");
+    await page.getByRole("button", { name: "+ New section" }).click();
+    const dialog = page.locator('wa-dialog[label="New section"]');
+    await dialog.getByLabel("First section").fill("Sauce");
+    await dialog.getByLabel("Section name").fill("Topping");
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    const entry = page.getByRole("textbox", { name: "Ingredient", exact: true });
+    await entry.fill("50 g cheese");
+    await page.getByRole("button", { name: "Previous section" }).click();
+    await expect(entry).toHaveValue("");
+    await page.getByRole("button", { name: "Next section" }).click();
+    await expect(entry).toHaveValue("50 g cheese");
+    await page.getByRole("button", { name: "+ Add step" }).click();
+    await page.getByLabel("Step 1", { exact: true }).fill("Sprinkle on top.");
+    const request = page.waitForRequest(
+      (r) => r.method() === "PUT" && r.url().includes("/api/recipes/"),
+    );
+    await page.getByRole("button", { name: "Save recipe" }).click();
+    const payload = (await request).postDataJSON() as { ingredients: unknown[] };
+    expect(Object.keys(payload).sort()).toEqual(["ingredients", "name", "portions"]);
+    expect(payload.ingredients).toHaveLength(4);
+    await expect(page.getByText("Sprinkle on top.")).toBeVisible();
+    await expect(page.getByText("My cookbook, p. 12", { exact: false })).toBeVisible();
+    await page.getByRole("button", { name: /Jump to section/ }).click();
+    await page.getByRole("button", { name: "2. Topping" }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(page.getByRole("button", { name: "50 g Cheese" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "400 g Tomatoes" })).toBeHidden();
   });
 
   test("can cancel deletion on the recipe page and delete from the collection", async ({

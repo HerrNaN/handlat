@@ -19,9 +19,14 @@
   import { session } from "../user/session";
   import type { Recipe } from "./api";
   import { formatIngredientName } from "./ingredientName";
+  import { mockDetails, groupIngredients } from "./mockDetails";
   import { parsePortions, scaleAmount } from "./scale";
 
-  let { recipe, account }: { recipe: Recipe; account: string } = $props();
+  let {
+    recipe,
+    account,
+    activeSection = $bindable(0),
+  }: { recipe: Recipe; account: string; activeSection: number } = $props();
   const base = $derived(recipe.portions);
   let portions = $state(untrack(() => String(base)));
   let dialog = $state<WaDialog>();
@@ -49,6 +54,16 @@
       };
     }),
   );
+  const details = $derived(mockDetails(account, recipe, $language));
+  const sections = $derived(groupIngredients(details, scaled));
+  const multi = $derived(sections.length > 1);
+  let jump = $state<WaDialog>();
+  let headings = $state<HTMLElement[]>([]);
+  const goTo = (index: number) => {
+    if (jump) jump.open = false;
+    headings[index]?.scrollIntoView({ block: "start" });
+    activeSection = index;
+  };
   const selected = $derived(scaled.filter(({ index }) => !excluded.includes(index)));
   const lists = createQuery(() => ({ ...summariesQuery(account), enabled: reviewing }));
   const destination = $derived(
@@ -113,6 +128,17 @@
   };
 </script>
 
+{#if details.source || multi || sections[0].steps.length}
+  <small>{$messages.recipes.previewNote}</small>
+{/if}
+{#if details.source}
+  <p class="source">
+    {$messages.recipes.source} ·
+    {#if /^https?:\/\//i.test(details.source)}
+      <a href={details.source} target="_blank" rel="noopener noreferrer">{details.source}</a>
+    {:else}{details.source}{/if}
+  </p>
+{/if}
 <wa-number-input
   value={portions}
   label={$messages.recipes.targetPortions}
@@ -127,13 +153,42 @@
   }}
 ></wa-number-input>
 
-<div class="ingredient-heading">
-  <h2>{$messages.recipes.ingredients}</h2>
-  <wa-button variant="brand" size="s" disabled={target === undefined} onclick={review}>
+{#snippet shop()}
+  <wa-button
+    variant="brand"
+    size={multi ? "m" : "s"}
+    disabled={target === undefined}
+    onclick={review}
+  >
     <wa-icon slot="start" name="cart-plus" aria-hidden="true"></wa-icon>
     {$messages.recipes.addToList}
   </wa-button>
-</div>
+{/snippet}
+{#if multi}
+  <div class="jump">
+    <button
+      onclick={() => {
+        if (jump) jump.open = true;
+      }}
+    >
+      <strong>{activeSection > 0 ? sections[activeSection]?.name : $messages.recipes.jump}</strong>
+      <span
+        >{$messages.recipes.position(activeSection + 1, sections.length)}
+        <wa-icon library="system" name="chevron-down"></wa-icon></span
+      >
+    </button>
+  </div>
+  <wa-dialog bind:this={jump} label={$messages.recipes.jump} light-dismiss>
+    {#each sections as part, i (i)}
+      <button onclick={() => goTo(i)}>{i + 1}. {part.name}</button>
+    {/each}
+  </wa-dialog>
+{:else}
+  <div class="ingredient-heading">
+    <h2>{$messages.recipes.ingredients}</h2>
+    {@render shop()}
+  </div>
+{/if}
 
 {#if addedTo}
   <p role="status">{$messages.recipes.added(addedTo.name)}</p>
@@ -142,16 +197,33 @@
   </wa-button>
 {/if}
 
-{@render ingredientList(false)}
+{#each sections as part, i (i)}
+  <div class="part" bind:this={headings[i]}>
+    {#if multi}
+      <h2><span>{i + 1}</span>{part.name}</h2>
+      {#if part.rows.length}<h3>{$messages.recipes.ingredients}</h3>{/if}
+    {/if}
+    {@render ingredientList(false, part.rows)}
+    {#if part.steps.length}
+      <h3>{$messages.recipes.steps}</h3>
+      <ol>
+        {#each part.steps as step, j (j)}<li>{step}</li>{/each}
+      </ol>
+    {/if}
+  </div>
+{/each}
+{#if multi}
+  <footer>{@render shop()}</footer>
+{/if}
 
 {#if target === undefined}
   <p role="alert">{$messages.recipes.invalidPortions}</p>
 {/if}
 {@render quantityNotes()}
 
-{#snippet ingredientList(selectable: boolean)}
+{#snippet ingredientList(selectable: boolean, items: typeof scaled)}
   <ul class:selectable>
-    {#each scaled as item (item.index)}
+    {#each items as item (item.index)}
       <li>
         {#if selectable}
           <wa-checkbox
@@ -200,7 +272,12 @@
   }}
 >
   {#if reviewing}
-    {@render ingredientList(true)}
+    {#each sections as part, i (i)}
+      {#if part.rows.length}
+        {#if multi}<h3>{part.name}</h3>{/if}
+        {@render ingredientList(true, part.rows)}
+      {/if}
+    {/each}
     {@render quantityNotes()}
   {/if}
   <div slot="footer" class="transfer-footer">
@@ -253,6 +330,100 @@
 </wa-dialog>
 
 <style>
+  small {
+    display: block;
+    color: var(--wa-color-text-quiet);
+    margin-bottom: 0.5rem;
+  }
+  .source {
+    margin: 0.25rem 0 1rem;
+    overflow-wrap: anywhere;
+  }
+  button {
+    font: inherit;
+    background: none;
+    border: 0;
+    color: inherit;
+    text-align: start;
+    padding: 0.8rem;
+    cursor: pointer;
+    width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .jump {
+    position: sticky;
+    top: 0;
+    background: var(--wa-color-surface-default);
+    padding: 0.5rem 0;
+    z-index: 1;
+  }
+  .jump button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    background: var(--wa-color-brand-fill-quiet);
+    border-radius: var(--wa-border-radius-m);
+  }
+  .jump strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .jump span {
+    font-size: 0.875rem;
+    flex: none;
+    color: var(--wa-color-brand-on-quiet);
+  }
+  .part {
+    scroll-margin-top: 4.5rem;
+    overflow-wrap: anywhere;
+  }
+  .jump ~ .part {
+    padding-bottom: 1.5rem;
+  }
+  .jump ~ .part:has(+ footer) {
+    min-height: calc(100svh - 20rem);
+  }
+  .part h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1.25rem;
+  }
+  .part h2 span {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    font-size: 0.875rem;
+    color: var(--wa-color-brand-on-quiet);
+    background: var(--wa-color-brand-fill-quiet);
+  }
+  h3 {
+    margin: 1rem 0 0.4rem;
+    font-size: 1rem;
+  }
+  ol {
+    padding-inline-start: 1.4rem;
+    margin-top: 0.5rem;
+  }
+  ol li {
+    padding-inline-start: 0.3rem;
+    margin-bottom: 0.75rem;
+    white-space: pre-wrap;
+  }
+  footer {
+    position: sticky;
+    bottom: 0;
+    padding: 0.75rem 0;
+    background: var(--wa-color-surface-default);
+    border-top: 1px solid var(--wa-color-surface-border);
+    display: grid;
+  }
+
   .ingredient-heading {
     display: flex;
     align-items: center;
@@ -320,7 +491,7 @@
     grid-template-columns: auto fit-content(45%) minmax(0, 1fr);
   }
 
-  li,
+  ul li,
   .choice {
     display: grid;
     grid-column: 1 / -1;
@@ -332,7 +503,7 @@
     overflow-wrap: anywhere;
   }
 
-  li {
+  ul li {
     border-bottom: 1px solid var(--wa-color-surface-border);
   }
 

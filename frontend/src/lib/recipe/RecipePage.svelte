@@ -6,10 +6,11 @@
   import { navigate, route } from "../../router";
   import { ApiError } from "../api";
   import PageHeader from "../components/PageHeader.svelte";
-  import { messages } from "../i18n";
+  import { language, messages } from "../i18n";
   import { queryClient } from "../query";
   import { session } from "../user/session";
   import { getRecipe, cookbookQuery, recipeKey, recipesKey, type Recipe } from "./api";
+  import { mockDetails, rememberDetails, type RecipeDetails } from "./mockDetails";
   import RecipeActions from "./RecipeActions.svelte";
   import RecipeEditor from "./RecipeEditor.svelte";
   import RecipeIngredients from "./RecipeIngredients.svelte";
@@ -30,12 +31,33 @@
       : navigate("/recipes", { replace });
   };
   const editing = $derived(!isNew && route.search.edit === true);
-  const closeEditor = () =>
-    navigate("/recipes/:recipeId", { params: { recipeId: id }, replace: true });
-  const saved = (recipe: Recipe) => {
+  let activeSection = $state(0);
+  const trackSection = (event: Event) => {
+    const scroll = event.currentTarget as HTMLElement;
+    const top =
+      scroll.getBoundingClientRect().top + (scroll.querySelector(".jump")?.clientHeight ?? 0) + 12;
+    const sections = Array.from(scroll.querySelectorAll(".part"));
+    activeSection = Math.max(
+      0,
+      sections.findLastIndex((el) => el.getBoundingClientRect().top <= top),
+    );
+  };
+  const edit = () =>
+    navigate("/recipes/:recipeId", {
+      params: { recipeId: id },
+      search: { edit: true },
+      replace: true,
+    });
+  const closeEditor = () => {
+    activeSection = 0;
+    return navigate("/recipes/:recipeId", { params: { recipeId: id }, replace: true });
+  };
+  const saved = (recipe: Recipe, details: RecipeDetails) => {
     if (account !== $session?.id) {
       return;
     }
+    activeSection = 0;
+    rememberDetails(account, recipe, details);
     queryClient.setQueryData(recipeKey(account, recipe.id), recipe);
     void queryClient.invalidateQueries({ queryKey: recipesKey(account) });
     void navigate("/recipes/:recipeId", { params: { recipeId: recipe.id }, replace: true });
@@ -43,41 +65,49 @@
 </script>
 
 <article>
-  <PageHeader
-    title={isNew
-      ? $messages.recipes.newRecipe
-      : editing
-        ? $messages.recipes.edit
-        : (detail.data?.name ?? $messages.nav.recipes)}
-  >
-    {#snippet leading()}
-      <wa-button appearance="plain" onclick={() => back()}>
-        <wa-icon name="arrow-left" label={$messages.common.back}></wa-icon>
-      </wa-button>
-    {/snippet}
-    {#snippet actions()}
-      {#if !isNew && detail.data && !editing}
-        <RecipeActions
-          recipe={detail.data}
-          {account}
-          onEdit={() => {
-            void navigate("/recipes/:recipeId", {
-              params: { recipeId: id },
-              search: { edit: true },
-              replace: true,
-            });
-          }}
-          onDeleted={() => back(true)}
-        />
-      {/if}
-    {/snippet}
-  </PageHeader>
   {#if isNew && collection.isSuccess}
-    <RecipeEditor cookbookId={selectedID} onSave={saved} onCancel={() => back()} />
+    <RecipeEditor
+      details={mockDetails(account, undefined, $language)}
+      cookbookId={selectedID}
+      onSave={saved}
+      onCancel={() => back()}
+    />
   {:else if editing && detail.isSuccess}
-    <RecipeEditor recipe={detail.data} onSave={saved} onCancel={closeEditor} />
+    <RecipeEditor
+      recipe={detail.data}
+      initialSection={activeSection}
+      details={mockDetails(account, detail.data, $language)}
+      onSave={saved}
+      onCancel={closeEditor}
+    />
   {:else}
-    <div class="recipe-content">
+    {@const title = isNew
+      ? $messages.recipes.newRecipe
+      : (detail.data?.name ?? $messages.nav.recipes)}
+    <PageHeader {title}>
+      {#snippet titleContent()}<span class="heading">{title}</span>{/snippet}
+      {#snippet leading()}
+        <wa-button appearance="plain" onclick={() => back()}>
+          <wa-icon name="arrow-left" label={$messages.common.back}></wa-icon>
+        </wa-button>
+      {/snippet}
+      {#snippet actions()}
+        {#if !isNew && detail.data && !editing}
+          <div class="tools">
+            <wa-button appearance="plain" variant="brand" onclick={edit}
+              >{$messages.recipes.editShort}</wa-button
+            >
+            <RecipeActions
+              recipe={detail.data}
+              {account}
+              onEdit={edit}
+              onDeleted={() => back(true)}
+            />
+          </div>
+        {/if}
+      {/snippet}
+    </PageHeader>
+    <div class="recipe-content" onscroll={trackSection}>
       <section>
         {#if isNew}
           {#if collection.isPending}
@@ -94,7 +124,7 @@
           <p role="alert">{$messages.recipes.loadFailed}</p>
           <wa-button onclick={() => detail.refetch()}>{$messages.common.tryAgain}</wa-button>
         {:else if detail.data}
-          <RecipeIngredients recipe={detail.data} {account} />
+          <RecipeIngredients recipe={detail.data} {account} bind:activeSection />
         {/if}
       </section>
     </div>
@@ -102,6 +132,22 @@
 </article>
 
 <style>
+  .heading {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+    font-weight: 600;
+    font-size: 1.2rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .tools {
+    display: flex;
+    align-items: center;
+  }
   article {
     --ingredient-row-height: 2.5rem;
 
