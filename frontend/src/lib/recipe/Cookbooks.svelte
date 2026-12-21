@@ -125,7 +125,7 @@
               label={$messages.cookbooks.share}
               createLink={async () => {
                 const { token } = await createCookbookInvitation(cookbook.id);
-                return p("/cookbook-invitations/:token", { params: { token } });
+                return p("/invitations/cookbooks/:token", { params: { token } });
               }}
             >
               {#snippet children(share)}

@@ -33,11 +33,13 @@ func (h *Handler) registerCookbooks(
 	protected := requireSession(routes)
 	mux.Handle("/cookbooks", protected)
 	mux.Handle("/cookbooks/", protected)
+
+	acceptInvitation := requireSession(http.HandlerFunc(h.acceptCookbookInvitation))
+	mux.HandleFunc("GET /invitations/cookbooks/{token}", h.getCookbookInvitation)
+	mux.Handle("POST /invitations/cookbooks/{token}/accept", acceptInvitation)
+	// Preserve the original endpoints for clients still using them.
 	mux.HandleFunc("GET /cookbook-invitations/{token}", h.getCookbookInvitation)
-	mux.Handle(
-		"POST /cookbook-invitations/{token}",
-		requireSession(http.HandlerFunc(h.acceptCookbookInvitation)),
-	)
+	mux.Handle("POST /cookbook-invitations/{token}", acceptInvitation)
 }
 
 func cookbookID(value string) (int64, error) {

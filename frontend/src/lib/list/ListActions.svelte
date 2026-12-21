@@ -89,7 +89,7 @@
   label={$messages.invitations.shareList}
   createLink={async () => {
     const { token } = await createInvitation(list.id);
-    return p("/invitations/:token", { params: { token } });
+    return p("/invitations/lists/:token", { params: { token } });
   }}
 >
   {#snippet children(share)}

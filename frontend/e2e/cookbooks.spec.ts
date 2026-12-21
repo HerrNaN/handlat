@@ -115,6 +115,7 @@ test("opens the overview with multiple cookbooks and marks a cookbook shared aft
   const link = sharing.getByRole("textbox", { name: "Invitation link" });
   await expect(link).toBeVisible();
   const invitationUrl = await link.inputValue();
+  expect(new URL(invitationUrl).pathname).toMatch(/^\/invitations\/cookbooks\/[^/]+$/);
   await sharing.getByRole("button", { name: "Done" }).click();
 
   const guestContext = await browser.newContext({ locale: "en-US" });
@@ -122,6 +123,8 @@ test("opens the overview with multiple cookbooks and marks a cookbook shared aft
     await guestContext.credentials.install();
     const guest = await guestContext.newPage();
     guest.setDefaultTimeout(8_000);
+    await guest.goto(invitationUrl.replace("/invitations/cookbooks/", "/cookbook-invitations/"));
+    await expect(guest.getByText("You've been invited to join")).toContainText("Family");
     await guest.goto(invitationUrl);
     await expect(guest.getByText("You've been invited to join")).toContainText("Family");
     await guest.getByRole("button", { name: "Create Account" }).click();

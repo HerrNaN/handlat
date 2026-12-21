@@ -22,7 +22,7 @@ test("shares a list with a logged-out invitee who creates an account and accepts
   await page.getByRole("button", { name: "Actions for Shopping List", exact: true }).click();
   await page.getByRole("menuitem", { name: "Share", exact: true }).click();
   const link = await page.getByRole("textbox", { name: "Invitation link" }).inputValue();
-  expect(link).toContain("/invitations/");
+  expect(new URL(link).pathname).toMatch(/^\/invitations\/lists\/[^/]+$/);
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await page.getByRole("link", { name: /Shopping List/ }).click();
 
@@ -30,6 +30,8 @@ test("shares a list with a logged-out invitee who creates an account and accepts
   try {
     await inviteeContext.credentials.install();
     const invitee = await inviteeContext.newPage();
+    await invitee.goto(link.replace("/invitations/lists/", "/invitations/"));
+    await expect(invitee.getByText("You've been invited to join")).toContainText("Shopping List");
     await invitee.goto(link);
     await expect(invitee).toHaveURL(link);
     await expect(invitee.getByText("You've been invited to join")).toContainText("Shopping List");
