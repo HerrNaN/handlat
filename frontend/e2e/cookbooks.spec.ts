@@ -133,8 +133,7 @@ test("opens the overview with multiple cookbooks and marks a cookbook shared aft
 
     await guest.getByRole("link", { name: "Tomato soup" }).click();
     await expect(guest.getByRole("heading", { name: "Tomato soup" })).toBeVisible();
-    await guest.getByRole("button", { name: "Actions for Tomato soup" }).click();
-    await guest.getByRole("menuitem", { name: "Edit recipe" }).click();
+    await guest.getByRole("button", { name: "Edit", exact: true }).click();
     await guest.getByRole("textbox", { name: "Recipe name" }).fill("Family soup");
     await guest.getByRole("button", { name: "Save recipe" }).click();
     await expect(guest.getByRole("heading", { name: "Family soup" })).toBeVisible();

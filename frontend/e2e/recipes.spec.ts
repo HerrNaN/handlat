@@ -193,8 +193,7 @@ test.describe("with Recipes enabled", () => {
 
   test("keeps focus on buttons when removing recipe ingredients", async ({ page }) => {
     await openSavedRecipe(page);
-    await page.getByRole("button", { name: "Actions for Tomato sauce", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Edit recipe", exact: true }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
 
     const ingredientInput = page.getByRole("textbox", { name: "Ingredient", exact: true });
     await page.getByRole("button", { name: "Remove Tomatoes", exact: true }).click();
@@ -240,12 +239,13 @@ test.describe("with Recipes enabled", () => {
 
     await openSavedRecipe(page);
     await exerciseSteppers();
-    await page.getByRole("button", { name: "Actions for Tomato sauce", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Edit recipe", exact: true }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await exerciseSteppers();
   });
 
-  test("lays out ingredients and keeps the recipe header pinned on mobile", async ({ page }) => {
+  test("keeps recipe title and shopping action visible while ingredients scroll on mobile", async ({
+    page,
+  }) => {
     await openSavedRecipe(page);
     const recipeHeading = page.getByRole("heading", { name: "Tomato sauce" });
     await expect(recipeHeading).toBeVisible();
@@ -265,34 +265,18 @@ test.describe("with Recipes enabled", () => {
     await page.setViewportSize({ width: 320, height: 300 });
     await expect(portions).toBeInViewport();
     const portionBounds = await portions.boundingBox();
+    await expect(addToList).toBeInViewport();
     const actionBounds = await addToList.boundingBox();
     const headerBounds = await recipeHeading.boundingBox();
-    const ingredientHeadingBounds = await page
-      .getByRole("heading", { name: "Ingredients" })
-      .boundingBox();
-    const ingredientRowBounds = await page
-      .getByRole("listitem")
-      .filter({ has: basilName })
-      .boundingBox();
-    if (
-      !portionBounds ||
-      !actionBounds ||
-      !headerBounds ||
-      !ingredientHeadingBounds ||
-      !ingredientRowBounds
-    ) {
-      throw new Error("The recipe header, controls, and ingredients must be visible.");
+    if (!portionBounds || !actionBounds || !headerBounds) {
+      throw new Error("The recipe header, portions and shopping action must be visible.");
     }
     expect(actionBounds.y).toBeGreaterThan(portionBounds.y + portionBounds.height);
-    expect(actionBounds.y).toBeLessThan(ingredientHeadingBounds.y + ingredientHeadingBounds.height);
-    expect(actionBounds.y + actionBounds.height).toBeGreaterThan(ingredientHeadingBounds.y);
-    expect(actionBounds.x + actionBounds.width).toBeCloseTo(
-      ingredientRowBounds.x + ingredientRowBounds.width,
-    );
-
     await basilName.scrollIntoViewIfNeeded();
     await expect.poll(async () => (await portions.boundingBox())?.y).toBeLessThan(portionBounds.y);
     await expect.poll(async () => (await recipeHeading.boundingBox())?.y).toBe(headerBounds.y);
+    await expect(addToList).toBeInViewport();
+    expect((await addToList.boundingBox())?.y).toBe(actionBounds.y);
     await expect(page.locator("main > .wrapper")).toHaveJSProperty("scrollTop", 0);
   });
 
@@ -493,8 +477,7 @@ test.describe("with Recipes enabled", () => {
     const viewRowHeights = await page
       .locator("article section li")
       .evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
-    await page.getByRole("button", { name: "Actions for Tomato sauce" }).click();
-    await page.getByRole("menuitem", { name: "Edit recipe" }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     const editTomatoes = page.getByRole("button", { name: "400 g Tomatoes" });
     await expect(editTomatoes).toBeVisible();
     const editRowHeights = await page
@@ -520,42 +503,6 @@ test.describe("with Recipes enabled", () => {
     await expect(page.getByRole("textbox", { name: "Recipe name" })).toHaveValue(
       "Sunday tomato sauce",
     );
-  });
-
-  test("edits a section in place and keeps preview fields out of the recipe API", async ({
-    page,
-  }) => {
-    await openSavedRecipe(page);
-    await page.getByRole("button", { name: "Edit", exact: true }).click();
-    await page.getByLabel("Source", { exact: true }).fill("My cookbook, p. 12");
-    await page.getByRole("button", { name: "+ New section" }).click();
-    const dialog = page.locator('wa-dialog[label="New section"]');
-    await dialog.getByLabel("First section").fill("Sauce");
-    await dialog.getByLabel("Section name").fill("Topping");
-    await dialog.getByRole("button", { name: "Done" }).click();
-    await expect(page.getByRole("dialog")).toBeHidden();
-    const entry = page.getByRole("textbox", { name: "Ingredient", exact: true });
-    await entry.fill("50 g cheese");
-    await page.getByRole("button", { name: "Previous section" }).click();
-    await expect(entry).toHaveValue("");
-    await page.getByRole("button", { name: "Next section" }).click();
-    await expect(entry).toHaveValue("50 g cheese");
-    await page.getByRole("button", { name: "+ Add step" }).click();
-    await page.getByLabel("Step 1", { exact: true }).fill("Sprinkle on top.");
-    const request = page.waitForRequest(
-      (r) => r.method() === "PUT" && r.url().includes("/api/recipes/"),
-    );
-    await page.getByRole("button", { name: "Save recipe" }).click();
-    const payload = (await request).postDataJSON() as { ingredients: unknown[] };
-    expect(Object.keys(payload).sort()).toEqual(["ingredients", "name", "portions"]);
-    expect(payload.ingredients).toHaveLength(4);
-    await expect(page.getByText("Sprinkle on top.")).toBeVisible();
-    await expect(page.getByText("My cookbook, p. 12", { exact: false })).toBeVisible();
-    await page.getByRole("button", { name: /Jump to section/ }).click();
-    await page.getByRole("button", { name: "2. Topping" }).click();
-    await page.getByRole("button", { name: "Edit", exact: true }).click();
-    await expect(page.getByRole("button", { name: "50 g Cheese" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "400 g Tomatoes" })).toBeHidden();
   });
 
   test("can cancel deletion on the recipe page and delete from the collection", async ({

@@ -6,11 +6,10 @@
   import { navigate, route } from "../../router";
   import { ApiError } from "../api";
   import PageHeader from "../components/PageHeader.svelte";
-  import { language, messages } from "../i18n";
+  import { messages } from "../i18n";
   import { queryClient } from "../query";
   import { session } from "../user/session";
   import { getRecipe, cookbookQuery, recipeKey, recipesKey, type Recipe } from "./api";
-  import { mockDetails, rememberDetails, type RecipeDetails } from "./mockDetails";
   import RecipeActions from "./RecipeActions.svelte";
   import RecipeEditor from "./RecipeEditor.svelte";
   import RecipeIngredients from "./RecipeIngredients.svelte";
@@ -31,33 +30,18 @@
       : navigate("/recipes", { replace });
   };
   const editing = $derived(!isNew && route.search.edit === true);
-  let activeSection = $state(0);
-  const trackSection = (event: Event) => {
-    const scroll = event.currentTarget as HTMLElement;
-    const top =
-      scroll.getBoundingClientRect().top + (scroll.querySelector(".jump")?.clientHeight ?? 0) + 12;
-    const sections = Array.from(scroll.querySelectorAll(".part"));
-    activeSection = Math.max(
-      0,
-      sections.findLastIndex((el) => el.getBoundingClientRect().top <= top),
-    );
-  };
   const edit = () =>
     navigate("/recipes/:recipeId", {
       params: { recipeId: id },
       search: { edit: true },
       replace: true,
     });
-  const closeEditor = () => {
-    activeSection = 0;
-    return navigate("/recipes/:recipeId", { params: { recipeId: id }, replace: true });
-  };
-  const saved = (recipe: Recipe, details: RecipeDetails) => {
+  const closeEditor = () =>
+    navigate("/recipes/:recipeId", { params: { recipeId: id }, replace: true });
+  const saved = (recipe: Recipe) => {
     if (account !== $session?.id) {
       return;
     }
-    activeSection = 0;
-    rememberDetails(account, recipe, details);
     queryClient.setQueryData(recipeKey(account, recipe.id), recipe);
     void queryClient.invalidateQueries({ queryKey: recipesKey(account) });
     void navigate("/recipes/:recipeId", { params: { recipeId: recipe.id }, replace: true });
@@ -66,20 +50,9 @@
 
 <article>
   {#if isNew && collection.isSuccess}
-    <RecipeEditor
-      details={mockDetails(account, undefined, $language)}
-      cookbookId={selectedID}
-      onSave={saved}
-      onCancel={() => back()}
-    />
+    <RecipeEditor cookbookId={selectedID} onSave={saved} onCancel={() => back()} />
   {:else if editing && detail.isSuccess}
-    <RecipeEditor
-      recipe={detail.data}
-      initialSection={activeSection}
-      details={mockDetails(account, detail.data, $language)}
-      onSave={saved}
-      onCancel={closeEditor}
-    />
+    <RecipeEditor recipe={detail.data} onSave={saved} onCancel={closeEditor} />
   {:else}
     {@const title = isNew
       ? $messages.recipes.newRecipe
@@ -97,17 +70,14 @@
             <wa-button appearance="plain" variant="brand" onclick={edit}
               >{$messages.recipes.editShort}</wa-button
             >
-            <RecipeActions
-              recipe={detail.data}
-              {account}
-              onEdit={edit}
-              onDeleted={() => back(true)}
-            />
+            <RecipeActions recipe={detail.data} {account} onDeleted={() => back(true)} />
           </div>
         {/if}
       {/snippet}
     </PageHeader>
-    <div class="recipe-content" onscroll={trackSection}>
+    {#if !isNew && detail.isSuccess}
+      <RecipeIngredients recipe={detail.data} {account} />
+    {:else}
       <section>
         {#if isNew}
           {#if collection.isPending}
@@ -123,11 +93,9 @@
         {:else if detail.isError}
           <p role="alert">{$messages.recipes.loadFailed}</p>
           <wa-button onclick={() => detail.refetch()}>{$messages.common.tryAgain}</wa-button>
-        {:else if detail.data}
-          <RecipeIngredients recipe={detail.data} {account} bind:activeSection />
         {/if}
       </section>
-    </div>
+    {/if}
   {/if}
 </article>
 
@@ -144,6 +112,13 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
+  @media (max-height: 420px) {
+    .heading {
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+    }
+  }
+
   .tools {
     display: flex;
     align-items: center;
@@ -157,13 +132,8 @@
     overflow: hidden;
   }
 
-  .recipe-content {
-    flex: 1;
-    min-block-size: 0;
-    overflow-y: auto;
-  }
-
   section {
+    overflow-y: auto;
     max-inline-size: 40rem;
     margin-inline: auto;
     padding: var(--wa-space-l);

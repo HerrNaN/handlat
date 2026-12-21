@@ -19,17 +19,13 @@
   import { session } from "../user/session";
   import type { Recipe } from "./api";
   import { formatIngredientName } from "./ingredientName";
-  import { mockDetails, groupIngredients } from "./mockDetails";
   import { parsePortions, scaleAmount } from "./scale";
 
-  let {
-    recipe,
-    account,
-    activeSection = $bindable(0),
-  }: { recipe: Recipe; account: string; activeSection: number } = $props();
+  let { recipe, account }: { recipe: Recipe; account: string } = $props();
   const base = $derived(recipe.portions);
   let portions = $state(untrack(() => String(base)));
   let dialog = $state<WaDialog>();
+  let reader: HTMLElement;
   let reviewing = $state(false);
   let excluded = $state<number[]>([]);
   let destinationID = $state("");
@@ -54,16 +50,6 @@
       };
     }),
   );
-  const details = $derived(mockDetails(account, recipe, $language));
-  const sections = $derived(groupIngredients(details, scaled));
-  const multi = $derived(sections.length > 1);
-  let jump = $state<WaDialog>();
-  let headings = $state<HTMLElement[]>([]);
-  const goTo = (index: number) => {
-    if (jump) jump.open = false;
-    headings[index]?.scrollIntoView({ block: "start" });
-    activeSection = index;
-  };
   const selected = $derived(scaled.filter(({ index }) => !excluded.includes(index)));
   const lists = createQuery(() => ({ ...summariesQuery(account), enabled: reviewing }));
   const destination = $derived(
@@ -87,6 +73,7 @@
       queryClient.setQueryData(listKey(account, list.id), list);
       void queryClient.invalidateQueries({ queryKey: summariesKey(account) });
       addedTo = list;
+      reader.scrollTop = 0;
       attempt = undefined;
       if (dialog) {
         dialog.open = false;
@@ -128,102 +115,50 @@
   };
 </script>
 
-{#if details.source || multi || sections[0].steps.length}
-  <small>{$messages.recipes.previewNote}</small>
-{/if}
-{#if details.source}
-  <p class="source">
-    {$messages.recipes.source} ·
-    {#if /^https?:\/\//i.test(details.source)}
-      <a href={details.source} target="_blank" rel="noopener noreferrer">{details.source}</a>
-    {:else}{details.source}{/if}
-  </p>
-{/if}
-<wa-number-input
-  value={portions}
-  label={$messages.recipes.targetPortions}
-  min={1}
-  max={Number.MAX_SAFE_INTEGER}
-  step={1}
-  inputmode="numeric"
-  aria-invalid={target === undefined}
-  disabled={transfer.isPending}
-  oninput={(event: Event) => {
-    portions = (event.currentTarget as WaNumberInput).value ?? "";
-  }}
-></wa-number-input>
+<section bind:this={reader}>
+  <div class="content">
+    {#if addedTo}
+      <p role="status">{$messages.recipes.added(addedTo.name)}</p>
+      <wa-button href={p("/lists/:id", { params: { id: addedTo.id } })}>
+        {$messages.recipes.openList}
+      </wa-button>
+    {/if}
 
-{#snippet shop()}
-  <wa-button
-    variant="brand"
-    size={multi ? "m" : "s"}
-    disabled={target === undefined}
-    onclick={review}
-  >
-    <wa-icon slot="start" name="cart-plus" aria-hidden="true"></wa-icon>
-    {$messages.recipes.addToList}
-  </wa-button>
-{/snippet}
-{#if multi}
-  <div class="jump">
-    <button
-      onclick={() => {
-        if (jump) jump.open = true;
+    <wa-number-input
+      value={portions}
+      label={$messages.recipes.targetPortions}
+      min={1}
+      max={Number.MAX_SAFE_INTEGER}
+      step={1}
+      inputmode="numeric"
+      aria-invalid={target === undefined}
+      disabled={transfer.isPending}
+      oninput={(event: Event) => {
+        portions = (event.currentTarget as WaNumberInput).value ?? "";
       }}
-    >
-      <strong>{activeSection > 0 ? sections[activeSection]?.name : $messages.recipes.jump}</strong>
-      <span
-        >{$messages.recipes.position(activeSection + 1, sections.length)}
-        <wa-icon library="system" name="chevron-down"></wa-icon></span
-      >
-    </button>
-  </div>
-  <wa-dialog bind:this={jump} label={$messages.recipes.jump} light-dismiss>
-    {#each sections as part, i (i)}
-      <button onclick={() => goTo(i)}>{i + 1}. {part.name}</button>
-    {/each}
-  </wa-dialog>
-{:else}
-  <div class="ingredient-heading">
+    ></wa-number-input>
+
+    {#if target === undefined}
+      <p role="alert">{$messages.recipes.invalidPortions}</p>
+    {/if}
+
     <h2>{$messages.recipes.ingredients}</h2>
-    {@render shop()}
+    {@render ingredientList(false)}
+    {@render quantityNotes()}
   </div>
-{/if}
-
-{#if addedTo}
-  <p role="status">{$messages.recipes.added(addedTo.name)}</p>
-  <wa-button href={p("/lists/:id", { params: { id: addedTo.id } })}>
-    {$messages.recipes.openList}
-  </wa-button>
-{/if}
-
-{#each sections as part, i (i)}
-  <div class="part" bind:this={headings[i]}>
-    {#if multi}
-      <h2><span>{i + 1}</span>{part.name}</h2>
-      {#if part.rows.length}<h3>{$messages.recipes.ingredients}</h3>{/if}
-    {/if}
-    {@render ingredientList(false, part.rows)}
-    {#if part.steps.length}
-      <h3>{$messages.recipes.steps}</h3>
-      <ol>
-        {#each part.steps as step, j (j)}<li>{step}</li>{/each}
-      </ol>
-    {/if}
+</section>
+<footer>
+  <div class="content">
+    <wa-button variant="brand" disabled={target === undefined} onclick={review}>
+      <wa-icon slot="start" name="cart-plus" aria-hidden="true"></wa-icon>
+      {$messages.recipes.addToList}
+    </wa-button>
   </div>
-{/each}
-{#if multi}
-  <footer>{@render shop()}</footer>
-{/if}
+</footer>
 
-{#if target === undefined}
-  <p role="alert">{$messages.recipes.invalidPortions}</p>
-{/if}
-{@render quantityNotes()}
-
-{#snippet ingredientList(selectable: boolean, items: typeof scaled)}
+{#snippet ingredientList(selectable: boolean)}
   <ul class:selectable>
-    {#each items as item (item.index)}
+    {#each scaled as item (item.index)}
       <li>
         {#if selectable}
           <wa-checkbox
@@ -272,12 +207,7 @@
   }}
 >
   {#if reviewing}
-    {#each sections as part, i (i)}
-      {#if part.rows.length}
-        {#if multi}<h3>{part.name}</h3>{/if}
-        {@render ingredientList(true, part.rows)}
-      {/if}
-    {/each}
+    {@render ingredientList(true)}
     {@render quantityNotes()}
   {/if}
   <div slot="footer" class="transfer-footer">
@@ -330,123 +260,61 @@
 </wa-dialog>
 
 <style>
-  small {
-    display: block;
-    color: var(--wa-color-text-quiet);
-    margin-bottom: 0.5rem;
+  section {
+    flex: 1;
+    overflow-y: auto;
+    min-block-size: 0;
   }
-  .source {
-    margin: 0.25rem 0 1rem;
-    overflow-wrap: anywhere;
+  .content {
+    box-sizing: border-box;
+    max-inline-size: 40rem;
+    margin-inline: auto;
+    padding: var(--wa-space-l);
   }
-  button {
-    font: inherit;
-    background: none;
-    border: 0;
-    color: inherit;
-    text-align: start;
-    padding: 0.8rem;
-    cursor: pointer;
-    width: 100%;
-    overflow-wrap: anywhere;
-  }
-  .jump {
-    position: sticky;
-    top: 0;
-    background: var(--wa-color-surface-default);
-    padding: 0.5rem 0;
-    z-index: 1;
-  }
-  .jump button {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    background: var(--wa-color-brand-fill-quiet);
-    border-radius: var(--wa-border-radius-m);
-  }
-  .jump strong {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .jump span {
-    font-size: 0.875rem;
-    flex: none;
-    color: var(--wa-color-brand-on-quiet);
-  }
-  .part {
-    scroll-margin-top: 4.5rem;
-    overflow-wrap: anywhere;
-  }
-  .jump ~ .part {
-    padding-bottom: 1.5rem;
-  }
-  .jump ~ .part:has(+ footer) {
-    min-height: calc(100svh - 20rem);
-  }
-  .part h2 {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 1.25rem;
-  }
-  .part h2 span {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 1.75rem;
-    height: 1.75rem;
-    border-radius: 50%;
-    font-size: 0.875rem;
-    color: var(--wa-color-brand-on-quiet);
-    background: var(--wa-color-brand-fill-quiet);
-  }
-  h3 {
-    margin: 1rem 0 0.4rem;
-    font-size: 1rem;
-  }
-  ol {
-    padding-inline-start: 1.4rem;
-    margin-top: 0.5rem;
-  }
-  ol li {
-    padding-inline-start: 0.3rem;
-    margin-bottom: 0.75rem;
-    white-space: pre-wrap;
-  }
-  footer {
-    position: sticky;
-    bottom: 0;
-    padding: 0.75rem 0;
-    background: var(--wa-color-surface-default);
-    border-top: 1px solid var(--wa-color-surface-border);
-    display: grid;
-  }
-
-  .ingredient-heading {
-    display: flex;
-    align-items: center;
-    gap: var(--wa-space-xs);
-    margin-block: var(--wa-space-m) var(--wa-space-s);
-  }
-
-  .ingredient-heading h2 {
-    margin: 0;
+  h2 {
+    margin: var(--wa-space-l) 0 var(--wa-space-s);
     font-size: var(--wa-font-size-l);
   }
-
-  .ingredient-heading wa-button {
-    min-inline-size: 0;
-    margin-inline-start: auto;
-
-    &::part(label) {
-      white-space: normal;
-    }
+  footer {
+    border-block-start: 1px solid var(--wa-color-surface-border);
+  }
+  footer .content {
+    padding-block: var(--wa-space-m);
+    display: grid;
+    gap: var(--wa-space-s);
+  }
+  p[role="status"] {
+    margin-block: 0 var(--wa-space-s);
+    overflow-wrap: anywhere;
+  }
+  section wa-button {
+    margin-block-end: var(--wa-space-m);
+  }
+  footer wa-button::part(label) {
+    white-space: normal;
+  }
+  wa-number-input {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
   }
 
-  wa-number-input {
-    inline-size: min(12rem, 100%);
+  wa-number-input::part(number-input) {
+    max-inline-size: 11rem;
+    min-inline-size: 0;
+  }
+  @media (max-height: 420px) {
+    p[role="status"] {
+      font-size: var(--wa-font-size-s);
+      margin-block-end: var(--wa-space-2xs);
+    }
+    .content,
+    footer .content {
+      padding-block: var(--wa-space-xs);
+    }
+    h2 {
+      margin-block-start: var(--wa-space-s);
+    }
   }
 
   wa-number-input::part(stepper) {
@@ -491,7 +359,7 @@
     grid-template-columns: auto fit-content(45%) minmax(0, 1fr);
   }
 
-  ul li,
+  li,
   .choice {
     display: grid;
     grid-column: 1 / -1;
@@ -503,7 +371,7 @@
     overflow-wrap: anywhere;
   }
 
-  ul li {
+  li {
     border-bottom: 1px solid var(--wa-color-surface-border);
   }
 
