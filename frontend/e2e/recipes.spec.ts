@@ -132,6 +132,10 @@ test.describe("with Recipes enabled", () => {
     await expect(tomatoes).toBeVisible();
     expect((await ingredientInput.boundingBox())?.y).toBe(inputY);
 
+    await ingredientInput.fill("ett kilo potatis");
+    await ingredientInput.press("Enter");
+    await expect(page.getByRole("button", { name: "1 kg Potatis" })).toBeVisible();
+
     await ingredientInput.fill("2 Onions");
     await page.getByRole("button", { name: "Add ingredient", exact: true }).click();
     await expect(page.getByRole("button", { name: "2 Onions" })).toBeVisible();
