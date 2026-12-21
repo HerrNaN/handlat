@@ -179,6 +179,7 @@ func TestPrivateRecipeCollection(t *testing.T) {
 	}
 
 	clearSource := `{"source":"",` + draft[1:]
+
 	cleared := request(owner, http.MethodPut, path, clearSource, http.StatusOK)
 	if cleared != first {
 		t.Fatalf("source was not cleared: %s", cleared)
