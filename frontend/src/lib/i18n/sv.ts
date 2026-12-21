@@ -58,6 +58,8 @@ export const sv: Messages = {
     actionsFor: (name: string) => `Alternativ för ${name}`,
     save: "Spara recept",
     name: "Receptnamn",
+    source: "Källa",
+    sourceHint: "Länk, kokbokstitel eller ISBN (valfritt)",
     yield: "Ger",
     targetPortions: "Portioner",
     editShort: "Ändra",

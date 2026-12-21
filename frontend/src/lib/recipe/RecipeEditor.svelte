@@ -40,6 +40,7 @@
   let rows = $state(
     initial?.ingredients.map((ingredient) => ({ key: nextKey++, ingredient })) ?? [],
   );
+  let sourceInput = $state<WaInput>();
   let nameInput = $state<WaInput>();
   let yieldInput = $state<WaNumberInput>();
   let ingredientInput = $state<WaInput>();
@@ -107,7 +108,13 @@
     }
     invalid = !name || portions === undefined || rows.length === 0;
     if (name && portions !== undefined && rows.length) {
-      save.mutate({ name, portions, ingredients: rows.map(({ ingredient }) => ingredient) });
+      const source = sourceInput?.value?.trim() ?? "";
+      save.mutate({
+        name,
+        portions,
+        source: source === (initial?.source ?? "") ? undefined : source,
+        ingredients: rows.map(({ ingredient }) => ingredient),
+      });
     }
   };
 
@@ -168,6 +175,12 @@
         >
           <span slot="end">{$messages.recipes.targetPortions}</span>
         </wa-number-input>
+        <wa-input
+          bind:this={sourceInput}
+          value={initial?.source ?? ""}
+          label={$messages.recipes.source}
+          placeholder={$messages.recipes.sourceHint}
+        ></wa-input>
       </div>
       <h2>{$messages.recipes.ingredients}</h2>
       <div class="add">

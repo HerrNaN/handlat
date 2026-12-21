@@ -58,6 +58,8 @@ export const en = {
     actionsFor: (name: string) => `Actions for ${name}`,
     save: "Save recipe",
     name: "Recipe name",
+    source: "Source",
+    sourceHint: "Link, cookbook title or ISBN (optional)",
     yield: "Yield",
     targetPortions: "Portions",
     editShort: "Edit",

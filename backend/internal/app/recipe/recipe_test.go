@@ -170,6 +170,19 @@ func TestPrivateRecipeCollection(t *testing.T) {
 		t.Fatalf("unexpected saved recipe: %+v", saved)
 	}
 
+	withSource := `{"source":"Book p. 12",` + draft[1:]
+	request(owner, http.MethodPut, path, withSource, http.StatusOK)
+
+	legacy := request(owner, http.MethodPut, path, draft, http.StatusOK)
+	if !strings.Contains(legacy, `"source":"Book p. 12"`) {
+		t.Fatalf("omitted source was lost: %s", legacy)
+	}
+
+	clearSource := `{"source":"",` + draft[1:]
+	if cleared := request(owner, http.MethodPut, path, clearSource, http.StatusOK); cleared != first {
+		t.Fatalf("source was not cleared: %s", cleared)
+	}
+
 	another := strings.Replace(body, id, "53ee1a5f-2fe0-4640-b15e-cee8f340683c", 1)
 	request(owner, http.MethodPost, root, another, http.StatusCreated)
 	collectionCount(1)
