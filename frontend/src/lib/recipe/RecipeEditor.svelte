@@ -174,6 +174,7 @@
         {:else}
           <wa-button
             appearance="plain"
+            variant="brand"
             size="small"
             onclick={() => (sourceVisible = true)}
             class="add-source"
