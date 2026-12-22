@@ -16,9 +16,10 @@ type CookbookMember struct {
 }
 
 type Credential struct {
-	ID     []byte
-	UserID []byte
-	Data   string
+	ID        []byte
+	UserID    []byte
+	Data      string
+	CreatedAt *int64
 }
 
 type DefaultShoppingList struct {
@@ -125,6 +126,18 @@ type RecipeIngredient struct {
 	Name     string
 	Amount   *string
 	Unit     *string
+}
+
+type RecoveryAttempt struct {
+	TokenHash []byte
+	Verifier  []byte
+	Ceremony  string
+	ExpiresAt int64
+}
+
+type RecoveryCode struct {
+	UserID   []byte
+	Verifier []byte
 }
 
 type RegistrationAttempt struct {
