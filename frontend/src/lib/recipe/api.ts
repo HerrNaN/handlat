@@ -18,6 +18,7 @@ const cookbookIDSchema = cookbookSchema.pick({ id: true });
 const stepSchema = z.object({ id: z.string(), text: z.string() });
 const recipeSchema = summarySchema.extend({
   cookbookId: z.string(),
+  source: z.string().optional(),
   portions: z.number().int().positive(),
   ingredients: z.array(
     z.object({ name: z.string(), amount: AmountSchema.optional(), unit: UnitSchema.optional() }),
@@ -32,7 +33,7 @@ export type RecipeDraft = Omit<Recipe, "id" | "cookbookId" | "steps"> & { steps?
 const url = "/api/recipes";
 const cookbooksURL = "/api/cookbooks";
 const cookbookURL = (id: string) => `${cookbooksURL}/${encodeURIComponent(id)}`;
-const invitationURL = (token: string) => `/api/cookbook-invitations/${encodeURIComponent(token)}`;
+const invitationURL = (token: string) => `/api/invitations/cookbooks/${encodeURIComponent(token)}`;
 const recipeURL = (id: string) => `${url}/${encodeURIComponent(id)}`;
 const json = (body: unknown) => ({
   headers: { "Content-Type": "application/json" },
@@ -75,7 +76,7 @@ export const createCookbookInvitation = async (id: string) =>
 export const getCookbookInvitation = async (token: string, signal?: AbortSignal) =>
   cookbookInvitationSchema.parse(await request(invitationURL(token), { signal }));
 export const acceptCookbookInvitation = async (token: string) =>
-  cookbookIDSchema.parse(await request(invitationURL(token), { method: "POST" }));
+  cookbookIDSchema.parse(await request(`${invitationURL(token)}/accept`, { method: "POST" }));
 
 export const getRecipe = async (id: string, signal?: AbortSignal) =>
   recipeSchema.parse(await request(recipeURL(id), { signal }));

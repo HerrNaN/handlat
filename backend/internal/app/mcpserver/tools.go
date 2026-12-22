@@ -139,7 +139,7 @@ func newToolHandler(api http.Handler, origin, version string) http.Handler {
 		},
 		nil,
 	)
-	registerListTools(server, api, origin)
+	registerListTools(server, api)
 	registerRecipeTools(server, api)
 
 	return mcp.NewStreamableHTTPHandler(
@@ -153,7 +153,7 @@ func newToolHandler(api http.Handler, origin, version string) http.Handler {
 	)
 }
 
-func registerListTools(server *mcp.Server, api http.Handler, origin string) {
+func registerListTools(server *mcp.Server, api http.Handler) {
 	addTool(
 		server,
 		"list_shopping_lists",
@@ -297,60 +297,12 @@ func registerListTools(server *mcp.Server, api http.Handler, origin string) {
 	)
 	addTool(
 		server,
-		"create_list_invitation",
-		"Create a link that lets its recipient join the shopping list.",
-		false,
-		false,
-		func(ctx context.Context, args listID) (any, error) {
-			data, err := callAPI(
-				ctx,
-				api,
-				http.MethodPost,
-				listPath(args.ListID, "invitations"),
-				nil,
-			)
-			if err != nil {
-				return nil, err
-			}
-
-			var invite struct {
-				Token     string `json:"token"`
-				ExpiresAt string `json:"expiresAt"`
-			}
-			if err := json.Unmarshal(data, &invite); err != nil {
-				return nil, err
-			}
-
-			return map[string]string{
-				"token": invite.Token, "expiresAt": invite.ExpiresAt,
-				"url": origin + path("invitations", invite.Token),
-			}, nil
-		},
-	)
-	addTool(
-		server,
 		"get_list_invitation",
 		"Read the shopping-list name from an invitation token.",
 		true,
 		false,
 		func(ctx context.Context, args invitation) (any, error) {
 			return callAPI(ctx, api, http.MethodGet, path("invitations", args.Token), nil)
-		},
-	)
-	addTool(
-		server,
-		"accept_list_invitation",
-		"Join the shopping list and consume the single-use invitation.",
-		false,
-		true,
-		func(ctx context.Context, args invitation) (any, error) {
-			return callAPI(
-				ctx,
-				api,
-				http.MethodPost,
-				path("invitations", args.Token, "accept"),
-				nil,
-			)
 		},
 	)
 }

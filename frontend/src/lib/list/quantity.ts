@@ -19,7 +19,31 @@ export const UnitSchema = z.enum([
 export type Unit = z.infer<typeof UnitSchema>;
 export const units = UnitSchema.options;
 
-const unitAliases = new Map<string, Unit>(units.map((unit) => [en.units[unit], unit]));
+const unitAliases = new Map<string, Unit>([
+  ...units.map((unit): [string, Unit] => [en.units[unit], unit]),
+  ["styck", "st"],
+  ["stycken", "st"],
+  ["paket", "pkt"],
+  ["förpackning", "pkt"],
+  ["kilo", "kg"],
+  ["kilogram", "kg"],
+  ["gram", "g"],
+  ["gramm", "g"],
+  ["gr", "g"],
+  ["liter", "l"],
+  ["litre", "l"],
+  ["deciliter", "dl"],
+  ["decilitre", "dl"],
+  ["centiliter", "cl"],
+  ["centilitre", "cl"],
+  ["milliliter", "ml"],
+  ["millilitre", "ml"],
+  ["matsked", "msk"],
+  ["matskedar", "msk"],
+  ["tesked", "tsk"],
+  ["teskedar", "tsk"],
+  ["kryddmått", "krm"],
+]);
 
 const parseUnit = (value: string): Unit | undefined => {
   const result = UnitSchema.safeParse(value);
@@ -53,7 +77,8 @@ type ParsedItem = { text: string; amount?: string; unit?: Unit };
 
 export const parseItemInput = (input: string): ParsedItem => {
   const text = input.trim();
-  const match = /^([0-9]+(?:[.,][0-9]+)?)(\S*)\s+(.+)$/s.exec(text);
+  const normalized = text.replace(/^(?:en|ett)\s+/i, "1 ");
+  const match = /^([0-9]+(?:[.,][0-9]+)?)(\S*)\s+(.+)$/s.exec(normalized);
   if (!match) {
     return { text };
   }

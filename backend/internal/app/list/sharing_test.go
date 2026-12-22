@@ -59,7 +59,7 @@ func (f fixture) invite(t *testing.T, token string) string {
 	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &invitation))
 	require.WithinDuration(t, time.Now().Add(24*time.Hour), invitation.ExpiresAt, 2*time.Second)
 
-	return "/invitations/" + invitation.Token
+	return "/invitations/lists/" + invitation.Token
 }
 
 func TestInvitationLifecycle(t *testing.T) {
@@ -133,7 +133,7 @@ func TestInvitationLifecycle(t *testing.T) {
 	require.Equal(
 		t,
 		http.StatusNotFound,
-		f.request(http.MethodGet, "/invitations/invalid", "", "").Code,
+		f.request(http.MethodGet, "/invitations/lists/invalid", "", "").Code,
 	)
 	pending := f.invite(t, other)
 	require.Equal(

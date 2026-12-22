@@ -25,11 +25,15 @@
   const base = $derived(recipe.portions);
   let portions = $state(untrack(() => String(base)));
   let dialog = $state<WaDialog>();
+  let reader = $state<HTMLElement>();
   let reviewing = $state(false);
   let excluded = $state<number[]>([]);
   let destinationID = $state("");
   let addedTo = $state<ShoppingList>();
   const target = $derived(parsePortions(portions));
+  const isWebLink = (source: string) =>
+    /^https?:\/\/[^/\s?#][^\s]*$/i.test(source) && URL.canParse(source);
+
   const scaled = $derived(
     recipe.ingredients.map((ingredient, index) => {
       const scaled =
@@ -72,6 +76,9 @@
       queryClient.setQueryData(listKey(account, list.id), list);
       void queryClient.invalidateQueries({ queryKey: summariesKey(account) });
       addedTo = list;
+      if (reader) {
+        reader.scrollTop = 0;
+      }
       attempt = undefined;
       if (dialog) {
         dialog.open = false;
@@ -113,41 +120,65 @@
   };
 </script>
 
-<wa-number-input
-  value={portions}
-  label={$messages.recipes.targetPortions}
-  min={1}
-  max={Number.MAX_SAFE_INTEGER}
-  step={1}
-  inputmode="numeric"
-  aria-invalid={target === undefined}
-  disabled={transfer.isPending}
-  oninput={(event: Event) => {
-    portions = (event.currentTarget as WaNumberInput).value ?? "";
-  }}
-></wa-number-input>
+<section bind:this={reader}>
+  <div class="content">
+    {#if addedTo}
+      <p role="status">{$messages.recipes.added(addedTo.name)}</p>
+      <wa-button href={p("/lists/:id", { params: { id: addedTo.id } })}>
+        {$messages.recipes.openList}
+      </wa-button>
+    {/if}
 
-<div class="ingredient-heading">
-  <h2>{$messages.recipes.ingredients}</h2>
-  <wa-button variant="brand" size="s" disabled={target === undefined} onclick={review}>
-    <wa-icon slot="start" name="cart-plus" aria-hidden="true"></wa-icon>
-    {$messages.recipes.addToList}
-  </wa-button>
-</div>
+    {#if recipe.source}
+      <p class="source">
+        <span>{$messages.recipes.source}</span> ·
+        {#if isWebLink(recipe.source)}
+          <a href={recipe.source} target="_blank" rel="noopener noreferrer">{recipe.source}</a>
+        {:else}
+          {recipe.source}
+        {/if}
+      </p>
+    {/if}
 
-{#if addedTo}
-  <p role="status">{$messages.recipes.added(addedTo.name)}</p>
-  <wa-button href={p("/lists/:id", { params: { id: addedTo.id } })}>
-    {$messages.recipes.openList}
-  </wa-button>
-{/if}
+    <wa-number-input
+      value={portions}
+      label={$messages.recipes.targetPortions}
+      min={1}
+      max={Number.MAX_SAFE_INTEGER}
+      step={1}
+      inputmode="numeric"
+      aria-invalid={target === undefined}
+      disabled={transfer.isPending}
+      oninput={(event: Event) => {
+        portions = (event.currentTarget as WaNumberInput).value ?? "";
+      }}
+    ></wa-number-input>
 
-{@render ingredientList(false)}
+    {#if target === undefined}
+      <p role="alert">{$messages.recipes.invalidPortions}</p>
+    {/if}
 
-{#if target === undefined}
-  <p role="alert">{$messages.recipes.invalidPortions}</p>
-{/if}
-{@render quantityNotes()}
+    <h2>{$messages.recipes.ingredients}</h2>
+    {@render ingredientList(false)}
+    {@render quantityNotes()}
+    {#if recipe.steps.length}
+      <h2>{$messages.recipes.instructions}</h2>
+      <ol>
+        {#each recipe.steps as step (step.id)}
+          <li>{step.text}</li>
+        {/each}
+      </ol>
+    {/if}
+  </div>
+</section>
+<footer>
+  <div class="content">
+    <wa-button variant="brand" disabled={target === undefined} onclick={review}>
+      <wa-icon slot="start" name="cart-plus" aria-hidden="true"></wa-icon>
+      {$messages.recipes.addToList}
+    </wa-button>
+  </div>
+</footer>
 
 {#snippet ingredientList(selectable: boolean)}
   <ul class:selectable>
@@ -253,29 +284,72 @@
 </wa-dialog>
 
 <style>
-  .ingredient-heading {
-    display: flex;
-    align-items: center;
-    gap: var(--wa-space-xs);
-    margin-block: var(--wa-space-m) var(--wa-space-s);
+  section {
+    flex: 1;
+    overflow-y: auto;
+    min-block-size: 0;
   }
-
-  .ingredient-heading h2 {
-    margin: 0;
+  .content {
+    box-sizing: border-box;
+    max-inline-size: 40rem;
+    margin-inline: auto;
+    padding: var(--wa-space-l);
+  }
+  h2 {
+    margin: var(--wa-space-l) 0 var(--wa-space-s);
     font-size: var(--wa-font-size-l);
   }
+  footer {
+    border-block-start: 1px solid var(--wa-color-surface-border);
+  }
+  footer .content {
+    padding-block: var(--wa-space-m);
+    display: grid;
+    gap: var(--wa-space-s);
+  }
+  p[role="status"] {
+    margin-block: 0 var(--wa-space-s);
+    overflow-wrap: anywhere;
+  }
+  .source {
+    margin-block: 0 var(--wa-space-m);
+    color: var(--wa-color-text-quiet);
+    font-size: var(--wa-font-size-s);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  section wa-button {
+    margin-block-end: var(--wa-space-m);
+  }
+  footer wa-button::part(label) {
+    white-space: normal;
+  }
+  wa-number-input {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
 
-  .ingredient-heading wa-button {
+  wa-number-input::part(number-input) {
+    max-inline-size: 11rem;
     min-inline-size: 0;
-    margin-inline-start: auto;
-
-    &::part(label) {
-      white-space: normal;
+  }
+  @media (max-height: 420px) {
+    p[role="status"] {
+      font-size: var(--wa-font-size-s);
+      margin-block-end: var(--wa-space-2xs);
+    }
+    .content,
+    footer .content {
+      padding-block: var(--wa-space-xs);
+    }
+    h2 {
+      margin-block-start: var(--wa-space-s);
     }
   }
 
-  wa-number-input {
-    inline-size: min(12rem, 100%);
+  wa-number-input::part(stepper) {
+    touch-action: manipulation;
   }
 
   wa-dialog::part(footer) {
@@ -303,6 +377,17 @@
     gap: var(--wa-space-xs);
   }
 
+  ol {
+    display: grid;
+    gap: var(--wa-space-m);
+    padding-inline-start: var(--wa-space-xl);
+  }
+
+  ol li {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
   ul {
     display: grid;
     grid-template-columns: fit-content(45%) minmax(0, 1fr) var(--ingredient-row-height);
@@ -316,7 +401,7 @@
     grid-template-columns: auto fit-content(45%) minmax(0, 1fr);
   }
 
-  li,
+  ul li,
   .choice {
     display: grid;
     grid-column: 1 / -1;
@@ -328,7 +413,7 @@
     overflow-wrap: anywhere;
   }
 
-  li {
+  ul li {
     border-bottom: 1px solid var(--wa-color-surface-border);
   }
 

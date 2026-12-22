@@ -169,9 +169,9 @@ func (q *Queries) CreateCookbookInvitation(ctx context.Context, arg CreateCookbo
 }
 
 const createRecipe = `-- name: CreateRecipe :execrows
-INSERT INTO recipes (id, collection_id, name, portions)
-SELECT ?1, cookbook_id, ?2, ?3 FROM cookbook_members
-WHERE cookbook_id = ?4 AND user_id = ?5
+INSERT INTO recipes (id, collection_id, name, portions, source)
+SELECT ?1, cookbook_id, ?2, ?3, ?4 FROM cookbook_members
+WHERE cookbook_id = ?5 AND user_id = ?6
 ON CONFLICT (id) DO NOTHING
 `
 
@@ -179,6 +179,7 @@ type CreateRecipeParams struct {
 	ID         string
 	Name       string
 	Portions   int64
+	Source     *string
 	CookbookID int64
 	UserID     []byte
 }
@@ -188,6 +189,7 @@ func (q *Queries) CreateRecipe(ctx context.Context, arg CreateRecipeParams) (int
 		arg.ID,
 		arg.Name,
 		arg.Portions,
+		arg.Source,
 		arg.CookbookID,
 		arg.UserID,
 	)
@@ -279,7 +281,7 @@ func (q *Queries) GetCookbookInvitation(ctx context.Context, arg GetCookbookInvi
 }
 
 const getRecipe = `-- name: GetRecipe :many
-SELECT r.id, r.collection_id, r.name, r.portions, i.name AS ingredient_name, i.amount, i.unit
+SELECT r.id, r.collection_id, r.name, r.portions, r.source, i.name AS ingredient_name, i.amount, i.unit
 FROM recipes r
 JOIN cookbook_members m ON m.cookbook_id = r.collection_id
 LEFT JOIN recipe_ingredients i ON i.recipe_id = r.id
@@ -301,6 +303,7 @@ type GetRecipeRow struct {
 	CollectionID   int64
 	Name           string
 	Portions       int64
+	Source         *string
 	IngredientName *string
 	Amount         *string
 	Unit           *string
@@ -320,6 +323,7 @@ func (q *Queries) GetRecipe(ctx context.Context, arg GetRecipeParams) ([]GetReci
 			&i.CollectionID,
 			&i.Name,
 			&i.Portions,
+			&i.Source,
 			&i.IngredientName,
 			&i.Amount,
 			&i.Unit,
@@ -531,10 +535,11 @@ func (q *Queries) RemoveCookbookMember(ctx context.Context, arg RemoveCookbookMe
 }
 
 const updateRecipe = `-- name: UpdateRecipe :execrows
-UPDATE recipes SET name = ?1, portions = ?2
-WHERE id = ?3 AND collection_id IN (
-    SELECT m.cookbook_id FROM cookbook_members m WHERE m.user_id = ?4
-    AND (CAST(?5 AS INTEGER) = 0 OR NOT EXISTS (
+UPDATE recipes SET name = ?1, portions = ?2,
+    source = NULLIF(COALESCE(?3, source), '')
+WHERE id = ?4 AND collection_id IN (
+    SELECT m.cookbook_id FROM cookbook_members m WHERE m.user_id = ?5
+    AND (CAST(?6 AS INTEGER) = 0 OR NOT EXISTS (
         SELECT 1 FROM cookbook_members other WHERE other.cookbook_id = m.cookbook_id AND other.user_id <> m.user_id
     ))
 )
@@ -543,6 +548,7 @@ WHERE id = ?3 AND collection_id IN (
 type UpdateRecipeParams struct {
 	Name        string
 	Portions    int64
+	Source      interface{}
 	ID          string
 	UserID      []byte
 	PrivateOnly int64
@@ -552,6 +558,7 @@ func (q *Queries) UpdateRecipe(ctx context.Context, arg UpdateRecipeParams) (int
 	result, err := q.db.ExecContext(ctx, updateRecipe,
 		arg.Name,
 		arg.Portions,
+		arg.Source,
 		arg.ID,
 		arg.UserID,
 		arg.PrivateOnly,

@@ -5,11 +5,12 @@
   import WaNumberInput from "@awesome.me/webawesome/dist/components/number-input/number-input.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import { createMutation } from "@tanstack/svelte-query";
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
 
   import "@awesome.me/webawesome/dist/styles/utilities/visually-hidden.css";
 
   import { ApiError } from "../api";
+  import PageHeader from "../components/PageHeader.svelte";
   import { language, messages } from "../i18n";
   import { formatQuantity, parseItemInput } from "../list/quantity";
   import { saveRecipe, type Recipe, type RecipeDraft } from "./api";
@@ -47,6 +48,8 @@
   const instructionsTooLong = $derived(
     instructionLength(nonblankSteps.map(({ text }) => text)) > maxInstructionLength,
   );
+  let sourceInput = $state<WaInput>();
+  let sourceVisible = $state(Boolean(initial?.source));
   let nameInput = $state<WaInput>();
   let yieldInput = $state<WaNumberInput>();
   let ingredientInput = $state<WaInput>();
@@ -124,9 +127,11 @@
           ({ id, text }, index) =>
             id !== initialSteps[index].id || text !== initialSteps[index].text,
         );
+      const source = sourceInput?.value?.trim() ?? "";
       save.mutate({
         name,
         portions,
+        source: source === (initial?.source ?? "") ? undefined : source,
         ingredients: rows.map(({ ingredient }) => ingredient),
         // Omission preserves instructions saved by another editor.
         steps: !initial || stepsChanged ? nonblankSteps : undefined,
@@ -154,9 +159,26 @@
     ingredientError = undefined;
     focusTarget?.focus();
   };
+  const addSource = async () => {
+    sourceVisible = true;
+    await tick();
+    sourceInput?.focus();
+  };
 </script>
 
 <form onsubmit={submit}>
+  <PageHeader title={initial ? $messages.recipes.edit : $messages.recipes.newRecipe} multiline>
+    {#snippet leading()}
+      <wa-button appearance="plain" onclick={onCancel} disabled={save.isPending}>
+        <wa-icon name="xmark" library="system" label={$messages.common.cancel}></wa-icon>
+      </wa-button>
+    {/snippet}
+    {#snippet actions()}
+      <wa-button variant="brand" type="submit" loading={save.isPending}>
+        {$messages.recipes.save}
+      </wa-button>
+    {/snippet}
+  </PageHeader>
   <div class="fields">
     <fieldset disabled={save.isPending}>
       <div class="details">
@@ -167,6 +189,25 @@
           maxlength={200}
           required
         ></wa-input>
+        {#if sourceVisible}
+          <wa-input
+            bind:this={sourceInput}
+            value={initial?.source ?? ""}
+            label={$messages.recipes.source}
+            placeholder={$messages.recipes.sourceHint}
+          ></wa-input>
+        {:else}
+          <wa-button
+            appearance="plain"
+            variant="brand"
+            size="small"
+            onclick={addSource}
+            class="add-source"
+          >
+            <wa-icon slot="start" name="plus" aria-hidden="true"></wa-icon>
+            {$messages.recipes.addSource}
+          </wa-button>
+        {/if}
         <wa-number-input
           bind:this={yieldInput}
           value={String(initial?.portions ?? 1)}
@@ -191,7 +232,7 @@
         >
           <span slot="label" class="wa-visually-hidden-force">{$messages.recipes.ingredient}</span>
         </wa-input>
-        <wa-button bind:this={addIngredientButton} onclick={addIngredient}>
+        <wa-button variant="brand" bind:this={addIngredientButton} onclick={addIngredient}>
           <wa-icon name="plus" label={$messages.recipes.addIngredient}></wa-icon>
         </wa-button>
       </div>
@@ -243,14 +284,6 @@
       {/if}
     </fieldset>
   </div>
-  <footer>
-    <div class="actions">
-      <wa-button onclick={onCancel} disabled={save.isPending}>{$messages.common.cancel}</wa-button>
-      <wa-button variant="brand" type="submit" loading={save.isPending}>
-        {$messages.recipes.save}
-      </wa-button>
-    </div>
-  </footer>
 </form>
 
 <wa-dialog
@@ -282,15 +315,11 @@
     overflow-y: auto;
   }
 
-  fieldset,
-  .actions {
+  fieldset {
     box-sizing: border-box;
     max-inline-size: 40rem;
     margin: 0 auto;
     padding: var(--wa-space-l);
-  }
-
-  fieldset {
     border: 0;
     min-inline-size: 0;
   }
@@ -303,6 +332,14 @@
 
   wa-number-input {
     max-inline-size: 18rem;
+  }
+
+  wa-number-input::part(stepper) {
+    touch-action: manipulation;
+  }
+
+  .add-source {
+    justify-self: start;
   }
 
   ul {
@@ -354,17 +391,8 @@
     align-items: end;
   }
 
-  footer {
-    flex-shrink: 0;
-    border-block-start: 1px solid var(--wa-color-surface-border);
-    background-color: var(--wa-color-surface-default);
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: end;
-    gap: var(--wa-space-s);
-    padding-block: var(--wa-space-m);
+  h2 {
+    font-size: var(--wa-font-size-l);
+    margin-block: var(--wa-space-l) var(--wa-space-s);
   }
 </style>

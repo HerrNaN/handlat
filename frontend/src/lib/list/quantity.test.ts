@@ -5,6 +5,14 @@ import { formatAmount, parseItemInput, units } from "./quantity";
 describe("item quantities", () => {
   it.each([
     ["milk", { text: "milk" }],
+    ["en burk krossade tomater", { text: "burk krossade tomater", amount: "1" }],
+    ["En burk krossade tomater", { text: "burk krossade tomater", amount: "1" }],
+    ["ett äpple", { text: "äpple", amount: "1" }],
+    ["en matsked olja", { text: "olja", amount: "1", unit: "msk" }],
+    ["1 matsked olja", { text: "olja", amount: "1", unit: "msk" }],
+    ["ett kilo potatis", { text: "potatis", amount: "1", unit: "kg" }],
+    ["enbär", { text: "enbär" }],
+    ["en", { text: "en" }],
     ["  1,5 kg potatoes  ", { text: "potatoes", amount: "1.5", unit: "kg" }],
     ["1.25 l milk", { text: "milk", amount: "1.25", unit: "l" }],
     ["2 pcs apples", { text: "apples", amount: "2", unit: "st" }],
@@ -49,5 +57,36 @@ describe("item quantities", () => {
         unit,
       });
     }
+  });
+
+  it.each([
+    ["styck", "st"],
+    ["stycken", "st"],
+    ["paket", "pkt"],
+    ["förpackning", "pkt"],
+    ["kilo", "kg"],
+    ["kilogram", "kg"],
+    ["gram", "g"],
+    ["gramm", "g"],
+    ["gr", "g"],
+    ["liter", "l"],
+    ["litre", "l"],
+    ["deciliter", "dl"],
+    ["decilitre", "dl"],
+    ["centiliter", "cl"],
+    ["centilitre", "cl"],
+    ["milliliter", "ml"],
+    ["millilitre", "ml"],
+    ["matsked", "msk"],
+    ["matskedar", "msk"],
+    ["tesked", "tsk"],
+    ["teskedar", "tsk"],
+    ["kryddmått", "krm"],
+  ] as const)("recognizes the unit alias %s as %s and preserves the item name", (alias, unit) => {
+    expect(parseItemInput(`200 ${alias} färskost`)).toEqual({
+      text: "färskost",
+      amount: "200",
+      unit,
+    });
   });
 });

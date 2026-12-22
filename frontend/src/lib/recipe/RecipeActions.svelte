@@ -20,7 +20,7 @@
   }: {
     recipe: Pick<Recipe, "id" | "name">;
     account: string;
-    onEdit: () => void;
+    onEdit?: () => void;
     onDeleted?: () => Promise<unknown>;
   } = $props();
 
@@ -41,7 +41,7 @@
   const selectAction = (event: WaSelectEvent) => {
     const action = (event.detail.item as WaDropdownItem).value;
     if (action === "edit") {
-      onEdit();
+      onEdit?.();
     }
     if (action === "delete" && dialog) {
       remove.reset();
@@ -54,10 +54,12 @@
   <wa-button slot="trigger" appearance="plain" disabled={remove.isPending}>
     <wa-icon name="ellipsis-vertical" label={$messages.recipes.actionsFor(recipe.name)}></wa-icon>
   </wa-button>
-  <wa-dropdown-item value="edit">
-    <wa-icon slot="icon" name="pen"></wa-icon>
-    {$messages.recipes.edit}
-  </wa-dropdown-item>
+  {#if onEdit}
+    <wa-dropdown-item value="edit">
+      <wa-icon slot="icon" name="pen"></wa-icon>
+      {$messages.recipes.edit}
+    </wa-dropdown-item>
+  {/if}
   <wa-dropdown-item value="delete" variant="danger">
     <wa-icon slot="icon" name="trash-can" variant="solid"></wa-icon>
     {$messages.recipes.delete}

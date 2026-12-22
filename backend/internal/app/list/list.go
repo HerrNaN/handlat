@@ -89,11 +89,13 @@ func (h *Handler) Register(mux *http.ServeMux, requireSession func(http.Handler)
 	protected := requireSession(routes)
 	mux.Handle("/lists", protected)
 	mux.Handle("/lists/", protected)
+
+	acceptInvitation := requireSession(http.HandlerFunc(h.acceptInvitation))
+	mux.HandleFunc("GET /invitations/lists/{token}", h.getInvitation)
+	mux.Handle("POST /invitations/lists/{token}/accept", acceptInvitation)
+	// Preserve the original list endpoints used by MCP.
 	mux.HandleFunc("GET /invitations/{token}", h.getInvitation)
-	mux.Handle(
-		"POST /invitations/{token}/accept",
-		requireSession(http.HandlerFunc(h.acceptInvitation)),
-	)
+	mux.Handle("POST /invitations/{token}/accept", acceptInvitation)
 }
 
 func (h *Handler) index(w http.ResponseWriter, r *http.Request) {

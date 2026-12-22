@@ -8,16 +8,19 @@
   import "@awesome.me/webawesome/dist/components/button/button.js";
 
   import { errorMessage } from "../i18n/errors";
+  import { acceptInvitation, getInvitation } from "../list/api";
+  import { listKey, summariesKey } from "../list/queries";
   import { queryClient } from "../query";
   import { acceptCookbookInvitation, getCookbookInvitation, recipesKey } from "../recipe/api";
   import CreateAccountButton from "../user/CreateAccountButton.svelte";
   import LoginButton from "../user/LoginButton.svelte";
   import { markRecipesEnabled, session } from "../user/session";
-  import { acceptInvitation, getInvitation } from "./api";
-  import { listKey, summariesKey } from "./queries";
 
   const token = $derived(route.params.token ?? "");
-  const cookbook = $derived(route.pathname.startsWith("/cookbook-invitations/"));
+  const cookbook = $derived(
+    route.pathname.startsWith("/invitations/cookbooks/") ||
+      route.pathname.startsWith("/cookbook-invitations/"),
+  );
   let pending = $state(false);
   const invitation = createQuery(() => ({
     queryKey: ["invitation", cookbook, token, $session?.id],

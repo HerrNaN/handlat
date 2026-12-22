@@ -49,8 +49,7 @@ const openSavedRecipe = async (page: Page) => {
 };
 
 const editTomatoSauce = async (page: Page) => {
-  await page.getByRole("button", { name: "Actions for Tomato sauce" }).click();
-  await page.getByRole("menuitem", { name: "Edit recipe" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Edit recipe" })).toBeVisible();
 };
 
@@ -127,6 +126,30 @@ test.describe("with Recipes enabled", () => {
     expect(await postFixture(page, "/api/recipes/enable")).toBe(204);
   });
 
+  test("keeps the cookbook header height when creating, viewing and editing a recipe", async ({
+    page,
+  }) => {
+    await openStarterCookbook(page);
+    const header = page.locator("header:has(> h1)");
+    const height = await header.evaluate((element) => element.getBoundingClientRect().height);
+    const expectHeader = async (name: string) => {
+      await expect(header.getByRole("heading", { name, exact: true })).toBeVisible();
+      await expect(header).toHaveCSS("height", `${height}px`);
+    };
+
+    await page.getByRole("link", { name: "Add recipe" }).click();
+    await expectHeader("New recipe");
+    const name = "Slow-roasted tomato sauce with garlic and fresh basil";
+    await page.getByRole("textbox", { name: "Recipe name" }).fill(name);
+    await page.getByRole("textbox", { name: "Ingredient", exact: true }).fill("Tomatoes");
+    await page.getByRole("button", { name: "Save recipe" }).click();
+    await expectHeader(name);
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await expectHeader("Edit recipe");
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expectHeader(name);
+  });
+
   test("creates a recipe from the empty collection and keeps ingredient entry focused", async ({
     page,
   }) => {
@@ -135,6 +158,8 @@ test.describe("with Recipes enabled", () => {
     await expect(page.getByRole("link", { name: "Add recipe" })).toBeVisible();
     await page.getByRole("link", { name: "Create recipe" }).click();
     await page.getByRole("textbox", { name: "Recipe name" }).fill("Tomato sauce");
+    await page.getByRole("button", { name: "Add source" }).click();
+    await page.getByRole("textbox", { name: "Source" }).fill("ISBN 9781234567890");
     await page.getByRole("spinbutton", { name: "Yield" }).fill("4");
 
     const ingredientInput = page.getByRole("textbox", { name: "Ingredient", exact: true });
@@ -147,6 +172,10 @@ test.describe("with Recipes enabled", () => {
     await expect(tomatoes).toBeVisible();
     expect((await ingredientInput.boundingBox())?.y).toBe(inputY);
 
+    await ingredientInput.fill("ett kilo potatis");
+    await ingredientInput.press("Enter");
+    await expect(page.getByRole("button", { name: "1 kg Potatis" })).toBeVisible();
+
     await ingredientInput.fill("2 Onions");
     await page.getByRole("button", { name: "Add ingredient", exact: true }).click();
     await expect(page.getByRole("button", { name: "2 Onions" })).toBeVisible();
@@ -157,6 +186,7 @@ test.describe("with Recipes enabled", () => {
     await ingredientInput.fill("Basil");
     await page.getByRole("button", { name: "Save recipe" }).click();
     await expect(page.getByRole("heading", { name: "Tomato sauce" })).toBeVisible();
+    await expect(page.getByText(/ISBN 9781234567890/)).toBeVisible();
     await expect(page.getByRole("spinbutton", { name: "Portions", exact: true })).toHaveValue("4");
     await expect(page.getByText("400 g", { exact: true })).toBeVisible();
     await expect(page.getByText("Basil", { exact: true })).toBeVisible();
@@ -261,7 +291,7 @@ test.describe("with Recipes enabled", () => {
     try {
       await guestContext.credentials.install();
       const guest = await guestContext.newPage();
-      await guest.goto(new URL(`/cookbook-invitations/${token}`, recipeUrl).href);
+      await guest.goto(new URL(`/invitations/cookbooks/${token}`, recipeUrl).href);
       await guest.getByRole("button", { name: "Create Account" }).click();
       await guest.getByRole("button", { name: "Accept invitation" }).click();
       await guest.getByRole("link", { name: "Tomato sauce", exact: true }).click();
@@ -315,17 +345,24 @@ test.describe("with Recipes enabled", () => {
     const editUnit = editor.getByRole("combobox", { name: "Unit" });
     await expect(editName).toHaveValue("chopped tomatoes");
     await expect(editAmount).toHaveValue("450");
+    await expect(editAmount).toHaveAttribute("inputmode", "decimal");
+    await expect(editAmount).toHaveCSS("touch-action", "manipulation");
     await expect(editUnit).toHaveValue("ml");
     await editName.fill("tomatoes");
-    await editAmount.fill("400");
+    await editAmount.fill("abc");
+    await editAmount.press("Tab");
+    await expect(editor.getByRole("alert")).toContainText("Enter a positive amount");
+    await editAmount.selectText();
+    await editAmount.pressSequentially("400,5");
+    await expect(editAmount).toHaveValue("400,5");
     await editUnit.click();
     await editor.getByRole("option", { name: "g", exact: true }).click();
     await expect(
-      page.getByRole("button", { name: "400 g Tomatoes", includeHidden: true }),
+      page.getByRole("button", { name: "400.5 g Tomatoes", includeHidden: true }),
     ).toHaveCount(1);
     await editor.getByRole("button", { name: "Close", exact: true }).click();
     await expect(editor).toHaveJSProperty("open", false);
-    await expect(page.getByRole("button", { name: "400 g Tomatoes" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "400.5 g Tomatoes" })).toBeVisible();
 
     await ingredientInput.fill("Parsley");
     await ingredientInput.press("Enter");
@@ -333,13 +370,12 @@ test.describe("with Recipes enabled", () => {
     await page.getByRole("button", { name: "Remove Parsley", exact: true }).click();
     await expect(parsley).toHaveCount(0);
     await expect(editor).toHaveJSProperty("open", false);
-    await expect(page.getByRole("button", { name: "400 g Tomatoes", exact: true })).toBeFocused();
+    await expect(page.getByRole("button", { name: "400.5 g Tomatoes", exact: true })).toBeFocused();
   });
 
   test("keeps focus on buttons when removing recipe ingredients", async ({ page }) => {
     await openSavedRecipe(page);
-    await page.getByRole("button", { name: "Actions for Tomato sauce", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Edit recipe", exact: true }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
 
     const ingredientInput = page.getByRole("textbox", { name: "Ingredient", exact: true });
     await page.getByRole("button", { name: "Remove Tomatoes", exact: true }).click();
@@ -354,7 +390,44 @@ test.describe("with Recipes enabled", () => {
     await expect(page.getByRole("button", { name: "Add ingredient", exact: true })).toBeFocused();
   });
 
-  test("lays out ingredients and keeps the recipe header pinned on mobile", async ({ page }) => {
+  test("keeps portion steppers responsive to repeated taps in the reader and editor", async ({
+    page,
+  }) => {
+    const exerciseSteppers = async () => {
+      const control = page.locator("wa-number-input");
+      const portions = control.getByRole("spinbutton");
+      const plus = control.getByRole("button", { name: "Increment", exact: true });
+      const minus = control.getByRole("button", { name: "Decrement", exact: true });
+      await expect(plus).toHaveCSS("touch-action", "manipulation");
+      await expect(minus).toHaveCSS("touch-action", "manipulation");
+      await expect(portions).toHaveValue("4");
+
+      await plus.tap();
+      await expect(portions).toHaveValue("5");
+      await plus.tap();
+      await plus.tap();
+      await expect(portions).toHaveValue("7");
+      await minus.tap();
+      await expect(portions).toHaveValue("6");
+      await minus.tap();
+      await minus.tap();
+      await expect(portions).toHaveValue("4");
+
+      await portions.press("ArrowUp");
+      await expect(portions).toHaveValue("5");
+      await portions.press("ArrowDown");
+      await expect(portions).toHaveValue("4");
+    };
+
+    await openSavedRecipe(page);
+    await exerciseSteppers();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await exerciseSteppers();
+  });
+
+  test("keeps recipe title and shopping action visible while ingredients scroll on mobile", async ({
+    page,
+  }) => {
     await openSavedRecipe(page);
     const recipeHeading = page.getByRole("heading", { name: "Tomato sauce" });
     await expect(recipeHeading).toBeVisible();
@@ -374,34 +447,18 @@ test.describe("with Recipes enabled", () => {
     await page.setViewportSize({ width: 320, height: 300 });
     await expect(portions).toBeInViewport();
     const portionBounds = await portions.boundingBox();
+    await expect(addToList).toBeInViewport();
     const actionBounds = await addToList.boundingBox();
     const headerBounds = await recipeHeading.boundingBox();
-    const ingredientHeadingBounds = await page
-      .getByRole("heading", { name: "Ingredients" })
-      .boundingBox();
-    const ingredientRowBounds = await page
-      .getByRole("listitem")
-      .filter({ has: basilName })
-      .boundingBox();
-    if (
-      !portionBounds ||
-      !actionBounds ||
-      !headerBounds ||
-      !ingredientHeadingBounds ||
-      !ingredientRowBounds
-    ) {
-      throw new Error("The recipe header, controls, and ingredients must be visible.");
+    if (!portionBounds || !actionBounds || !headerBounds) {
+      throw new Error("The recipe header, portions and shopping action must be visible.");
     }
     expect(actionBounds.y).toBeGreaterThan(portionBounds.y + portionBounds.height);
-    expect(actionBounds.y).toBeLessThan(ingredientHeadingBounds.y + ingredientHeadingBounds.height);
-    expect(actionBounds.y + actionBounds.height).toBeGreaterThan(ingredientHeadingBounds.y);
-    expect(actionBounds.x + actionBounds.width).toBeCloseTo(
-      ingredientRowBounds.x + ingredientRowBounds.width,
-    );
-
     await basilName.scrollIntoViewIfNeeded();
     await expect.poll(async () => (await portions.boundingBox())?.y).toBeLessThan(portionBounds.y);
     await expect.poll(async () => (await recipeHeading.boundingBox())?.y).toBe(headerBounds.y);
+    await expect(addToList).toBeInViewport();
+    expect((await addToList.boundingBox())?.y).toBe(actionBounds.y);
     await expect(page.locator("main > .wrapper")).toHaveJSProperty("scrollTop", 0);
   });
 
@@ -597,13 +654,47 @@ test.describe("with Recipes enabled", () => {
     await expect(firstBadge).toBeVisible();
   });
 
+  test("adds, preserves, changes and clears a recipe source", async ({ page }) => {
+    await openSavedRecipe(page);
+    const edit = page.getByRole("button", { name: "Edit", exact: true });
+    const addSource = page.getByRole("button", { name: "Add source" });
+    const field = page.getByRole("textbox", { name: "Source" });
+    const save = page.getByRole("button", { name: "Save recipe" });
+    const label = page.getByText("Source", { exact: true });
+    const url = "https://example.org/sauce";
+    await expect(label).toHaveCount(0);
+    await edit.click();
+    await addSource.click();
+    await field.fill(url);
+    await save.click();
+    await expect(page.getByRole("link", { name: url })).toHaveAttribute("href", url);
+    await page.reload();
+    await edit.click();
+    await expect(field).toHaveValue(url);
+    const request = page.waitForRequest((req) => req.method() === "PUT");
+    await save.click();
+    expect((await request).postDataJSON()).not.toHaveProperty("source");
+    await expect(page.getByRole("link", { name: url })).toBeVisible();
+    for (const text of ["Everyday cooking, p. 25", "javascript:alert(1)", "https://bad host"]) {
+      await edit.click();
+      await field.fill(text);
+      await save.click();
+      await expect(page.getByText(text, { exact: false })).toBeVisible();
+      await expect(page.getByRole("link", { name: text })).toHaveCount(0);
+    }
+    await edit.click();
+    await field.clear();
+    await save.click();
+    await expect(edit).toBeVisible();
+    await expect(label).toHaveCount(0);
+  });
+
   test("edits a saved recipe and keeps the save action pinned on mobile", async ({ page }) => {
     await openSavedRecipe(page);
     const viewRowHeights = await page
       .locator("article section li")
       .evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
-    await page.getByRole("button", { name: "Actions for Tomato sauce" }).click();
-    await page.getByRole("menuitem", { name: "Edit recipe" }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     const editTomatoes = page.getByRole("button", { name: "400 g Tomatoes" });
     await expect(editTomatoes).toBeVisible();
     const editRowHeights = await page
@@ -615,7 +706,7 @@ test.describe("with Recipes enabled", () => {
     await expect(editor.getByRole("textbox", { name: "Ingredient name" })).toHaveValue("tomatoes");
     await editor.getByRole("button", { name: "Close", exact: true }).click();
     await expect(editor).toHaveJSProperty("open", false);
-    const saveRecipe = page.locator("form > footer").getByRole("button", { name: "Save recipe" });
+    const saveRecipe = page.getByRole("button", { name: "Save recipe", exact: true });
     await page.setViewportSize({ width: 390, height: 360 });
     await expectPinned(page.locator("form > .fields"), saveRecipe);
     await page.getByRole("textbox", { name: "Recipe name" }).fill("Sunday tomato sauce");

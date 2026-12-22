@@ -341,6 +341,12 @@ test("parses quantities and edits amount and unit independently", async ({ page,
   await page.getByRole("button", { name: "New list", exact: true }).click();
   await page.getByRole("button", { name: "Add item", exact: true }).click();
   const input = page.getByRole("textbox", { name: "Add item", exact: true });
+  await input.fill("en matsked olja");
+  await input.press("Enter");
+  await expect(
+    page.getByRole("checkbox", { name: "Olja 1 tbsp", exact: true, includeHidden: true }),
+  ).toHaveCount(1);
+
   await input.fill("1,5tsp salt");
   await input.press("Enter");
   await expect(
@@ -368,10 +374,14 @@ test("parses quantities and edits amount and unit independently", async ({ page,
   const unit = unitSelect.getByRole("combobox");
   const unitOptions = unitSelect.getByRole("listbox", { includeHidden: true });
   await expect(amount).toHaveValue("1.75");
+  await expect(amount).toHaveAttribute("inputmode", "decimal");
+  await expect(amount).toHaveCSS("touch-action", "manipulation");
 
   const patch = () => page.waitForRequest((request) => request.method() === "PATCH");
   let update = patch();
-  await amount.fill("2.25");
+  await amount.selectText();
+  await amount.pressSequentially("2,25");
+  await expect(amount).toHaveValue("2,25");
   await amount.press("Tab");
   expect((await update).postDataJSON()).toEqual({ amount: "2.25" });
   await expect(amount).toBeEnabled();

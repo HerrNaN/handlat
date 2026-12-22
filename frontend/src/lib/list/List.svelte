@@ -89,8 +89,25 @@
   let article = $state<HTMLElement>();
   let emptyCenter = $state(0);
   onMount(() => {
+    const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    const previousViewportContent = viewport?.content;
+    if (viewport) {
+      const settings = viewport.content
+        .split(",")
+        .map((setting) => setting.trim())
+        .filter((setting) => !/^interactive-widget\s*=/i.test(setting));
+      settings.push("interactive-widget=resizes-content");
+      viewport.content = settings.join(", ");
+    }
+
     // Keep a pixel offset through keyboard opening and dismissal.
     emptyCenter = (article?.clientHeight ?? 0) / 2;
+
+    return () => {
+      if (viewport && previousViewportContent !== undefined) {
+        viewport.content = previousViewportContent;
+      }
+    };
   });
 
   let editItemDialog = $state<WaDialog>();

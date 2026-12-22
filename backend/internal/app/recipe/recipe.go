@@ -48,6 +48,7 @@ type recipe struct {
 	ID          string       `json:"id,omitempty"`
 	CookbookID  string       `json:"cookbookId,omitempty"`
 	Name        string       `json:"name"`
+	Source      *string      `json:"source,omitempty"`
 	Portions    int64        `json:"portions"`
 	Ingredients []ingredient `json:"ingredients"`
 	Steps       []step       `json:"steps,omitempty"`
@@ -203,6 +204,7 @@ func load(
 
 	result := recipe{
 		ID: first.ID, Name: first.Name, Portions: first.Portions,
+		Source:      first.Source,
 		Ingredients: make([]ingredient, 0, len(rows)),
 	}
 	if privateOnly == 0 {
@@ -310,6 +312,14 @@ func readRecipe(w http.ResponseWriter, r *http.Request) (recipe, bool) {
 		return value, false
 	}
 
+	// An omitted source preserves the current value. An empty string clears it.
+	if value.Source != nil {
+		*value.Source = strings.TrimSpace(*value.Source)
+		if *value.Source == "" && r.Method == http.MethodPost {
+			value.Source = nil
+		}
+	}
+
 	value.ID = id.String()
 	for i := range value.Ingredients {
 		item := &value.Ingredients[i]
@@ -397,6 +407,7 @@ func (h *Handler) store(
 			UserID:     user,
 			Name:       value.Name,
 			Portions:   value.Portions,
+			Source:     value.Source,
 			CookbookID: collectionID,
 		})
 		if err != nil {
@@ -410,6 +421,7 @@ func (h *Handler) store(
 			UserID:      user,
 			Name:        value.Name,
 			Portions:    value.Portions,
+			Source:      value.Source,
 			PrivateOnly: privateOnly,
 		})
 		if err != nil {
