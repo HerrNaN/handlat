@@ -121,7 +121,7 @@ For PR #42, the artifacts are:
 
 - Image: `ghcr.io/herrnan/handlat:pr-42` and `ghcr.io/herrnan/handlat:pr-42-<head-sha>`.
 - Chart: `oci://ghcr.io/herrnan/charts/preview/handlat`.
-- Version: `<chart-version>-pr.42.<UTC timestamp YYYYMMDDHHMMSS>`.
+- Version: `<chart-version>-pr.42.<UTC timestamp YYYYMMDDHHMMSS>.g<head-sha>`.
 
 The `pr-42` image tag follows the latest successful build of PR #42. The
 commit-specific tag identifies that commit, while published charts pin the exact
