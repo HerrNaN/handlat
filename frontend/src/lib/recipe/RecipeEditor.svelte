@@ -172,7 +172,13 @@
             placeholder={$messages.recipes.sourceHint}
           ></wa-input>
         {:else}
-          <wa-button appearance="plain" size="small" onclick={() => (sourceVisible = true)}>
+          <wa-button
+            appearance="plain"
+            size="small"
+            onclick={() => (sourceVisible = true)}
+            class="add-source"
+          >
+            <wa-icon slot="start" name="plus" aria-hidden="true"></wa-icon>
             {$messages.recipes.addSource}
           </wa-button>
         {/if}
@@ -296,6 +302,10 @@
 
   wa-number-input::part(stepper) {
     touch-action: manipulation;
+  }
+
+  .add-source {
+    justify-self: start;
   }
 
   ul {
