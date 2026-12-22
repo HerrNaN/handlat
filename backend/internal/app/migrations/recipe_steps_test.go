@@ -44,6 +44,7 @@ func TestRecipeStepsMigration(t *testing.T) {
 		if name != "Soup" || ingredient != "Stock" || amount != "3.5" || unit != "dl" {
 			t.Fatalf("unexpected stored recipe %q with %q %q %q", name, ingredient, amount, unit)
 		}
+
 		if source != "Family cookbook" {
 			t.Fatalf("unexpected stored recipe source %q", source)
 		}
