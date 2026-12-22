@@ -111,4 +111,13 @@ usage = '''
 arg "<archive>"
 arg "<registry>"
 '''
-run = 'helm push "$usage_archive" "$usage_registry"'
+run = '''
+for retry in 1 2 3; do
+  if helm push "$usage_archive" "$usage_registry"; then
+    exit 0
+  fi
+  echo "Helm push failed. Retrying in 10 seconds ($retry/3)." >&2
+  sleep 10
+done
+helm push "$usage_archive" "$usage_registry"
+'''
