@@ -25,7 +25,7 @@
   const base = $derived(recipe.portions);
   let portions = $state(untrack(() => String(base)));
   let dialog = $state<WaDialog>();
-  let reader: HTMLElement;
+  let reader = $state<HTMLElement>();
   let reviewing = $state(false);
   let excluded = $state<number[]>([]);
   let destinationID = $state("");
@@ -73,7 +73,9 @@
       queryClient.setQueryData(listKey(account, list.id), list);
       void queryClient.invalidateQueries({ queryKey: summariesKey(account) });
       addedTo = list;
-      reader.scrollTop = 0;
+      if (reader) {
+        reader.scrollTop = 0;
+      }
       attempt = undefined;
       if (dialog) {
         dialog.open = false;
