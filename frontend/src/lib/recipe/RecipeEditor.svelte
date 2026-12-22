@@ -163,6 +163,12 @@
           maxlength={200}
           required
         ></wa-input>
+        <wa-input
+          bind:this={sourceInput}
+          value={initial?.source ?? ""}
+          label={$messages.recipes.source}
+          placeholder={$messages.recipes.sourceHint}
+        ></wa-input>
         <wa-number-input
           bind:this={yieldInput}
           value={String(initial?.portions ?? 1)}
@@ -175,12 +181,6 @@
         >
           <span slot="end">{$messages.recipes.targetPortions}</span>
         </wa-number-input>
-        <wa-input
-          bind:this={sourceInput}
-          value={initial?.source ?? ""}
-          label={$messages.recipes.source}
-          placeholder={$messages.recipes.sourceHint}
-        ></wa-input>
       </div>
       <h2>{$messages.recipes.ingredients}</h2>
       <div class="add">

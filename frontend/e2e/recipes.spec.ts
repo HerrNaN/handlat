@@ -500,37 +500,34 @@ test.describe("with Recipes enabled", () => {
 
   test("adds, preserves, changes and clears a recipe source", async ({ page }) => {
     await openSavedRecipe(page);
-    const edit = async () => {
-      await page.getByRole("button", { name: "Actions for Tomato sauce" }).click();
-      await page.getByRole("menuitem", { name: "Edit recipe" }).click();
-    };
+    const edit = page.getByRole("button", { name: "Edit", exact: true });
     const field = page.getByRole("textbox", { name: "Source" });
     const save = page.getByRole("button", { name: "Save recipe" });
     const label = page.getByText("Source", { exact: true });
     const url = "https://example.org/sauce";
     await expect(label).toHaveCount(0);
-    await edit();
+    await edit.click();
     await field.fill(url);
     await save.click();
     await expect(page.getByRole("link", { name: url })).toHaveAttribute("href", url);
     await page.reload();
-    await edit();
+    await edit.click();
     await expect(field).toHaveValue(url);
     const request = page.waitForRequest((req) => req.method() === "PUT");
     await save.click();
     expect((await request).postDataJSON()).not.toHaveProperty("source");
     await expect(page.getByRole("link", { name: url })).toBeVisible();
     for (const text of ["Everyday cooking, p. 25", "javascript:alert(1)", "https://bad host"]) {
-      await edit();
+      await edit.click();
       await field.fill(text);
       await save.click();
-      await expect(page.locator("article section")).toContainText(text);
+      await expect(page.getByText(text, { exact: false })).toBeVisible();
       await expect(page.getByRole("link", { name: text })).toHaveCount(0);
     }
-    await edit();
+    await edit.click();
     await field.clear();
     await save.click();
-    await expect(page.getByRole("button", { name: "Actions for Tomato sauce" })).toBeVisible();
+    await expect(edit).toBeVisible();
     await expect(label).toHaveCount(0);
   });
 
