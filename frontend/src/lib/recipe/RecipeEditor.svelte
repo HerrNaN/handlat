@@ -10,6 +10,7 @@
   import "@awesome.me/webawesome/dist/styles/utilities/visually-hidden.css";
 
   import { ApiError } from "../api";
+  import PageHeader from "../components/PageHeader.svelte";
   import { language, messages } from "../i18n";
   import { formatQuantity, parseItemInput } from "../list/quantity";
   import { saveRecipe, type Recipe, type RecipeDraft } from "./api";
@@ -133,6 +134,18 @@
 </script>
 
 <form onsubmit={submit}>
+  <PageHeader title={initial ? $messages.recipes.edit : $messages.recipes.newRecipe} multiline>
+    {#snippet leading()}
+      <wa-button appearance="plain" onclick={onCancel} disabled={save.isPending}>
+        <wa-icon name="xmark" library="system" label={$messages.common.cancel}></wa-icon>
+      </wa-button>
+    {/snippet}
+    {#snippet actions()}
+      <wa-button variant="brand" type="submit" loading={save.isPending}>
+        {$messages.recipes.save}
+      </wa-button>
+    {/snippet}
+  </PageHeader>
   <div class="fields">
     <fieldset disabled={save.isPending}>
       <div class="details">
@@ -167,7 +180,7 @@
         >
           <span slot="label" class="wa-visually-hidden-force">{$messages.recipes.ingredient}</span>
         </wa-input>
-        <wa-button bind:this={addIngredientButton} onclick={addIngredient}>
+        <wa-button variant="brand" bind:this={addIngredientButton} onclick={addIngredient}>
           <wa-icon name="plus" label={$messages.recipes.addIngredient}></wa-icon>
         </wa-button>
       </div>
@@ -211,14 +224,6 @@
       {/if}
     </fieldset>
   </div>
-  <footer>
-    <div class="actions">
-      <wa-button onclick={onCancel} disabled={save.isPending}>{$messages.common.cancel}</wa-button>
-      <wa-button variant="brand" type="submit" loading={save.isPending}>
-        {$messages.recipes.save}
-      </wa-button>
-    </div>
-  </footer>
 </form>
 
 <wa-dialog
@@ -250,15 +255,11 @@
     overflow-y: auto;
   }
 
-  fieldset,
-  .actions {
+  fieldset {
     box-sizing: border-box;
     max-inline-size: 40rem;
     margin: 0 auto;
     padding: var(--wa-space-l);
-  }
-
-  fieldset {
     border: 0;
     min-inline-size: 0;
   }
@@ -326,17 +327,8 @@
     align-items: end;
   }
 
-  footer {
-    flex-shrink: 0;
-    border-block-start: 1px solid var(--wa-color-surface-border);
-    background-color: var(--wa-color-surface-default);
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: end;
-    gap: var(--wa-space-s);
-    padding-block: var(--wa-space-m);
+  h2 {
+    font-size: var(--wa-font-size-l);
+    margin-block: var(--wa-space-l) var(--wa-space-s);
   }
 </style>

@@ -112,6 +112,30 @@ test.describe("with Recipes enabled", () => {
     expect(await postFixture(page, "/api/recipes/enable")).toBe(204);
   });
 
+  test("keeps the cookbook header height when creating, viewing and editing a recipe", async ({
+    page,
+  }) => {
+    await openStarterCookbook(page);
+    const header = page.locator("header:has(> h1)");
+    const height = await header.evaluate((element) => element.getBoundingClientRect().height);
+    const expectHeader = async (name: string) => {
+      await expect(header.getByRole("heading", { name, exact: true })).toBeVisible();
+      await expect(header).toHaveCSS("height", `${height}px`);
+    };
+
+    await page.getByRole("link", { name: "Add recipe" }).click();
+    await expectHeader("New recipe");
+    const name = "Slow-roasted tomato sauce with garlic and fresh basil";
+    await page.getByRole("textbox", { name: "Recipe name" }).fill(name);
+    await page.getByRole("textbox", { name: "Ingredient", exact: true }).fill("Tomatoes");
+    await page.getByRole("button", { name: "Save recipe" }).click();
+    await expectHeader(name);
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await expectHeader("Edit recipe");
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expectHeader(name);
+  });
+
   test("creates a recipe from the empty collection and keeps ingredient entry focused", async ({
     page,
   }) => {
@@ -193,8 +217,7 @@ test.describe("with Recipes enabled", () => {
 
   test("keeps focus on buttons when removing recipe ingredients", async ({ page }) => {
     await openSavedRecipe(page);
-    await page.getByRole("button", { name: "Actions for Tomato sauce", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Edit recipe", exact: true }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
 
     const ingredientInput = page.getByRole("textbox", { name: "Ingredient", exact: true });
     await page.getByRole("button", { name: "Remove Tomatoes", exact: true }).click();
@@ -240,12 +263,13 @@ test.describe("with Recipes enabled", () => {
 
     await openSavedRecipe(page);
     await exerciseSteppers();
-    await page.getByRole("button", { name: "Actions for Tomato sauce", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Edit recipe", exact: true }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await exerciseSteppers();
   });
 
-  test("lays out ingredients and keeps the recipe header pinned on mobile", async ({ page }) => {
+  test("keeps recipe title and shopping action visible while ingredients scroll on mobile", async ({
+    page,
+  }) => {
     await openSavedRecipe(page);
     const recipeHeading = page.getByRole("heading", { name: "Tomato sauce" });
     await expect(recipeHeading).toBeVisible();
@@ -265,34 +289,18 @@ test.describe("with Recipes enabled", () => {
     await page.setViewportSize({ width: 320, height: 300 });
     await expect(portions).toBeInViewport();
     const portionBounds = await portions.boundingBox();
+    await expect(addToList).toBeInViewport();
     const actionBounds = await addToList.boundingBox();
     const headerBounds = await recipeHeading.boundingBox();
-    const ingredientHeadingBounds = await page
-      .getByRole("heading", { name: "Ingredients" })
-      .boundingBox();
-    const ingredientRowBounds = await page
-      .getByRole("listitem")
-      .filter({ has: basilName })
-      .boundingBox();
-    if (
-      !portionBounds ||
-      !actionBounds ||
-      !headerBounds ||
-      !ingredientHeadingBounds ||
-      !ingredientRowBounds
-    ) {
-      throw new Error("The recipe header, controls, and ingredients must be visible.");
+    if (!portionBounds || !actionBounds || !headerBounds) {
+      throw new Error("The recipe header, portions and shopping action must be visible.");
     }
     expect(actionBounds.y).toBeGreaterThan(portionBounds.y + portionBounds.height);
-    expect(actionBounds.y).toBeLessThan(ingredientHeadingBounds.y + ingredientHeadingBounds.height);
-    expect(actionBounds.y + actionBounds.height).toBeGreaterThan(ingredientHeadingBounds.y);
-    expect(actionBounds.x + actionBounds.width).toBeCloseTo(
-      ingredientRowBounds.x + ingredientRowBounds.width,
-    );
-
     await basilName.scrollIntoViewIfNeeded();
     await expect.poll(async () => (await portions.boundingBox())?.y).toBeLessThan(portionBounds.y);
     await expect.poll(async () => (await recipeHeading.boundingBox())?.y).toBe(headerBounds.y);
+    await expect(addToList).toBeInViewport();
+    expect((await addToList.boundingBox())?.y).toBe(actionBounds.y);
     await expect(page.locator("main > .wrapper")).toHaveJSProperty("scrollTop", 0);
   });
 
@@ -493,8 +501,7 @@ test.describe("with Recipes enabled", () => {
     const viewRowHeights = await page
       .locator("article section li")
       .evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
-    await page.getByRole("button", { name: "Actions for Tomato sauce" }).click();
-    await page.getByRole("menuitem", { name: "Edit recipe" }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     const editTomatoes = page.getByRole("button", { name: "400 g Tomatoes" });
     await expect(editTomatoes).toBeVisible();
     const editRowHeights = await page
@@ -506,7 +513,7 @@ test.describe("with Recipes enabled", () => {
     await expect(editor.getByRole("textbox", { name: "Ingredient name" })).toHaveValue("tomatoes");
     await editor.getByRole("button", { name: "Close", exact: true }).click();
     await expect(editor).toHaveJSProperty("open", false);
-    const saveRecipe = page.locator("form > footer").getByRole("button", { name: "Save recipe" });
+    const saveRecipe = page.getByRole("button", { name: "Save recipe", exact: true });
     await page.setViewportSize({ width: 390, height: 360 });
     await expectPinned(page.locator("form > .fields"), saveRecipe);
     await page.getByRole("textbox", { name: "Recipe name" }).fill("Sunday tomato sauce");

@@ -60,6 +60,7 @@ export const sv: Messages = {
     name: "Receptnamn",
     yield: "Ger",
     targetPortions: "Portioner",
+    editShort: "Ändra",
     ingredients: "Ingredienser",
     ingredient: "Ingrediens",
     ingredientName: "Ingrediensnamn",

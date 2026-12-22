@@ -60,6 +60,7 @@ export const en = {
     name: "Recipe name",
     yield: "Yield",
     targetPortions: "Portions",
+    editShort: "Edit",
     ingredients: "Ingredients",
     ingredient: "Ingredient",
     ingredientName: "Ingredient name",

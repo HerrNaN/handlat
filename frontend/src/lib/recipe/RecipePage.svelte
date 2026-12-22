@@ -30,6 +30,12 @@
       : navigate("/recipes", { replace });
   };
   const editing = $derived(!isNew && route.search.edit === true);
+  const edit = () =>
+    navigate("/recipes/:recipeId", {
+      params: { recipeId: id },
+      search: { edit: true },
+      replace: true,
+    });
   const closeEditor = () =>
     navigate("/recipes/:recipeId", { params: { recipeId: id }, replace: true });
   const saved = (recipe: Recipe) => {
@@ -43,41 +49,34 @@
 </script>
 
 <article>
-  <PageHeader
-    title={isNew
-      ? $messages.recipes.newRecipe
-      : editing
-        ? $messages.recipes.edit
-        : (detail.data?.name ?? $messages.nav.recipes)}
-  >
-    {#snippet leading()}
-      <wa-button appearance="plain" onclick={() => back()}>
-        <wa-icon name="arrow-left" label={$messages.common.back}></wa-icon>
-      </wa-button>
-    {/snippet}
-    {#snippet actions()}
-      {#if !isNew && detail.data && !editing}
-        <RecipeActions
-          recipe={detail.data}
-          {account}
-          onEdit={() => {
-            void navigate("/recipes/:recipeId", {
-              params: { recipeId: id },
-              search: { edit: true },
-              replace: true,
-            });
-          }}
-          onDeleted={() => back(true)}
-        />
-      {/if}
-    {/snippet}
-  </PageHeader>
   {#if isNew && collection.isSuccess}
     <RecipeEditor cookbookId={selectedID} onSave={saved} onCancel={() => back()} />
   {:else if editing && detail.isSuccess}
     <RecipeEditor recipe={detail.data} onSave={saved} onCancel={closeEditor} />
   {:else}
-    <div class="recipe-content">
+    {@const title = isNew
+      ? $messages.recipes.newRecipe
+      : (detail.data?.name ?? $messages.nav.recipes)}
+    <PageHeader {title} multiline>
+      {#snippet leading()}
+        <wa-button appearance="plain" onclick={() => back()}>
+          <wa-icon name="arrow-left" label={$messages.common.back}></wa-icon>
+        </wa-button>
+      {/snippet}
+      {#snippet actions()}
+        {#if !isNew && detail.data && !editing}
+          <div class="tools">
+            <wa-button appearance="plain" variant="brand" onclick={edit}
+              >{$messages.recipes.editShort}</wa-button
+            >
+            <RecipeActions recipe={detail.data} {account} onDeleted={() => back(true)} />
+          </div>
+        {/if}
+      {/snippet}
+    </PageHeader>
+    {#if !isNew && detail.isSuccess}
+      <RecipeIngredients recipe={detail.data} {account} />
+    {:else}
       <section>
         {#if isNew}
           {#if collection.isPending}
@@ -93,15 +92,17 @@
         {:else if detail.isError}
           <p role="alert">{$messages.recipes.loadFailed}</p>
           <wa-button onclick={() => detail.refetch()}>{$messages.common.tryAgain}</wa-button>
-        {:else if detail.data}
-          <RecipeIngredients recipe={detail.data} {account} />
         {/if}
       </section>
-    </div>
+    {/if}
   {/if}
 </article>
 
 <style>
+  .tools {
+    display: flex;
+    align-items: center;
+  }
   article {
     --ingredient-row-height: 2.5rem;
 
@@ -111,13 +112,8 @@
     overflow: hidden;
   }
 
-  .recipe-content {
-    flex: 1;
-    min-block-size: 0;
-    overflow-y: auto;
-  }
-
   section {
+    overflow-y: auto;
     max-inline-size: 40rem;
     margin-inline: auto;
     padding: var(--wa-space-l);
