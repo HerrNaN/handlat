@@ -112,6 +112,30 @@ test.describe("with Recipes enabled", () => {
     expect(await postFixture(page, "/api/recipes/enable")).toBe(204);
   });
 
+  test("keeps the cookbook header height when creating, viewing and editing a recipe", async ({
+    page,
+  }) => {
+    await openStarterCookbook(page);
+    const header = page.locator("header:has(> h1)");
+    const height = await header.evaluate((element) => element.getBoundingClientRect().height);
+    const expectHeader = async (name: string) => {
+      await expect(header.getByRole("heading", { name, exact: true })).toBeVisible();
+      await expect(header).toHaveCSS("height", `${height}px`);
+    };
+
+    await page.getByRole("link", { name: "Add recipe" }).click();
+    await expectHeader("New recipe");
+    const name = "Slow-roasted tomato sauce with garlic and fresh basil";
+    await page.getByRole("textbox", { name: "Recipe name" }).fill(name);
+    await page.getByRole("textbox", { name: "Ingredient", exact: true }).fill("Tomatoes");
+    await page.getByRole("button", { name: "Save recipe" }).click();
+    await expectHeader(name);
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await expectHeader("Edit recipe");
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expectHeader(name);
+  });
+
   test("creates a recipe from the empty collection and keeps ingredient entry focused", async ({
     page,
   }) => {

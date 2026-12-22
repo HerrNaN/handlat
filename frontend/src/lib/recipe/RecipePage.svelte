@@ -57,8 +57,7 @@
     {@const title = isNew
       ? $messages.recipes.newRecipe
       : (detail.data?.name ?? $messages.nav.recipes)}
-    <PageHeader {title}>
-      {#snippet titleContent()}<span class="heading">{title}</span>{/snippet}
+    <PageHeader {title} multiline>
       {#snippet leading()}
         <wa-button appearance="plain" onclick={() => back()}>
           <wa-icon name="arrow-left" label={$messages.common.back}></wa-icon>
@@ -100,25 +99,6 @@
 </article>
 
 <style>
-  .heading {
-    white-space: normal;
-    overflow-wrap: anywhere;
-    line-height: 1.25;
-    font-weight: 600;
-    font-size: 1.2rem;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  @media (max-height: 420px) {
-    .heading {
-      -webkit-line-clamp: 1;
-      line-clamp: 1;
-    }
-  }
-
   .tools {
     display: flex;
     align-items: center;
