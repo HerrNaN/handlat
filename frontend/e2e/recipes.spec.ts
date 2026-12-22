@@ -144,6 +144,7 @@ test.describe("with Recipes enabled", () => {
     await expect(page.getByRole("link", { name: "Add recipe" })).toBeVisible();
     await page.getByRole("link", { name: "Create recipe" }).click();
     await page.getByRole("textbox", { name: "Recipe name" }).fill("Tomato sauce");
+    await page.getByRole("button", { name: "Add source" }).click();
     await page.getByRole("textbox", { name: "Source" }).fill("ISBN 9781234567890");
     await page.getByRole("spinbutton", { name: "Yield" }).fill("4");
 
