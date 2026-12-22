@@ -5,7 +5,7 @@
   import WaNumberInput from "@awesome.me/webawesome/dist/components/number-input/number-input.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import { createMutation } from "@tanstack/svelte-query";
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
 
   import "@awesome.me/webawesome/dist/styles/utilities/visually-hidden.css";
 
@@ -139,6 +139,11 @@
     ingredientError = undefined;
     focusTarget?.focus();
   };
+  const addSource = async () => {
+    sourceVisible = true;
+    await tick();
+    sourceInput?.focus();
+  };
 </script>
 
 <form onsubmit={submit}>
@@ -176,7 +181,7 @@
             appearance="plain"
             variant="brand"
             size="small"
-            onclick={() => (sourceVisible = true)}
+            onclick={addSource}
             class="add-source"
           >
             <wa-icon slot="start" name="plus" aria-hidden="true"></wa-icon>
