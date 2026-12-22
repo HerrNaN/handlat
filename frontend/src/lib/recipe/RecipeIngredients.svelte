@@ -31,6 +31,9 @@
   let destinationID = $state("");
   let addedTo = $state<ShoppingList>();
   const target = $derived(parsePortions(portions));
+  const isWebLink = (source: string) =>
+    /^https?:\/\/[^/\s?#][^\s]*$/i.test(source) && URL.canParse(source);
+
   const scaled = $derived(
     recipe.ingredients.map((ingredient, index) => {
       const scaled =
@@ -124,6 +127,17 @@
       <wa-button href={p("/lists/:id", { params: { id: addedTo.id } })}>
         {$messages.recipes.openList}
       </wa-button>
+    {/if}
+
+    {#if recipe.source}
+      <p class="source">
+        <span>{$messages.recipes.source}</span> ·
+        {#if isWebLink(recipe.source)}
+          <a href={recipe.source} target="_blank" rel="noopener noreferrer">{recipe.source}</a>
+        {:else}
+          {recipe.source}
+        {/if}
+      </p>
     {/if}
 
     <wa-number-input
@@ -288,6 +302,13 @@
   p[role="status"] {
     margin-block: 0 var(--wa-space-s);
     overflow-wrap: anywhere;
+  }
+  .source {
+    margin-block: 0 var(--wa-space-m);
+    color: var(--wa-color-text-quiet);
+    font-size: var(--wa-font-size-s);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
   }
   section wa-button {
     margin-block-end: var(--wa-space-m);

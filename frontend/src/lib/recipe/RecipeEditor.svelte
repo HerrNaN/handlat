@@ -5,7 +5,7 @@
   import WaNumberInput from "@awesome.me/webawesome/dist/components/number-input/number-input.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import { createMutation } from "@tanstack/svelte-query";
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
 
   import "@awesome.me/webawesome/dist/styles/utilities/visually-hidden.css";
 
@@ -40,6 +40,8 @@
   let rows = $state(
     initial?.ingredients.map((ingredient) => ({ key: nextKey++, ingredient })) ?? [],
   );
+  let sourceInput = $state<WaInput>();
+  let sourceVisible = $state(Boolean(initial?.source));
   let nameInput = $state<WaInput>();
   let yieldInput = $state<WaNumberInput>();
   let ingredientInput = $state<WaInput>();
@@ -107,7 +109,13 @@
     }
     invalid = !name || portions === undefined || rows.length === 0;
     if (name && portions !== undefined && rows.length) {
-      save.mutate({ name, portions, ingredients: rows.map(({ ingredient }) => ingredient) });
+      const source = sourceInput?.value?.trim() ?? "";
+      save.mutate({
+        name,
+        portions,
+        source: source === (initial?.source ?? "") ? undefined : source,
+        ingredients: rows.map(({ ingredient }) => ingredient),
+      });
     }
   };
 
@@ -130,6 +138,11 @@
     rows = rows.filter(({ key }) => key !== ingredientKey);
     ingredientError = undefined;
     focusTarget?.focus();
+  };
+  const addSource = async () => {
+    sourceVisible = true;
+    await tick();
+    sourceInput?.focus();
   };
 </script>
 
@@ -156,6 +169,25 @@
           maxlength={200}
           required
         ></wa-input>
+        {#if sourceVisible}
+          <wa-input
+            bind:this={sourceInput}
+            value={initial?.source ?? ""}
+            label={$messages.recipes.source}
+            placeholder={$messages.recipes.sourceHint}
+          ></wa-input>
+        {:else}
+          <wa-button
+            appearance="plain"
+            variant="brand"
+            size="small"
+            onclick={addSource}
+            class="add-source"
+          >
+            <wa-icon slot="start" name="plus" aria-hidden="true"></wa-icon>
+            {$messages.recipes.addSource}
+          </wa-button>
+        {/if}
         <wa-number-input
           bind:this={yieldInput}
           value={String(initial?.portions ?? 1)}
@@ -276,6 +308,10 @@
 
   wa-number-input::part(stepper) {
     touch-action: manipulation;
+  }
+
+  .add-source {
+    justify-self: start;
   }
 
   ul {

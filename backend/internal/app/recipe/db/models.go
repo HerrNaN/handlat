@@ -112,6 +112,7 @@ type Recipe struct {
 	CollectionID int64
 	Name         string
 	Portions     int64
+	Source       *string
 }
 
 type RecipeCollection struct {

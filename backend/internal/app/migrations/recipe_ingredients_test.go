@@ -60,16 +60,21 @@ func TestRecipeIngredientMigration(t *testing.T) {
 	requireRecipeMigrationOK(t, migrations.Up(conn))
 
 	var (
+		source          sql.NullString
 		cookbookID      int64
 		members         int
 		hasDefaultTable bool
 	)
 	requireRecipeMigrationOK(t, conn.QueryRowContext(ctx, `
-		SELECT cookbook_id,
+		SELECT cookbook_id, (SELECT source FROM recipes WHERE id = 'recipe'),
 		       (SELECT count(*) FROM cookbook_members WHERE cookbook_id = 1),
 		       EXISTS(SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'default_cookbooks')
 		FROM cookbook_members WHERE user_id = x'01' AND cookbook_id = 1
-	`).Scan(&cookbookID, &members, &hasDefaultTable))
+	`).Scan(&cookbookID, &source, &members, &hasDefaultTable))
+
+	if source.Valid {
+		t.Fatalf("legacy recipe has source %q", source.String)
+	}
 
 	if cookbookID != 1 || members != 1 || hasDefaultTable {
 		t.Fatalf("migrated cookbook = %d, members = %d, default table = %v",

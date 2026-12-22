@@ -17,6 +17,7 @@ const invitationTokenSchema = z.object({ token: z.string() });
 const cookbookIDSchema = cookbookSchema.pick({ id: true });
 const recipeSchema = summarySchema.extend({
   cookbookId: z.string(),
+  source: z.string().optional(),
   portions: z.number().int().positive(),
   ingredients: z.array(
     z.object({ name: z.string(), amount: AmountSchema.optional(), unit: UnitSchema.optional() }),

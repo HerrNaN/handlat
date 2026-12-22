@@ -52,7 +52,7 @@ WHERE m.user_id = @user_id AND (CAST(@private_only AS INTEGER) = 0 OR NOT EXISTS
 ORDER BY r.name COLLATE NOCASE, r.id;
 
 -- name: GetRecipe :many
-SELECT r.id, r.collection_id, r.name, r.portions, i.name AS ingredient_name, i.amount, i.unit
+SELECT r.id, r.collection_id, r.name, r.portions, r.source, i.name AS ingredient_name, i.amount, i.unit
 FROM recipes r
 JOIN cookbook_members m ON m.cookbook_id = r.collection_id
 LEFT JOIN recipe_ingredients i ON i.recipe_id = r.id
@@ -63,13 +63,14 @@ AND (CAST(@private_only AS INTEGER) = 0 OR NOT EXISTS (
 ORDER BY i.position;
 
 -- name: CreateRecipe :execrows
-INSERT INTO recipes (id, collection_id, name, portions)
-SELECT @id, cookbook_id, @name, @portions FROM cookbook_members
+INSERT INTO recipes (id, collection_id, name, portions, source)
+SELECT @id, cookbook_id, @name, @portions, sqlc.narg(source) FROM cookbook_members
 WHERE cookbook_id = @cookbook_id AND user_id = @user_id
 ON CONFLICT (id) DO NOTHING;
 
 -- name: UpdateRecipe :execrows
-UPDATE recipes SET name = @name, portions = @portions
+UPDATE recipes SET name = @name, portions = @portions,
+    source = NULLIF(COALESCE(sqlc.narg(source), source), '')
 WHERE id = @id AND collection_id IN (
     SELECT m.cookbook_id FROM cookbook_members m WHERE m.user_id = @user_id
     AND (CAST(@private_only AS INTEGER) = 0 OR NOT EXISTS (
