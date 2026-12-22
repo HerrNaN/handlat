@@ -59,6 +59,7 @@ export const sv: Messages = {
     save: "Spara recept",
     name: "Receptnamn",
     source: "Källa",
+    addSource: "Lägg till källa",
     sourceHint: "Länk, kokbokstitel eller ISBN (valfritt)",
     yield: "Ger",
     targetPortions: "Portioner",

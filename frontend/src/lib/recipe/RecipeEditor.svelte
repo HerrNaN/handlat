@@ -41,6 +41,7 @@
     initial?.ingredients.map((ingredient) => ({ key: nextKey++, ingredient })) ?? [],
   );
   let sourceInput = $state<WaInput>();
+  let sourceVisible = $state(Boolean(initial?.source));
   let nameInput = $state<WaInput>();
   let yieldInput = $state<WaNumberInput>();
   let ingredientInput = $state<WaInput>();
@@ -163,12 +164,18 @@
           maxlength={200}
           required
         ></wa-input>
-        <wa-input
-          bind:this={sourceInput}
-          value={initial?.source ?? ""}
-          label={$messages.recipes.source}
-          placeholder={$messages.recipes.sourceHint}
-        ></wa-input>
+        {#if sourceVisible}
+          <wa-input
+            bind:this={sourceInput}
+            value={initial?.source ?? ""}
+            label={$messages.recipes.source}
+            placeholder={$messages.recipes.sourceHint}
+          ></wa-input>
+        {:else}
+          <wa-button appearance="plain" size="small" onclick={() => (sourceVisible = true)}>
+            {$messages.recipes.addSource}
+          </wa-button>
+        {/if}
         <wa-number-input
           bind:this={yieldInput}
           value={String(initial?.portions ?? 1)}

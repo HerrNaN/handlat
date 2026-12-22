@@ -59,6 +59,7 @@ export const en = {
     save: "Save recipe",
     name: "Recipe name",
     source: "Source",
+    addSource: "Add source",
     sourceHint: "Link, cookbook title or ISBN (optional)",
     yield: "Yield",
     targetPortions: "Portions",

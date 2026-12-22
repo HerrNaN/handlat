@@ -501,12 +501,14 @@ test.describe("with Recipes enabled", () => {
   test("adds, preserves, changes and clears a recipe source", async ({ page }) => {
     await openSavedRecipe(page);
     const edit = page.getByRole("button", { name: "Edit", exact: true });
+    const addSource = page.getByRole("button", { name: "Add source" });
     const field = page.getByRole("textbox", { name: "Source" });
     const save = page.getByRole("button", { name: "Save recipe" });
     const label = page.getByText("Source", { exact: true });
     const url = "https://example.org/sauce";
     await expect(label).toHaveCount(0);
     await edit.click();
+    await addSource.click();
     await field.fill(url);
     await save.click();
     await expect(page.getByRole("link", { name: url })).toHaveAttribute("href", url);
