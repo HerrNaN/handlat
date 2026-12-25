@@ -159,31 +159,59 @@ test("opens the overview with multiple collections and marks a collection shared
   }
 });
 
-test("uses the chosen default owner and protects the last household member", async ({ page }) => {
-  await enableRecipes(page);
-  await page.goto("/recipes");
+const createHousehold = async (page: Page) => {
   await page.getByRole("button", { name: "New household" }).click();
   const dialog = page.locator('wa-dialog[label="New household"]');
   await dialog.getByRole("textbox", { name: "Household" }).fill("Home");
   await dialog.getByRole("button", { name: "New household" }).click();
   await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
-  await back(page);
-  const preference = page.getByRole("combobox", { name: "Default recipe owner" });
-  await preference.selectOption({ label: "Home" });
-  await expect(preference).toBeEnabled();
-  await page.reload();
-  await expect(preference.locator("option:checked")).toHaveText("Home");
-  await page.getByRole("link", { name: /Home/ }).click();
-  await page.getByRole("link", { name: "Add recipe" }).click();
-  await expect(
-    page.getByRole("combobox", { name: "Recipe owner" }).locator("option:checked"),
-  ).toHaveText("Home");
-  await page.getByRole("textbox", { name: "Recipe name" }).fill("Soup");
+};
+
+const saveRecipe = async (page: Page, name: string, expectedOwner: string) => {
+  await page.getByRole("textbox", { name: "Recipe name" }).fill(name);
   await page.getByRole("spinbutton", { name: "Yield" }).fill("2");
   await page.getByRole("textbox", { name: "Ingredient", exact: true }).fill("Tomatoes");
   await page.getByRole("button", { name: "Save recipe" }).click();
-  await expect(page.getByRole("heading", { name: "Soup" })).toBeVisible();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  const saved = await page.request.get(`/api${new URL(page.url()).pathname}`);
+  expect(await saved.json()).toMatchObject({ name, ownerId: expectedOwner });
+};
+
+test("My Recipes and household recipes use their own owner even when the default differs", async ({
+  page,
+}) => {
+  await enableRecipes(page);
+  await page.goto("/recipes");
+  await createHousehold(page);
+  const homeID = new URL(page.url()).pathname.split("/").pop()!;
+  const add = page.getByRole("link", { name: "Add recipe" });
+  const owner = page.getByRole("combobox", { name: "Recipe owner" });
+  await add.click();
+  await expect(page.getByRole("textbox", { name: "Recipe name" })).toBeVisible();
+  await expect(owner).toHaveCount(0);
+  await saveRecipe(page, "Soup", homeID);
   await recipesTab(page).click();
+  const personal = page.getByRole("link", { name: /My Recipes/ });
+  const home = page.getByRole("link", { name: /Home/ });
+  const setDefault = page.getByRole("menuitem", { name: "Set as default owner" });
+  await expect(personal.getByText("Default owner")).toBeVisible();
+  await page.getByRole("button", { name: "Actions for Home" }).click();
+  await setDefault.click();
+  await expect(home.getByText("Default owner")).toBeVisible();
+  await page.reload();
+  await expect(home.getByText("Default owner")).toBeVisible();
+  await personal.click();
+  await expect(page.getByText("No recipes yet")).toBeVisible();
+  const personalID = new URL(page.url()).pathname.split("/").pop()!;
+  await add.click();
+  await expect(page.getByRole("textbox", { name: "Recipe name" })).toBeVisible();
+  await expect(owner).toHaveCount(0);
+  await saveRecipe(page, "Salad", personalID);
+  await recipesTab(page).click();
+  await page.getByRole("button", { name: "Actions for My Recipes" }).click();
+  await expect(page.getByRole("menuitem")).toHaveCount(1);
+  await setDefault.click();
+  await expect(personal.getByText("Default owner")).toBeVisible();
   await page.getByRole("button", { name: "Actions for Home" }).click();
   await page.getByRole("menuitem", { name: "Leave household" }).click();
   await page
@@ -191,4 +219,26 @@ test("uses the chosen default owner and protects the last household member", asy
     .getByRole("button", { name: "Leave household" })
     .click();
   await expect(page.getByRole("alert")).toContainText("Another member must join");
+});
+
+test("ordinary collections offer the default owner and allow an override", async ({ page }) => {
+  await enableRecipes(page);
+  await page.goto("/recipes");
+  await createHousehold(page);
+  await back(page);
+  const personal = page.getByRole("link", { name: /My Recipes/ });
+  const personalID = (await personal.getAttribute("href"))!.split("/").pop()!;
+  await page.getByRole("button", { name: "Actions for Home" }).click();
+  await page.getByRole("menuitem", { name: "Set as default owner" }).click();
+  await expect(page.getByRole("link", { name: /Home/ }).getByText("Default owner")).toBeVisible();
+  await createRecipeCollection(page, "Friends");
+  await page.getByRole("link", { name: "Add recipe" }).click();
+  const owner = page.getByRole("combobox", { name: "Recipe owner" });
+  await expect(owner).toHaveValue("Home");
+  await owner.click();
+  await page.getByRole("option", { name: "Me", exact: true }).click();
+  await expect(owner).toHaveValue("Me");
+  await saveRecipe(page, "Pasta", personalID);
+  await back(page);
+  await expect(page.getByRole("link", { name: "Pasta" })).toBeVisible();
 });
