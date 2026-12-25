@@ -126,6 +126,12 @@ type RecipeCollectionReference struct {
 	RecipeID           string
 }
 
+type RecipeHouseholdMember struct {
+	OwnerID int64
+	UserID  []byte
+	Shared  int64
+}
+
 type RecipeIngredient struct {
 	RecipeID string
 	Position int64
@@ -135,8 +141,7 @@ type RecipeIngredient struct {
 }
 
 type RecipeOwner struct {
-	ID     int64
-	UserID []byte
+	ID int64
 }
 
 type RecipeOwnerDefault struct {

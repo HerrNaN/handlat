@@ -21,6 +21,7 @@
     selectedID ?? (typeof route.state === "string" ? route.state : undefined),
   );
   const collection = $derived(overview.data?.find((item) => item.id === origin));
+  const households = $derived(overview.data?.filter((item) => item.kind === "household") ?? []);
   const detail = createQuery(() => ({
     queryKey: recipeKey(account, id),
     queryFn: ({ signal }) => getRecipe(id, signal),
@@ -61,12 +62,10 @@
 </script>
 
 <article>
-  {#if isNew && collection && overview.data}
+  {#if isNew && collection && households.length}
     <RecipeEditor
       recipeCollectionId={selectedID}
-      owners={collection.kind === "collection"
-        ? overview.data.filter((item) => item.kind !== "collection")
-        : [collection]}
+      owners={collection.kind === "collection" ? households : [collection]}
       onSave={saved}
       onCancel={() => back()}
     />
@@ -100,6 +99,10 @@
         {#if isNew}
           {#if overview.isPending}
             <p role="status">{$messages.recipes.loading}</p>
+          {:else if overview.isSuccess && !households.length}
+            <p>{$messages.collections.setupInfo}</p>
+            <wa-button onclick={() => navigate("/recipes")}>{$messages.collections.setup}</wa-button
+            >
           {:else if overview.isError || !collection}
             <p role="alert">{$messages.recipes.loadFailed}</p>
             <wa-button onclick={() => overview.refetch()}>{$messages.common.tryAgain}</wa-button>

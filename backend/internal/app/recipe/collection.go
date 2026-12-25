@@ -36,6 +36,7 @@ func (h *Handler) registerRecipeCollections(
 		h.createRecipeCollectionInvitation,
 	)
 	routes.HandleFunc("PUT /recipe-collections/{id}/default", h.setDefaultOwner)
+	routes.HandleFunc("PUT /recipe-collections/{id}/name", h.renameHousehold)
 	protected := requireSession(routes)
 	mux.Handle("/recipe-collections", protected)
 	mux.Handle("/recipe-collections/", protected)
@@ -62,11 +63,7 @@ func resolveOwner(
 ) (db.ResolveOwnerRow, error) {
 	var id int64
 
-	switch requested {
-	case "":
-	case "personal":
-		id = -1
-	default:
+	if requested != "" {
 		parsed, err := recipeCollectionID(requested)
 		if err != nil {
 			return db.ResolveOwnerRow{}, err
@@ -90,7 +87,7 @@ func (h *Handler) setDefaultOwner(w http.ResponseWriter, r *http.Request) {
 
 	if err = h.queries.SetDefaultOwner(
 		ctx,
-		db.SetDefaultOwnerParams{UserID: user, OwnerID: owner.ID},
+		db.SetDefaultOwnerParams{UserID: user, OwnerID: owner.OwnerID},
 	); err != nil {
 		h.fail(w, err)
 		return
@@ -117,10 +114,18 @@ func insertRecipeCollection(
 		}
 	}
 
-	return id, q.AddRecipeCollectionMember(
+	return id, joinCollection(ctx, q, id, user)
+}
+
+func joinCollection(ctx context.Context, q *db.Queries, id int64, user []byte) error {
+	if err := q.AddRecipeCollectionMember(
 		ctx,
 		db.AddRecipeCollectionMemberParams{RecipeCollectionID: id, UserID: user},
-	)
+	); err != nil {
+		return err
+	}
+
+	return q.DefaultSoleHousehold(ctx, user)
 }
 
 func recipeCollectionRecipes(
@@ -201,6 +206,33 @@ func (h *Handler) getRecipeCollection(w http.ResponseWriter, r *http.Request) {
 		Name    *string   `json:"name"`
 		Recipes []summary `json:"recipes"`
 	}{strconv.FormatInt(value.ID, 10), value.Name, recipes})
+}
+
+func (h *Handler) renameHousehold(w http.ResponseWriter, r *http.Request) {
+	id, err := recipeCollectionID(r.PathValue("id"))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+
+	var input struct {
+		Name string `json:"name"`
+	}
+
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	decoder.DisallowUnknownFields()
+
+	if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF ||
+		!validName(&input.Name) {
+		util.WriteAPIError(w, http.StatusBadRequest, "invalid_recipe_collection", nil)
+		return
+	}
+
+	rows, err := h.queries.RenameHousehold(
+		r.Context(),
+		db.RenameHouseholdParams{ID: id, Name: &input.Name, UserID: auth.UserID(r.Context())},
+	)
+	h.membershipResponse(w, rows, err)
 }
 
 func (h *Handler) createRecipeCollection(w http.ResponseWriter, r *http.Request) {
@@ -311,6 +343,11 @@ func (h *Handler) leaveRecipeCollection(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if err := q.DeleteEmptyRecipeCollection(ctx, id); err != nil {
+		h.fail(w, err)
+		return
+	}
+
+	if err := q.DefaultSoleHousehold(ctx, user); err != nil {
 		h.fail(w, err)
 		return
 	}

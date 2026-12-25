@@ -119,8 +119,17 @@ func TestPrivateRecipeCollection(t *testing.T) {
 	}
 
 	request(owner, http.MethodPost, root, body, http.StatusForbidden)
-	collectionCount(2)
+	collectionCount(0)
 	request(owner, http.MethodPost, enable, "", http.StatusNoContent)
+	collectionCount(0)
+	request(owner, http.MethodPost, root, `{"id":"`+id+`",`+draft[1:], http.StatusConflict)
+	request(
+		owner,
+		http.MethodPost,
+		"/recipe-collections",
+		`{"name":"Solo","household":true}`,
+		http.StatusCreated,
+	)
 
 	invalid := strings.Replace(body, `"portions":4`, `"portions":0`, 1)
 	request(owner, http.MethodPost, root, invalid, http.StatusBadRequest)
@@ -135,7 +144,7 @@ func TestPrivateRecipeCollection(t *testing.T) {
 	request(owner, http.MethodPost, root, tooManyIngredients, http.StatusBadRequest)
 
 	request(owner, http.MethodPost, enable, "", http.StatusNoContent)
-	collectionCount(2)
+	collectionCount(1)
 
 	first := request(owner, http.MethodPost, root, body, http.StatusCreated)
 
@@ -180,7 +189,7 @@ func TestPrivateRecipeCollection(t *testing.T) {
 
 	another := strings.Replace(body, id, "53ee1a5f-2fe0-4640-b15e-cee8f340683c", 1)
 	request(owner, http.MethodPost, root, another, http.StatusCreated)
-	collectionCount(2)
+	collectionCount(1)
 
 	request(guest, http.MethodPost, enable, "", http.StatusNoContent)
 
@@ -198,7 +207,7 @@ func TestPrivateRecipeCollection(t *testing.T) {
 	request(guest, http.MethodPut, path, draft, http.StatusNotFound)
 	request(guest, http.MethodDelete, path, "", http.StatusNotFound)
 	request(guest, http.MethodPost, root, body, http.StatusNotFound)
-	collectionCount(2)
+	collectionCount(1)
 
 	const replacement = `{"name":"Tomato salsa","portions":2,"ingredients":[{"name":"Cilantro","amount":"1,5","unit":"msk"}]}`
 
@@ -218,9 +227,16 @@ func TestPrivateRecipeCollection(t *testing.T) {
 
 	request(owner, http.MethodDelete, path, "", http.StatusNoContent)
 	request(owner, http.MethodGet, path, "", http.StatusNotFound)
-	collectionCount(2)
+	collectionCount(1)
 
-	request(owner, http.MethodDelete, "/recipe-collections/1", "", http.StatusNotFound)
+	request(
+		owner,
+		http.MethodDelete,
+		root+"/53ee1a5f-2fe0-4640-b15e-cee8f340683c",
+		"",
+		http.StatusNoContent,
+	)
+	request(owner, http.MethodDelete, "/recipe-collections/1", "", http.StatusNoContent)
 	request(owner, http.MethodPost, "/recipe-collections/1/invitations", "", http.StatusNotFound)
-	collectionCount(2)
+	collectionCount(0)
 }
