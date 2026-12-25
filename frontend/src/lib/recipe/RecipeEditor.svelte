@@ -3,7 +3,9 @@
   import WaDialog from "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import WaInput from "@awesome.me/webawesome/dist/components/input/input.js";
   import WaNumberInput from "@awesome.me/webawesome/dist/components/number-input/number-input.js";
+  import WaSelect from "@awesome.me/webawesome/dist/components/select/select.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
+  import "@awesome.me/webawesome/dist/components/option/option.js";
   import { createMutation } from "@tanstack/svelte-query";
   import { tick, untrack } from "svelte";
 
@@ -38,7 +40,9 @@
 
   // The draft is seeded once so background refetches cannot overwrite unsaved edits.
   const initial = untrack(() => recipe);
-  let ownerId = $state(untrack(() => owners.find((item) => item.isDefault)?.id));
+  let ownerId = $state(
+    untrack(() => (owners.length === 1 ? owners[0].id : owners.find((item) => item.isDefault)?.id)),
+  );
   const id = initial?.id ?? crypto.randomUUID();
   let rows = $state(
     initial?.ingredients.map((ingredient) => ({ key: nextKey++, ingredient })) ?? [],
@@ -174,14 +178,21 @@
           required
         ></wa-input>
         {#if !initial && owners.length > 1}
-          <label
-            >{$messages.collections.owner}
-            <select bind:value={ownerId}>
-              {#each owners as owner (owner.id)}
-                <option value={owner.id}>{owner.name ?? $messages.collections.personal}</option>
-              {/each}
-            </select>
-          </label>
+          <wa-select
+            label={$messages.collections.owner}
+            value={ownerId}
+            disabled={save.isPending}
+            onchange={(event: Event) => {
+              const value = (event.currentTarget as WaSelect).value;
+              if (typeof value === "string") {
+                ownerId = value;
+              }
+            }}
+          >
+            {#each owners as owner (owner.id)}
+              <wa-option value={owner.id}>{owner.name ?? $messages.collections.personal}</wa-option>
+            {/each}
+          </wa-select>
         {/if}
         {#if sourceVisible}
           <wa-input
@@ -288,13 +299,6 @@
 </wa-dialog>
 
 <style>
-  select {
-    font: inherit;
-    max-width: 100%;
-    margin-inline-start: var(--wa-space-s);
-    padding: var(--wa-space-xs);
-    border-radius: var(--wa-border-radius-s);
-  }
   form {
     display: flex;
     flex: 1;

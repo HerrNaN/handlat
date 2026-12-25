@@ -64,7 +64,9 @@
   {#if isNew && collection && overview.data}
     <RecipeEditor
       recipeCollectionId={selectedID}
-      owners={overview.data.filter((item) => item.kind !== "collection")}
+      owners={collection.kind === "collection"
+        ? overview.data.filter((item) => item.kind !== "collection")
+        : [collection]}
       onSave={saved}
       onCancel={() => back()}
     />

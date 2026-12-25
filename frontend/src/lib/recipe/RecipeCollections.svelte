@@ -92,6 +92,9 @@
       return;
     }
     const action = (event.detail.item as WaDropdownItem).value;
+    if (action === "set-default") {
+      preference.mutate({ id: collection.id, account: $session.id });
+    }
     if (action === "share") {
       void share();
     }
@@ -120,28 +123,13 @@
     {:else if overview.data.length === 0}
       <p>{$messages.collections.empty}</p>
     {:else}
-      {#if owners.length > 1}
-        <label
-          >{$messages.collections.defaultOwner}
-          <select
-            onchange={(event) =>
-              $session &&
-              preference.mutate({ id: event.currentTarget.value, account: $session.id })}
-            disabled={preference.isPending}
-          >
-            {#each owners as owner (owner.id)}
-              <option value={owner.id} selected={owner.isDefault}
-                >{owner.name ?? $messages.collections.personal}</option
-              >
-            {/each}
-          </select>
-        </label>
-        {#if preference.isError}<p role="alert">{$messages.collections.saveFailed}</p>{/if}
-      {/if}
+      {#if preference.isError}<p role="alert">{$messages.collections.saveFailed}</p>{/if}
       <ul>
         {#each overview.data as collection (collection.id)}
           {@const name = collection.name ?? $messages.collections.starterName}
           {@const home = collection.kind === "household"}
+          {@const personal = collection.kind === "personal"}
+          {@const canSetDefault = collection.kind !== "collection" && !collection.isDefault}
           <li>
             <a
               href={p("/recipes/collections/:recipeCollectionId", {
@@ -149,15 +137,26 @@
               })}
             >
               <wa-icon name={home ? "house" : "book"} aria-hidden="true"></wa-icon>
-              <span>{name}</span>
-              {#if home}<wa-badge>{$messages.collections.household}</wa-badge>{/if}
-              {#if collection.shared}
+              <span class="name">
+                <span>{name}</span>
+                {#if home}
+                  <small
+                    >{$messages.collections.household}{#if collection.shared}
+                      · {$messages.lists.shared}{/if}</small
+                  >
+                {/if}
+              </span>
+              {#if owners.length > 1 && collection.isDefault}
+                <wa-badge variant="brand" appearance="filled" pill
+                  >{$messages.collections.defaultOwner}</wa-badge
+                >
+              {:else if !home && collection.shared}
                 <wa-badge variant="neutral" appearance="filled" pill>
                   {$messages.lists.shared}
                 </wa-badge>
               {/if}
             </a>
-            {#if collection.kind !== "personal"}
+            {#if !personal || canSetDefault}
               <ShareInvitation
                 {name}
                 label={home ? $messages.collections.inviteHousehold : $messages.collections.share}
@@ -175,23 +174,31 @@
                       <wa-icon name="ellipsis-vertical" label={$messages.recipes.actionsFor(name)}
                       ></wa-icon>
                     </wa-button>
-                    <wa-dropdown-item value="share">
-                      <wa-icon slot="icon" name="share-nodes" aria-hidden="true"></wa-icon>
-                      {home ? $messages.collections.inviteHousehold : $messages.collections.share}
-                    </wa-dropdown-item>
-                    <wa-dropdown-item value="leave" variant="danger">
-                      <wa-icon
-                        slot="icon"
-                        name={collection.shared ? "arrow-right-from-bracket" : "trash-can"}
-                        variant="solid"
-                        aria-hidden="true"
-                      ></wa-icon>
-                      {home
-                        ? $messages.collections.leaveHousehold
-                        : collection.shared
-                          ? $messages.collections.leave
-                          : $messages.collections.delete}
-                    </wa-dropdown-item>
+                    {#if canSetDefault}
+                      <wa-dropdown-item value="set-default" disabled={preference.isPending}>
+                        <wa-icon slot="icon" name="star"></wa-icon>
+                        {$messages.collections.setDefaultOwner}
+                      </wa-dropdown-item>
+                    {/if}
+                    {#if !personal}
+                      <wa-dropdown-item value="share">
+                        <wa-icon slot="icon" name="share-nodes" aria-hidden="true"></wa-icon>
+                        {home ? $messages.collections.inviteHousehold : $messages.collections.share}
+                      </wa-dropdown-item>
+                      <wa-dropdown-item value="leave" variant="danger">
+                        <wa-icon
+                          slot="icon"
+                          name={collection.shared ? "arrow-right-from-bracket" : "trash-can"}
+                          variant="solid"
+                          aria-hidden="true"
+                        ></wa-icon>
+                        {home
+                          ? $messages.collections.leaveHousehold
+                          : collection.shared
+                            ? $messages.collections.leave
+                            : $messages.collections.delete}
+                      </wa-dropdown-item>
+                    {/if}
                   </wa-dropdown>
                 {/snippet}
               </ShareInvitation>
@@ -275,18 +282,6 @@
 </wa-dialog>
 
 <style>
-  label {
-    display: flex;
-    align-items: center;
-    gap: var(--wa-space-s);
-    margin: var(--wa-space-m);
-  }
-  select {
-    font: inherit;
-    min-width: 0;
-    padding: var(--wa-space-xs);
-    border-radius: var(--wa-border-radius-s);
-  }
   article {
     height: 100%;
     display: flex;
@@ -330,8 +325,18 @@
     text-decoration: none;
   }
 
-  a span {
+  .name {
     flex: 1;
+    min-width: 0;
+    display: grid;
+  }
+
+  small {
+    color: var(--wa-color-text-quiet);
+    font-size: var(--wa-font-size-s);
+  }
+
+  .name span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

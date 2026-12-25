@@ -25,9 +25,12 @@ stay yours.
 
 Anyone signed in to Handlat can read a recipe with its link.
 
-Each recipe has one owner. By default, you own recipes you create or copy.
-You can later choose one of your households as the default owner.
-MCP uses the same default unless you specify an owner for that recipe.
+You own recipes you create in My Recipes. A household owns recipes
+created in its internal collection.
+
+When creating a recipe in another collection or saving a copy, you can
+choose the owner. The default is you, but you can set a household as
+your default owner. MCP uses this default unless you specify an owner.
 
 ## How do collections work?
 
