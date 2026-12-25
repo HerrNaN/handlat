@@ -95,6 +95,10 @@ func TestManageRecipe(t *testing.T) {
 	request(guest, http.MethodDelete, path, "", http.StatusNoContent)
 
 	var references int
-	require.NoError(t, conn.QueryRowContext(ctx, "SELECT count(*) FROM recipe_collection_references").Scan(&references))
+	require.NoError(
+		t,
+		conn.QueryRowContext(ctx, "SELECT count(*) FROM recipe_collection_references").
+			Scan(&references),
+	)
 	require.Zero(t, references)
 }
