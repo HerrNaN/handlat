@@ -62,8 +62,9 @@ INSERT INTO recipe_collection_references (recipe_collection_id, recipe_id) VALUE
 ON CONFLICT DO NOTHING;
 
 -- name: ListRecipes :many
-SELECT r.id, r.name, CAST(EXISTS(SELECT 1 FROM recipe_collection_members m
-    WHERE m.recipe_collection_id = r.owner_id AND m.user_id = @user_id) AS INTEGER) AS editable
+SELECT r.id, r.name, CAST(r.owner_id <> @recipe_collection_id AS INTEGER) AS referenced,
+    CAST(EXISTS(SELECT 1 FROM recipe_collection_members m
+        WHERE m.recipe_collection_id = r.owner_id AND m.user_id = @user_id) AS INTEGER) AS editable
 FROM recipes r WHERE r.owner_id = @recipe_collection_id OR r.id IN (
     SELECT recipe_id FROM recipe_collection_references WHERE recipe_collection_id = @recipe_collection_id
 )
@@ -135,3 +136,25 @@ RETURNING recipe_collection_id;
 
 -- name: RecipeOwner :one
 SELECT owner_id FROM recipes WHERE id = @id;
+
+-- name: RemoveReference :exec
+DELETE FROM recipe_collection_references
+WHERE recipe_collection_id = @recipe_collection_id AND recipe_id = @recipe_id;
+
+-- name: TransferRecipe :execrows
+UPDATE recipes SET owner_id = @owner_id
+WHERE recipes.id = @recipe_id
+AND owner_id IN (SELECT o.id FROM recipe_owners o WHERE o.user_id = @user_id)
+AND EXISTS (
+    SELECT 1 FROM recipe_owners o JOIN recipe_collection_members m ON m.recipe_collection_id = o.id
+    WHERE o.id = @owner_id AND o.user_id IS NULL AND m.user_id = @user_id
+);
+
+-- name: CopyRecipe :execrows
+INSERT INTO recipes (id, owner_id, name, portions, source)
+SELECT @new_id, @owner_id, r.name, r.portions, r.source FROM recipes r WHERE r.id = @original_id
+ON CONFLICT (id) DO NOTHING;
+
+-- name: CopyIngredients :exec
+INSERT INTO recipe_ingredients (recipe_id, position, name, amount, unit)
+SELECT @new_id, i.position, i.name, i.amount, i.unit FROM recipe_ingredients i WHERE i.recipe_id = @original_id;

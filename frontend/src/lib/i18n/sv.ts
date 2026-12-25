@@ -24,6 +24,18 @@ export const sv: Messages = {
     dismiss: "Stäng installationsmeddelandet",
   },
   collections: {
+    reference: "Spara en referens",
+    referenceInfo: "Ändringar i originalet visas även här.",
+    copy: "Spara en kopia",
+    copyInfo: "Kopian kan redigeras oberoende av originalet.",
+    transfer: "Överför ägarskap",
+    transferInfo:
+      "Receptet flyttas från Mina recept. Alla i hushållet kan ändra eller ta bort det. Du kan inte flytta tillbaka det.",
+    remove: "Ta bort från samlingen",
+    removeInfo: "Bara referensen i den här samlingen tas bort.",
+    destination: "Spara i",
+    ownerOnly: "Bara i ägarens recept",
+    householdName: (name: string) => `${name} (hushåll)`,
     household: "Hushåll",
     newHousehold: "Nytt hushåll",
     inviteHousehold: "Bjud in till hushåll",

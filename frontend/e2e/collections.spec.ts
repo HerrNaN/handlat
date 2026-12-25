@@ -139,6 +139,21 @@ test("opens the overview with multiple collections and marks a collection shared
     await expect(guest.getByRole("heading", { name: "Collections" })).toBeVisible();
     await guest.goto(recipeUrl);
     await expect(guest.getByRole("heading", { name: "Tomato soup" })).toBeVisible();
+    await guest.getByRole("button", { name: "Actions for Tomato soup" }).click();
+    await guest.getByRole("menuitem", { name: "Save a reference" }).click();
+    const save = guest.locator('wa-dialog[label="Save a reference"]');
+    await save.getByRole("combobox", { name: "Save to" }).selectOption({ label: "My Recipes" });
+    await save.getByRole("button", { name: "Save a reference" }).click();
+    await expect(guest.getByRole("heading", { name: "My Recipes" })).toBeVisible();
+    await guest.getByRole("link", { name: "Tomato soup" }).click();
+    await guest.getByRole("button", { name: "Actions for Tomato soup" }).click();
+    await guest.getByRole("menuitem", { name: "Save a copy" }).click();
+    await guest
+      .locator('wa-dialog[label="Save a copy"]')
+      .getByRole("button", { name: "Save a copy" })
+      .click();
+    await expect(guest.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+    await expect(guest).not.toHaveURL(recipeUrl);
   } finally {
     await guestContext.close();
   }

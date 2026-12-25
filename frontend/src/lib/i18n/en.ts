@@ -25,6 +25,18 @@ export const en = {
     dismiss: "Dismiss install banner",
   },
   collections: {
+    reference: "Save a reference",
+    referenceInfo: "Changes to the original will appear here too.",
+    copy: "Save a copy",
+    copyInfo: "The copy can be edited independently.",
+    transfer: "Transfer ownership",
+    transferInfo:
+      "This moves the recipe out of My Recipes. Everyone in the household can edit or delete it. You cannot transfer it back.",
+    remove: "Remove from collection",
+    removeInfo: "Only the reference in this collection will be removed.",
+    destination: "Save to",
+    ownerOnly: "Owner’s recipes only",
+    householdName: (name: string) => `${name} (household)`,
     household: "Household",
     newHousehold: "New household",
     inviteHousehold: "Invite to household",

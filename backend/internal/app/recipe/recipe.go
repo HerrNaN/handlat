@@ -37,6 +37,7 @@ type ingredient struct {
 }
 
 type recipe struct {
+	CopyFrom           string       `json:"copyFrom,omitempty"`
 	ID                 string       `json:"id,omitempty"`
 	OwnerID            string       `json:"ownerId,omitempty"`
 	RecipeCollectionID string       `json:"recipeCollectionId,omitempty"`
@@ -47,9 +48,10 @@ type recipe struct {
 }
 
 type summary struct {
-	Editable bool   `json:"editable,omitempty"`
-	ID       string `json:"id"`
-	Name     string `json:"name"`
+	Referenced bool   `json:"referenced,omitempty"`
+	Editable   bool   `json:"editable,omitempty"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
 }
 
 type Handler struct {
@@ -81,6 +83,10 @@ func (h *Handler) registerRecipes(
 	privateOnly int64,
 ) {
 	routes := http.NewServeMux()
+	if privateOnly == 0 {
+		routes.HandleFunc("PUT /recipes/{id}/owner/{owner}", h.transfer)
+	}
+
 	routes.HandleFunc(
 		"GET /recipes",
 		func(w http.ResponseWriter, r *http.Request) { h.index(w, r, privateOnly) },
@@ -227,7 +233,20 @@ func readRecipe(w http.ResponseWriter, r *http.Request) (recipe, bool) {
 	}
 
 	id, err := uuid.Parse(value.ID)
-	if err != nil || id == uuid.Nil || !validName(&value.Name) ||
+	if err != nil || id == uuid.Nil {
+		return value, false
+	}
+
+	value.ID = id.String()
+	if value.CopyFrom != "" {
+		return value, r.Method == http.MethodPost && value.CopyFrom != value.ID &&
+			value.Name == "" &&
+			value.Portions == 0 &&
+			value.Source == nil &&
+			value.Ingredients == nil
+	}
+
+	if !validName(&value.Name) ||
 		value.Portions < 1 || value.Portions > maxPortions ||
 		len(value.Ingredients) == 0 || len(value.Ingredients) > maxIngredients {
 		return value, false
@@ -241,7 +260,6 @@ func readRecipe(w http.ResponseWriter, r *http.Request) (recipe, bool) {
 		}
 	}
 
-	value.ID = id.String()
 	for i := range value.Ingredients {
 		item := &value.Ingredients[i]
 		if !validName(&item.Name) || !list.NormalizeAmount(item.Amount) ||
@@ -255,7 +273,8 @@ func readRecipe(w http.ResponseWriter, r *http.Request) (recipe, bool) {
 
 func (h *Handler) save(w http.ResponseWriter, r *http.Request, privateOnly int64) {
 	value, ok := readRecipe(w, r)
-	if !ok || value.OwnerID != "" && r.Method != http.MethodPost ||
+	if !ok || value.CopyFrom != "" && privateOnly != 0 ||
+		value.OwnerID != "" && r.Method != http.MethodPost ||
 		value.RecipeCollectionID != "" && (r.Method != http.MethodPost || privateOnly != 0) {
 		util.WriteAPIError(w, http.StatusBadRequest, "invalid_recipe", nil)
 		return
@@ -287,31 +306,6 @@ type householdCreationKey struct{}
 // WithHouseholdCreation permits MCP creation only. All other MCP operations stay personal.
 func WithHouseholdCreation(ctx context.Context) context.Context {
 	return context.WithValue(ctx, householdCreationKey{}, true)
-}
-
-func saveReference(
-	ctx context.Context,
-	q *db.Queries,
-	user []byte,
-	destination, id string,
-	ownerID int64,
-) error {
-	collectionID, err := recipeCollectionID(destination)
-	if err != nil || collectionID == ownerID {
-		return err
-	}
-
-	if _, err := q.GetRecipeCollection(
-		ctx,
-		db.GetRecipeCollectionParams{ID: collectionID, UserID: user},
-	); err != nil {
-		return err
-	}
-
-	return q.AddReference(
-		ctx,
-		db.AddReferenceParams{RecipeCollectionID: collectionID, RecipeID: id},
-	)
 }
 
 func (h *Handler) store(
@@ -359,26 +353,21 @@ func (h *Handler) store(
 		ownerID = owner.ID
 		household = owner.Household != 0
 
-		rows, err := q.CreateRecipe(ctx, db.CreateRecipeParams{
-			ID:       value.ID,
-			OwnerID:  ownerID,
-			Name:     value.Name,
-			Portions: value.Portions,
-			Source:   value.Source,
-		})
+		rows, err := insertRecipe(ctx, q, value, ownerID)
 		if err != nil {
 			return recipe{}, err
 		}
 
 		writeIngredients = rows != 0
 		if writeIngredients && value.RecipeCollectionID != "" {
-			if err := saveReference(
+			if err := changeReference(
 				ctx,
 				q,
 				user,
 				value.RecipeCollectionID,
 				value.ID,
 				ownerID,
+				false,
 			); err != nil {
 				return recipe{}, err
 			}
@@ -405,7 +394,7 @@ func (h *Handler) store(
 		}
 	}
 
-	if writeIngredients {
+	if writeIngredients && value.CopyFrom == "" {
 		for position, item := range value.Ingredients {
 			if err := q.AddRecipeIngredient(ctx, db.AddRecipeIngredientParams{
 				RecipeID: value.ID, Position: int64(position), Name: item.Name,

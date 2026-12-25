@@ -589,4 +589,54 @@ test.describe("with Recipes enabled", () => {
     await expect(page.getByText(/Save your first recipe/)).toBeVisible();
     await expect(page).toHaveURL(/\/recipes\/collections\/\d+$/);
   });
+
+  test("saves a live reference, removes it, copies the recipe and transfers the original", async ({
+    page,
+  }) => {
+    expect(
+      await postFixture(page, "/api/recipe-collections", { name: "Home", household: true }),
+    ).toBe(201);
+    expect(await postFixture(page, "/api/recipe-collections", { name: "Friends" })).toBe(201);
+    await openSavedRecipe(page);
+    const original = page.url();
+    const openAction = async (name: string) => {
+      await page.getByRole("button", { name: "Actions for Tomato sauce" }).click();
+      await page.getByRole("menuitem", { name, exact: true }).click();
+      const dialog = page.locator(`wa-dialog[label="${name}"]`);
+      await expect(page.getByRole("dialog", { name, exact: true })).toBeVisible();
+      return dialog;
+    };
+    const save = await openAction("Save a reference");
+    await save.getByRole("combobox", { name: "Save to" }).selectOption({ label: "Friends" });
+    await save.getByRole("button", { name: "Save a reference" }).click();
+    await expect(page.getByRole("heading", { name: "Friends" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Tomato sauce" })).toHaveAttribute(
+      "href",
+      new URL(original).pathname,
+    );
+    const remove = await openAction("Remove from collection");
+    await remove.getByRole("button", { name: "Remove from collection" }).click();
+    await expect(page.getByText("No recipes yet")).toBeVisible();
+    await page.goto(original);
+    const copy = await openAction("Save a copy");
+    await copy.getByRole("combobox", { name: "Save to" }).selectOption({ label: "Friends" });
+    await copy.getByRole("button", { name: "Save a copy" }).click();
+    await expect(page).not.toHaveURL(original);
+    await expect(page.getByRole("heading", { name: "Tomato sauce" })).toBeVisible();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Friends" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Tomato sauce" })).not.toHaveAttribute(
+      "href",
+      new URL(original).pathname,
+    );
+    await page.goto(original);
+    const transfer = await openAction("Transfer ownership");
+    await expect(transfer.getByRole("combobox").locator("option:checked")).toHaveText("Home");
+    await transfer.getByRole("button", { name: "Transfer ownership" }).click();
+    await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Tomato sauce" })).toHaveAttribute(
+      "href",
+      new URL(original).pathname,
+    );
+  });
 });

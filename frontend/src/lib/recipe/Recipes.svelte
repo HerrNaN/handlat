@@ -78,9 +78,10 @@
               <wa-icon name="kitchen-set" aria-hidden="true"></wa-icon>
               <span>{recipe.name}</span>
             </a>
-            {#if $session && recipe.editable}
+            {#if $session}
               <RecipeActions
                 {recipe}
+                current={recipeCollectionId}
                 account={$session.id}
                 onEdit={() => {
                   void navigate("/recipes/:recipeId", {

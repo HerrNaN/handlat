@@ -81,12 +81,19 @@
         </wa-button>
       {/snippet}
       {#snippet actions()}
-        {#if !isNew && detail.data?.ownerId && !editing}
+        {#if !isNew && detail.data && !editing && $session?.recipesEnabled}
           <div class="tools">
-            <wa-button appearance="plain" variant="brand" onclick={edit}
-              >{$messages.recipes.editShort}</wa-button
-            >
-            <RecipeActions recipe={detail.data} {account} onDeleted={() => back(true)} />
+            {#if detail.data.ownerId}<wa-button appearance="plain" variant="brand" onclick={edit}
+                >{$messages.recipes.editShort}</wa-button
+              >
+            {/if}
+            <RecipeActions
+              collections={overview.data}
+              current={collection?.id}
+              recipe={detail.data}
+              {account}
+              onDeleted={() => back(true)}
+            />
           </div>
         {/if}
       {/snippet}

@@ -47,9 +47,9 @@ one of these collections adds a reference there.
 
 The MVP supports all three actions one recipe at a time.
 
-- **Transfer ownership.** Make one of your households the owner of a recipe you own.
+- **Transfer ownership.** Move a recipe you own to a household. It leaves My Recipes. Existing references still work.
 - **Save a reference.** Save the recipe for yourself, for a household or
-  in a collection.
+  in a collection. Removing the reference leaves the original intact.
 - **Save a copy.** Choose who owns the new recipe and where to save it.
 
 ## Upgrade notes
