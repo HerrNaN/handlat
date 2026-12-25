@@ -11,47 +11,50 @@
   import { acceptInvitation, getInvitation } from "../list/api";
   import { listKey, summariesKey } from "../list/queries";
   import { queryClient } from "../query";
-  import { acceptCookbookInvitation, getCookbookInvitation, recipesKey } from "../recipe/api";
+  import {
+    acceptRecipeCollectionInvitation,
+    getRecipeCollectionInvitation,
+    recipesKey,
+  } from "../recipe/api";
   import CreateAccountButton from "../user/CreateAccountButton.svelte";
   import LoginButton from "../user/LoginButton.svelte";
   import { markRecipesEnabled, session } from "../user/session";
 
   const token = $derived(route.params.token ?? "");
-  const cookbook = $derived(
-    route.pathname.startsWith("/invitations/cookbooks/") ||
-      route.pathname.startsWith("/cookbook-invitations/"),
-  );
+  const collection = $derived(route.pathname.startsWith("/invitations/recipe-collections/"));
   let pending = $state(false);
   const invitation = createQuery(() => ({
-    queryKey: ["invitation", cookbook, token, $session?.id],
-    queryFn: ({ signal }) =>
-      cookbook ? getCookbookInvitation(token, signal) : getInvitation(token, signal),
+    queryKey: ["invitation", collection, token, $session?.id],
+    queryFn: async ({ signal }) =>
+      collection ? getRecipeCollectionInvitation(token, signal) : getInvitation(token, signal),
     retry: false,
   }));
   const acceptance = createMutation(() => ({
     mutationFn: async ({
       token,
-      cookbook,
+      collection,
     }: {
       token: string;
       account: string;
-      cookbook: boolean;
+      collection: boolean;
     }) =>
-      cookbook
-        ? { kind: "cookbook" as const, value: await acceptCookbookInvitation(token) }
+      collection
+        ? { kind: "collection" as const, value: await acceptRecipeCollectionInvitation(token) }
         : { kind: "list" as const, value: await acceptInvitation(token) },
     onSuccess: async ({ kind, value }, { account, token: acceptedToken }) => {
       if (
         account !== $session?.id ||
         acceptedToken !== token ||
-        cookbook !== (kind === "cookbook")
+        collection !== (kind === "collection")
       ) {
         return;
       }
-      if (kind === "cookbook") {
+      if (kind === "collection") {
         markRecipesEnabled(account);
         void queryClient.invalidateQueries({ queryKey: recipesKey(account) });
-        await navigate("/recipes/cookbooks/:cookbookId", { params: { cookbookId: value.id } });
+        await navigate("/recipes/collections/:recipeCollectionId", {
+          params: { recipeCollectionId: value.id },
+        });
       } else {
         queryClient.setQueryData(listKey(account, value.id), value);
         void queryClient.invalidateQueries({ queryKey: summariesKey(account) });
@@ -62,7 +65,7 @@
   const error = $derived(acceptance.error ?? invitation.error);
   const unavailable = $derived(error instanceof ApiError && error.status === 404);
   const cancel = () => {
-    if (cookbook && $session?.recipesEnabled) {
+    if (collection && $session?.recipesEnabled) {
       return navigate("/recipes");
     }
     return navigate($session ? "/lists" : "/login");
@@ -77,18 +80,23 @@
   {:else if invitation.data}
     <p>
       {$messages.invitations.inviteToJoin.beforeName}<strong
-        >{invitation.data.name ?? $messages.cookbooks.starterName}</strong
+        >{invitation.data.name ?? $messages.collections.starterName}</strong
       >{$messages.invitations.inviteToJoin.afterName}
     </p>
+    {#if "household" in invitation.data}<p>
+        {invitation.data.household
+          ? $messages.collections.householdAccess
+          : $messages.collections.collectionAccess}
+      </p>{/if}
     <div>
       {#if $session}
-        {#if cookbook && !$session.recipesEnabled}
-          <p>{$messages.cookbooks.acceptEnablesRecipes}</p>
+        {#if collection && !$session.recipesEnabled}
+          <p>{$messages.collections.acceptEnablesRecipes}</p>
         {/if}
         <wa-button
           variant="brand"
           disabled={acceptance.isPending}
-          onclick={() => $session && acceptance.mutate({ token, account: $session.id, cookbook })}
+          onclick={() => $session && acceptance.mutate({ token, account: $session.id, collection })}
         >
           {$messages.invitations.accept}
         </wa-button>

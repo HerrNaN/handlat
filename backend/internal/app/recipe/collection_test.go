@@ -17,9 +17,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestSharedCookbooks(t *testing.T) {
+func TestRecipeCollections(t *testing.T) {
 	ctx := t.Context()
-	conn, err := database.Open(ctx, filepath.Join(t.TempDir(), "cookbooks.sqlite"))
+	conn, err := database.Open(ctx, filepath.Join(t.TempDir(), "collections.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, conn.Close()) })
 	require.NoError(t, migrations.Up(conn))
@@ -40,42 +40,62 @@ func TestSharedCookbooks(t *testing.T) {
 	privateRequest := requests(t, privateMux)
 
 	const (
-		books   = "/cookbooks"
-		recipes = "/recipes"
+		collections = "/recipe-collections"
+		recipes     = "/recipes"
 	)
 
-	createBook := func(account, name string) string {
+	createCollection := func(account, name string) string {
 		t.Helper()
 
-		var book struct{ ID string }
+		var collection struct{ ID string }
 
-		body := request(account, http.MethodPost, books, `{"name":"`+name+`"}`, http.StatusCreated)
-		require.NoError(t, json.Unmarshal([]byte(body), &book))
-		require.NotEmpty(t, book.ID)
+		body := request(
+			account,
+			http.MethodPost,
+			collections,
+			`{"name":"`+name+`"}`,
+			http.StatusCreated,
+		)
+		require.NoError(t, json.Unmarshal([]byte(body), &collection))
+		require.NotEmpty(t, collection.ID)
 
-		return books + "/" + book.ID
+		return collections + "/" + collection.ID
 	}
-	invite := func(book string) string {
+	invite := func(collection string) string {
 		t.Helper()
 
 		var invitation struct{ Token string }
 
-		body := request(owner, http.MethodPost, book+"/invitations", "", http.StatusCreated)
+		body := request(owner, http.MethodPost, collection+"/invitations", "", http.StatusCreated)
 		require.NoError(t, json.Unmarshal([]byte(body), &invitation))
 		require.NotEmpty(t, invitation.Token)
 
-		return "/invitations/cookbooks/" + invitation.Token
+		return "/invitations/recipe-collections/" + invitation.Token
 	}
 
 	request(owner, http.MethodPost, recipes+"/enable", "", http.StatusNoContent)
 
-	first := books + "/1"
-	second := createBook(owner, "Family")
-	require.JSONEq(
+	first := collections + "/1"
+	second := createCollection(owner, "Family")
+
+	var household struct{ ID string }
+	require.NoError(
 		t,
-		`[{"id":"1","name":null,"shared":false},{"id":"2","name":"Family","shared":false}]`,
-		request(owner, http.MethodGet, books, "", http.StatusOK),
+		json.Unmarshal(
+			[]byte(
+				request(
+					owner,
+					http.MethodPost,
+					collections,
+					`{"name":"Home","household":true}`,
+					http.StatusCreated,
+				),
+			),
+			&household,
+		),
 	)
+	home := collections + "/" + household.ID
+	request(owner, http.MethodPut, home+"/default", "", http.StatusNoContent)
 	request(owner, http.MethodPut, second+"/default", "", http.StatusNotFound)
 
 	const (
@@ -83,9 +103,9 @@ func TestSharedCookbooks(t *testing.T) {
 		draft = `{"name":"Salsa","portions":4,"ingredients":[{"name":"Tomatoes"}]}`
 	)
 
-	body := `{"id":"` + id + `","cookbookId":"` + strings.TrimPrefix(
+	body := `{"id":"` + id + `","recipeCollectionId":"` + strings.TrimPrefix(
 		second,
-		books+"/",
+		collections+"/",
 	) + `",` + draft[1:]
 	path := recipes + "/" + id
 	request(owner, http.MethodPost, recipes, body, http.StatusCreated)
@@ -99,7 +119,7 @@ func TestSharedCookbooks(t *testing.T) {
 	expired := invite(second)
 	_, err = conn.ExecContext(
 		ctx,
-		"UPDATE cookbook_invitations SET expires_at = ?",
+		"UPDATE recipe_collection_invitations SET expires_at = ?",
 		time.Now().Add(-time.Minute).Unix(),
 	)
 	require.NoError(t, err)
@@ -108,7 +128,7 @@ func TestSharedCookbooks(t *testing.T) {
 	invitation := invite(second)
 	listInvitation := strings.Replace(
 		invitation,
-		"/invitations/cookbooks/",
+		"/invitations/recipe-collections/",
 		"/invitations/lists/",
 		1,
 	)
@@ -116,7 +136,7 @@ func TestSharedCookbooks(t *testing.T) {
 	request(guest, http.MethodPost, listInvitation+"/accept", "", http.StatusNotFound)
 	require.JSONEq(
 		t,
-		`{"name":"Family"}`,
+		`{"name":"Family","household":false}`,
 		request("", http.MethodGet, invitation, "", http.StatusOK),
 	)
 	request("", http.MethodPost, invitation+"/accept", "", http.StatusUnauthorized)
@@ -137,6 +157,12 @@ func TestSharedCookbooks(t *testing.T) {
 	)
 
 	updated := strings.Replace(draft, "Salsa", "Tomato Salsa", 1)
+	request(guest, http.MethodPut, path, updated, http.StatusNotFound)
+	request(guest, http.MethodDelete, path, "", http.StatusNotFound)
+	require.Contains(t, request(guest, http.MethodGet, second, "", http.StatusOK), "Salsa")
+	require.Contains(t, request(owner, http.MethodGet, home, "", http.StatusOK), "Salsa")
+	request(owner, http.MethodDelete, home, "", http.StatusConflict)
+	request(guest, http.MethodPost, invite(home)+"/accept", "", http.StatusOK)
 	request(guest, http.MethodPut, path, updated, http.StatusOK)
 	require.Contains(t, request(owner, http.MethodGet, path, "", http.StatusOK), "Tomato Salsa")
 	privateRequest(owner, http.MethodGet, path, "", http.StatusNotFound)
@@ -159,12 +185,32 @@ func TestSharedCookbooks(t *testing.T) {
 	request(outsider, http.MethodPost, recipes+"/enable", "", http.StatusNoContent)
 
 	request(outsider, http.MethodPost, recipes, guestBody, http.StatusNotFound)
-	request(outsider, http.MethodGet, path, "", http.StatusNotFound)
+	request(outsider, http.MethodGet, path, "", http.StatusOK)
+	request(outsider, http.MethodGet, recipes+"/"+guestID, "", http.StatusNotFound)
 	request(outsider, http.MethodPut, path, updated, http.StatusNotFound)
 	request(outsider, http.MethodDelete, path, "", http.StatusNotFound)
 
 	request(owner, http.MethodDelete, second, "", http.StatusNoContent)
 	request(owner, http.MethodGet, first, "", http.StatusOK)
-	request(owner, http.MethodGet, path, "", http.StatusNotFound)
+	request(guest, http.MethodDelete, second, "", http.StatusNoContent)
+	request(owner, http.MethodGet, path, "", http.StatusOK)
+	retryTarget := createCollection(owner, "Extra")
+	request(
+		owner,
+		http.MethodPost,
+		recipes,
+		strings.Replace(
+			body,
+			`"recipeCollectionId":"`+strings.TrimPrefix(second, collections+"/"),
+			`"recipeCollectionId":"`+strings.TrimPrefix(retryTarget, collections+"/"),
+			1,
+		),
+		http.StatusCreated,
+	)
+	require.NotContains(t, request(owner, http.MethodGet, retryTarget, "", http.StatusOK), "Salsa")
+	request(owner, http.MethodDelete, home, "", http.StatusNoContent)
+	request(owner, http.MethodPut, path, draft, http.StatusNotFound)
+	request(owner, http.MethodPost, recipes, `{"id":"`+guestID+`",`+draft[1:], http.StatusCreated)
+	require.Contains(t, request(owner, http.MethodGet, first, "", http.StatusOK), "Salsa")
 	request(guest, http.MethodGet, path, "", http.StatusOK)
 }

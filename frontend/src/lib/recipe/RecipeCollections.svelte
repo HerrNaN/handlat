@@ -1,0 +1,339 @@
+<script lang="ts">
+  import "@awesome.me/webawesome/dist/components/badge/badge.js";
+  import "@awesome.me/webawesome/dist/components/button/button.js";
+  import WaDialog from "@awesome.me/webawesome/dist/components/dialog/dialog.js";
+  import WaDropdownItem from "@awesome.me/webawesome/dist/components/dropdown-item/dropdown-item.js";
+  import "@awesome.me/webawesome/dist/components/dropdown/dropdown.js";
+  import "@awesome.me/webawesome/dist/components/icon/icon.js";
+  import WaInput from "@awesome.me/webawesome/dist/components/input/input.js";
+  import type { WaSelectEvent } from "@awesome.me/webawesome/dist/events/select.js";
+  import { createMutation, createQuery } from "@tanstack/svelte-query";
+
+  import { navigate, p } from "../../router";
+  import { ApiError } from "../api";
+  import PageHeader from "../components/PageHeader.svelte";
+  import ShareInvitation from "../components/ShareInvitation.svelte";
+  import { messages } from "../i18n";
+  import ListSkeleton from "../list/ListSkeleton.svelte";
+  import { queryClient } from "../query";
+  import { session } from "../user/session";
+  import {
+    recipeCollectionsQuery,
+    setDefaultOwner,
+    type RecipeCollection,
+    createRecipeCollection,
+    createRecipeCollectionInvitation,
+    leaveRecipeCollection,
+    recipesKey,
+  } from "./api";
+
+  const overview = createQuery(() => recipeCollectionsQuery($session?.id));
+  let createDialog = $state<WaDialog>();
+  let nameInput = $state<WaInput>();
+  let leaveDialog = $state<WaDialog>();
+  let leaving = $state<RecipeCollection>();
+  const refresh = (account: string) =>
+    queryClient.invalidateQueries({ queryKey: recipesKey(account) });
+
+  let household = $state(false);
+  const owners = $derived(overview.data?.filter((item) => item.kind !== "collection") ?? []);
+  const preference = createMutation(() => ({
+    mutationFn: ({ id }: { id: string; account: string }) => setDefaultOwner(id),
+    onSettled: (_data, _error, { account }) => refresh(account),
+  }));
+  const creation = createMutation(() => ({
+    mutationFn: ({ name }: { account: string; name: string }) =>
+      createRecipeCollection(name, household),
+    onSuccess: async ({ id }, { account }) => {
+      await refresh(account);
+      if (account === $session?.id) {
+        if (createDialog) {
+          createDialog.open = false;
+        }
+        await navigate("/recipes/collections/:recipeCollectionId", {
+          params: { recipeCollectionId: id },
+        });
+      }
+    },
+  }));
+  const departure = createMutation(() => ({
+    mutationFn: ({ id }: { account: string; id: string }) => leaveRecipeCollection(id),
+    onSuccess: async (_value, { account }) => {
+      await refresh(account);
+      if (account === $session?.id && leaveDialog) {
+        leaveDialog.open = false;
+      }
+    },
+  }));
+
+  const openCreation = (sharedOwnership: boolean) => {
+    household = sharedOwnership;
+    creation.reset();
+    if (nameInput) {
+      nameInput.value = "";
+    }
+    if (createDialog) {
+      createDialog.open = true;
+    }
+  };
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    const name = nameInput?.value?.trim();
+    if ($session && name && !creation.isPending) {
+      creation.mutate({ name, account: $session.id });
+    }
+  };
+  const selectAction = (
+    event: WaSelectEvent,
+    collection: RecipeCollection,
+    share: () => Promise<void>,
+  ) => {
+    if (!$session) {
+      return;
+    }
+    const action = (event.detail.item as WaDropdownItem).value;
+    if (action === "share") {
+      void share();
+    }
+    if (action === "leave" && leaveDialog) {
+      departure.reset();
+      leaving = collection;
+      leaveDialog.open = true;
+    }
+  };
+</script>
+
+<article>
+  <PageHeader title={$messages.collections.title}>
+    {#snippet actions()}
+      <wa-button appearance="plain" onclick={() => openCreation(false)}>
+        <wa-icon name="plus" label={$messages.collections.new}></wa-icon>
+      </wa-button>
+    {/snippet}
+  </PageHeader>
+  <div class="content">
+    {#if overview.isPending}
+      <ListSkeleton overview label={$messages.recipes.loading} />
+    {:else if overview.isError}
+      <p role="alert">{$messages.collections.loadFailed}</p>
+      <wa-button onclick={() => overview.refetch()}>{$messages.common.tryAgain}</wa-button>
+    {:else if overview.data.length === 0}
+      <p>{$messages.collections.empty}</p>
+    {:else}
+      {#if owners.length > 1}
+        <label
+          >{$messages.collections.defaultOwner}
+          <select
+            onchange={(event) =>
+              $session &&
+              preference.mutate({ id: event.currentTarget.value, account: $session.id })}
+            disabled={preference.isPending}
+          >
+            {#each owners as owner (owner.id)}
+              <option value={owner.id} selected={owner.isDefault}
+                >{owner.name ?? $messages.collections.personal}</option
+              >
+            {/each}
+          </select>
+        </label>
+        {#if preference.isError}<p role="alert">{$messages.collections.saveFailed}</p>{/if}
+      {/if}
+      <ul>
+        {#each overview.data as collection (collection.id)}
+          {@const name = collection.name ?? $messages.collections.starterName}
+          {@const home = collection.kind === "household"}
+          <li>
+            <a
+              href={p("/recipes/collections/:recipeCollectionId", {
+                params: { recipeCollectionId: collection.id },
+              })}
+            >
+              <wa-icon name={home ? "house" : "book"} aria-hidden="true"></wa-icon>
+              <span>{name}</span>
+              {#if home}<wa-badge>{$messages.collections.household}</wa-badge>{/if}
+              {#if collection.shared}
+                <wa-badge variant="neutral" appearance="filled" pill>
+                  {$messages.lists.shared}
+                </wa-badge>
+              {/if}
+            </a>
+            {#if collection.kind !== "personal"}
+              <ShareInvitation
+                {name}
+                label={home ? $messages.collections.inviteHousehold : $messages.collections.share}
+                createLink={async () => {
+                  const { token } = await createRecipeCollectionInvitation(collection.id);
+                  return p("/invitations/recipe-collections/:token", { params: { token } });
+                }}
+              >
+                {#snippet children(share)}
+                  <wa-dropdown
+                    placement="bottom-end"
+                    onwa-select={(event: WaSelectEvent) => selectAction(event, collection, share)}
+                  >
+                    <wa-button slot="trigger" appearance="plain">
+                      <wa-icon name="ellipsis-vertical" label={$messages.recipes.actionsFor(name)}
+                      ></wa-icon>
+                    </wa-button>
+                    <wa-dropdown-item value="share">
+                      <wa-icon slot="icon" name="share-nodes" aria-hidden="true"></wa-icon>
+                      {home ? $messages.collections.inviteHousehold : $messages.collections.share}
+                    </wa-dropdown-item>
+                    <wa-dropdown-item value="leave" variant="danger">
+                      <wa-icon
+                        slot="icon"
+                        name={collection.shared ? "arrow-right-from-bracket" : "trash-can"}
+                        variant="solid"
+                        aria-hidden="true"
+                      ></wa-icon>
+                      {home
+                        ? $messages.collections.leaveHousehold
+                        : collection.shared
+                          ? $messages.collections.leave
+                          : $messages.collections.delete}
+                    </wa-dropdown-item>
+                  </wa-dropdown>
+                {/snippet}
+              </ShareInvitation>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+      <wa-button appearance="plain" onclick={() => openCreation(true)}
+        ><wa-icon slot="start" name="plus"></wa-icon>{$messages.collections.newHousehold}</wa-button
+      >
+    {/if}
+  </div>
+</article>
+
+<wa-dialog
+  bind:this={createDialog}
+  label={household ? $messages.collections.newHousehold : $messages.collections.new}
+>
+  <form id="create-collection" onsubmit={submit}>
+    <p>
+      {household ? $messages.collections.householdAccess : $messages.collections.collectionAccess}
+    </p>
+    <wa-input
+      bind:this={nameInput}
+      label={household ? $messages.collections.household : $messages.collections.name}
+      maxlength={200}
+      required
+    ></wa-input>
+  </form>
+  {#if creation.isError}<p role="alert">{$messages.collections.saveFailed}</p>{/if}
+  <wa-button slot="footer" data-dialog="close" disabled={creation.isPending}>
+    {$messages.common.cancel}
+  </wa-button>
+  <wa-button
+    slot="footer"
+    type="submit"
+    form="create-collection"
+    variant="brand"
+    disabled={creation.isPending}
+  >
+    {household ? $messages.collections.newHousehold : $messages.collections.create}
+  </wa-button>
+</wa-dialog>
+
+<wa-dialog
+  bind:this={leaveDialog}
+  label={leaving?.kind === "household"
+    ? $messages.collections.leaveHousehold
+    : leaving?.shared
+      ? $messages.collections.leave
+      : $messages.collections.delete}
+>
+  <p>
+    {leaving?.kind === "household"
+      ? $messages.collections.confirmHousehold
+      : leaving?.shared
+        ? $messages.collections.confirmLeave
+        : $messages.collections.confirmDelete}
+  </p>
+  {#if departure.isError}<p role="alert">
+      {departure.error instanceof ApiError && departure.error.status === 409
+        ? $messages.collections.lastMember
+        : $messages.collections.saveFailed}
+    </p>{/if}
+  <wa-button slot="footer" data-dialog="close" disabled={departure.isPending}>
+    {$messages.common.cancel}
+  </wa-button>
+  <wa-button
+    slot="footer"
+    variant="danger"
+    disabled={!leaving || departure.isPending}
+    onclick={() =>
+      leaving && $session && departure.mutate({ id: leaving.id, account: $session.id })}
+  >
+    {leaving?.kind === "household"
+      ? $messages.collections.leaveHousehold
+      : leaving?.shared
+        ? $messages.collections.leave
+        : $messages.collections.delete}
+  </wa-button>
+</wa-dialog>
+
+<style>
+  label {
+    display: flex;
+    align-items: center;
+    gap: var(--wa-space-s);
+    margin: var(--wa-space-m);
+  }
+  select {
+    font: inherit;
+    min-width: 0;
+    padding: var(--wa-space-xs);
+    border-radius: var(--wa-border-radius-s);
+  }
+  article {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .content > p {
+    margin: var(--wa-space-m);
+  }
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: var(--wa-space-2xs);
+    display: grid;
+    gap: var(--wa-space-2xs);
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    padding-inline-end: var(--wa-space-xs);
+    background-color: var(--wa-color-neutral-fill-quiet);
+    border-radius: var(--wa-border-radius-s);
+  }
+
+  a {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--wa-space-xs);
+    padding: var(--wa-space-m);
+    color: var(--wa-color-text-normal);
+    text-decoration: none;
+  }
+
+  a span {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+</style>

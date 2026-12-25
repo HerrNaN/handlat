@@ -13,7 +13,7 @@
   import PageHeader from "../components/PageHeader.svelte";
   import { language, messages } from "../i18n";
   import { formatQuantity, parseItemInput } from "../list/quantity";
-  import { saveRecipe, type Recipe, type RecipeDraft } from "./api";
+  import { saveRecipe, type Recipe, type RecipeDraft, type RecipeCollection } from "./api";
   import EditIngredient from "./EditIngredient.svelte";
   import { formatIngredientName } from "./ingredientName";
   import { parsePortions } from "./scale";
@@ -24,18 +24,21 @@
 
   let {
     recipe,
-    cookbookId,
+    recipeCollectionId,
+    owners = [],
     onSave,
     onCancel,
   }: {
     recipe?: Recipe;
-    cookbookId?: string;
+    recipeCollectionId?: string;
+    owners?: RecipeCollection[];
     onSave: (value: Recipe) => void;
     onCancel: () => void;
   } = $props();
 
   // The draft is seeded once so background refetches cannot overwrite unsaved edits.
   const initial = untrack(() => recipe);
+  let ownerId = $state(untrack(() => owners.find((item) => item.isDefault)?.id));
   const id = initial?.id ?? crypto.randomUUID();
   let rows = $state(
     initial?.ingredients.map((ingredient) => ({ key: nextKey++, ingredient })) ?? [],
@@ -53,7 +56,8 @@
   let invalid = $state(false);
 
   const save = createMutation(() => ({
-    mutationFn: (draft: RecipeDraft) => saveRecipe(id, draft, !initial, cookbookId),
+    mutationFn: (draft: RecipeDraft) =>
+      saveRecipe(id, draft, !initial, recipeCollectionId, ownerId),
     onSuccess: onSave,
   }));
 
@@ -169,6 +173,16 @@
           maxlength={200}
           required
         ></wa-input>
+        {#if !initial && owners.length > 1}
+          <label
+            >{$messages.collections.owner}
+            <select bind:value={ownerId}>
+              {#each owners as owner (owner.id)}
+                <option value={owner.id}>{owner.name ?? $messages.collections.personal}</option>
+              {/each}
+            </select>
+          </label>
+        {/if}
         {#if sourceVisible}
           <wa-input
             bind:this={sourceInput}
@@ -274,6 +288,13 @@
 </wa-dialog>
 
 <style>
+  select {
+    font: inherit;
+    max-width: 100%;
+    margin-inline-start: var(--wa-space-s);
+    padding: var(--wa-space-xs);
+    border-radius: var(--wa-border-radius-s);
+  }
   form {
     display: flex;
     flex: 1;

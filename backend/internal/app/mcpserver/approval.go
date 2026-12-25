@@ -83,7 +83,13 @@ func (h *Handler) finishPasskey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	code, err := h.approve(r.Context(), p, browser, user)
+	code, err := h.approve(
+		r.Context(),
+		p,
+		browser,
+		user,
+		r.URL.Query().Get("householdCreation") == "1",
+	)
 	if err != nil {
 		h.approvalFailure(w, err)
 		return

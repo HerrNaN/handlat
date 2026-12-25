@@ -5,18 +5,25 @@ import { AmountSchema, UnitSchema } from "../list/quantity";
 import { clearSession } from "../user/session";
 
 const summarySchema = z.object({ id: z.string(), name: z.string() });
-const cookbookSchema = summarySchema.extend({
+const recipeCollectionSchema = summarySchema.extend({
   name: z.string().nullable(),
   shared: z.boolean(),
+  kind: z.enum(["personal", "household", "collection"]),
+  isDefault: z.boolean(),
 });
-const cookbookContentsSchema = cookbookSchema.pick({ id: true, name: true }).extend({
-  recipes: z.array(summarySchema),
+const recipeCollectionContentsSchema = recipeCollectionSchema
+  .pick({ id: true, name: true })
+  .extend({
+    recipes: z.array(summarySchema.extend({ editable: z.boolean().optional() })),
+  });
+const recipeCollectionInvitationSchema = z.object({
+  name: z.string().nullable(),
+  household: z.boolean(),
 });
-const cookbookInvitationSchema = z.object({ name: z.string().nullable() });
 const invitationTokenSchema = z.object({ token: z.string() });
-const cookbookIDSchema = cookbookSchema.pick({ id: true });
+const recipeCollectionIDSchema = recipeCollectionSchema.pick({ id: true });
 const recipeSchema = summarySchema.extend({
-  cookbookId: z.string(),
+  ownerId: z.string().optional(),
   source: z.string().optional(),
   portions: z.number().int().positive(),
   ingredients: z.array(
@@ -24,13 +31,15 @@ const recipeSchema = summarySchema.extend({
   ),
 });
 
+export type RecipeCollection = z.infer<typeof recipeCollectionSchema>;
 export type Recipe = z.infer<typeof recipeSchema>;
-export type RecipeDraft = Omit<Recipe, "id" | "cookbookId">;
+export type RecipeDraft = Omit<Recipe, "id" | "ownerId">;
 
 const url = "/api/recipes";
-const cookbooksURL = "/api/cookbooks";
-const cookbookURL = (id: string) => `${cookbooksURL}/${encodeURIComponent(id)}`;
-const invitationURL = (token: string) => `/api/invitations/cookbooks/${encodeURIComponent(token)}`;
+const recipeCollectionsURL = "/api/recipe-collections";
+const recipeCollectionURL = (id: string) => `${recipeCollectionsURL}/${encodeURIComponent(id)}`;
+const invitationURL = (token: string) =>
+  `/api/invitations/recipe-collections/${encodeURIComponent(token)}`;
 const recipeURL = (id: string) => `${url}/${encodeURIComponent(id)}`;
 const json = (body: unknown) => ({
   headers: { "Content-Type": "application/json" },
@@ -48,32 +57,41 @@ const request = async (path: string, init?: RequestInit) => {
   return response.status === 204 ? undefined : response.json();
 };
 
-export const recipesKey = (account?: string) => ["recipes", account, "cookbooks"] as const;
+export const recipesKey = (account?: string) => ["recipes", account, "collections"] as const;
 export const recipeKey = (account: string | undefined, id: string) =>
   ["recipes", account, "detail", id] as const;
 
-export const cookbooksQuery = (account?: string) => ({
+export const recipeCollectionsQuery = (account?: string) => ({
   queryKey: [...recipesKey(account), "overview"],
   queryFn: async ({ signal }: { signal: AbortSignal }) =>
-    z.array(cookbookSchema).parse(await request(cookbooksURL, { signal })),
+    z.array(recipeCollectionSchema).parse(await request(recipeCollectionsURL, { signal })),
   enabled: Boolean(account),
 });
-export const cookbookQuery = (account?: string, id?: string) => ({
+export const recipeCollectionQuery = (account?: string, id?: string) => ({
   queryKey: [...recipesKey(account), id],
   queryFn: async ({ signal }: { signal: AbortSignal }) =>
-    cookbookContentsSchema.parse(await request(cookbookURL(id ?? ""), { signal })),
+    recipeCollectionContentsSchema.parse(await request(recipeCollectionURL(id ?? ""), { signal })),
   enabled: Boolean(account && id),
 });
 
-export const createCookbook = async (name: string) =>
-  cookbookIDSchema.parse(await request(cookbooksURL, { method: "POST", ...json({ name }) }));
-export const leaveCookbook = (id: string) => request(cookbookURL(id), { method: "DELETE" });
-export const createCookbookInvitation = async (id: string) =>
-  invitationTokenSchema.parse(await request(`${cookbookURL(id)}/invitations`, { method: "POST" }));
-export const getCookbookInvitation = async (token: string, signal?: AbortSignal) =>
-  cookbookInvitationSchema.parse(await request(invitationURL(token), { signal }));
-export const acceptCookbookInvitation = async (token: string) =>
-  cookbookIDSchema.parse(await request(`${invitationURL(token)}/accept`, { method: "POST" }));
+export const createRecipeCollection = async (name: string, household: boolean) =>
+  recipeCollectionIDSchema.parse(
+    await request(recipeCollectionsURL, { method: "POST", ...json({ name, household }) }),
+  );
+export const setDefaultOwner = (id: string) =>
+  request(`${recipeCollectionURL(id)}/default`, { method: "PUT" });
+export const leaveRecipeCollection = (id: string) =>
+  request(recipeCollectionURL(id), { method: "DELETE" });
+export const createRecipeCollectionInvitation = async (id: string) =>
+  invitationTokenSchema.parse(
+    await request(`${recipeCollectionURL(id)}/invitations`, { method: "POST" }),
+  );
+export const getRecipeCollectionInvitation = async (token: string, signal?: AbortSignal) =>
+  recipeCollectionInvitationSchema.parse(await request(invitationURL(token), { signal }));
+export const acceptRecipeCollectionInvitation = async (token: string) =>
+  recipeCollectionIDSchema.parse(
+    await request(`${invitationURL(token)}/accept`, { method: "POST" }),
+  );
 
 export const getRecipe = async (id: string, signal?: AbortSignal) =>
   recipeSchema.parse(await request(recipeURL(id), { signal }));
@@ -83,12 +101,13 @@ export const saveRecipe = async (
   id: string,
   draft: RecipeDraft,
   create: boolean,
-  cookbookId?: string,
+  recipeCollectionId?: string,
+  ownerId?: string,
 ) =>
   recipeSchema.parse(
     await request(create ? url : recipeURL(id), {
       method: create ? "POST" : "PUT",
-      ...json(create ? { id, cookbookId, ...draft } : draft),
+      ...json(create ? { id, recipeCollectionId, ownerId, ...draft } : draft),
     }),
   );
 

@@ -106,7 +106,8 @@ type recipeDraft struct {
 }
 
 type createRecipe struct {
-	ID string `json:"id,omitempty" jsonschema:"Optional UUID. Reuse it when retrying the creation."`
+	OwnerID string `json:"ownerId,omitempty" jsonschema:"Omit for the default owner. Use personal or the household ID in the Handlat collection URL."`
+	ID      string `json:"id,omitempty"      jsonschema:"Optional UUID. Reuse it when retrying the creation."`
 	recipeDraft
 }
 
@@ -335,7 +336,7 @@ func registerRecipeTools(server *mcp.Server, api http.Handler) {
 	addTool(
 		server,
 		"create_recipe",
-		"Create a recipe in the only private cookbook, or create one if needed.",
+		"Create a recipe for the default or specified owner. Household creation requires separate approval.",
 		false,
 		false,
 		func(ctx context.Context, args createRecipe) (any, error) {
@@ -467,9 +468,9 @@ func callAPI(
 			Code string `json:"code"`
 		}
 		if json.Unmarshal(response.body.Bytes(), &failure) == nil && failure.Code != "" {
-			if failure.Code == "multiple_private_cookbooks" {
+			if failure.Code == "household_creation_denied" {
 				return nil, errors.New(
-					"open a cookbook in Handlat to add this recipe because you have multiple private cookbooks",
+					"reconnect with household creation enabled or explicitly choose personal ownership",
 				)
 			}
 

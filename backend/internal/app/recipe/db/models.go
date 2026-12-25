@@ -4,17 +4,6 @@
 
 package db
 
-type CookbookInvitation struct {
-	TokenHash  []byte
-	CookbookID int64
-	ExpiresAt  int64
-}
-
-type CookbookMember struct {
-	CookbookID int64
-	UserID     []byte
-}
-
 type Credential struct {
 	ID     []byte
 	UserID []byte
@@ -92,13 +81,14 @@ type McpCode struct {
 }
 
 type McpGrant struct {
-	ID         string
-	UserID     []byte
-	ClientID   string
-	ClientName string
-	Scope      string
-	Resource   string
-	CreatedAt  int64
+	ID                string
+	UserID            []byte
+	ClientID          string
+	ClientName        string
+	Scope             string
+	Resource          string
+	CreatedAt         int64
+	HouseholdCreation int64
 }
 
 type McpRefreshToken struct {
@@ -108,16 +98,32 @@ type McpRefreshToken struct {
 }
 
 type Recipe struct {
-	ID           string
-	CollectionID int64
-	Name         string
-	Portions     int64
-	Source       *string
+	ID       string
+	OwnerID  int64
+	Name     string
+	Portions int64
+	Source   *string
 }
 
 type RecipeCollection struct {
 	ID   int64
 	Name *string
+}
+
+type RecipeCollectionInvitation struct {
+	TokenHash          []byte
+	RecipeCollectionID int64
+	ExpiresAt          int64
+}
+
+type RecipeCollectionMember struct {
+	RecipeCollectionID int64
+	UserID             []byte
+}
+
+type RecipeCollectionReference struct {
+	RecipeCollectionID int64
+	RecipeID           string
 }
 
 type RecipeIngredient struct {
@@ -126,6 +132,16 @@ type RecipeIngredient struct {
 	Name     string
 	Amount   *string
 	Unit     *string
+}
+
+type RecipeOwner struct {
+	ID     int64
+	UserID []byte
+}
+
+type RecipeOwnerDefault struct {
+	UserID  []byte
+	OwnerID int64
 }
 
 type RegistrationAttempt struct {
