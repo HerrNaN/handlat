@@ -75,6 +75,13 @@ func TestRecipeCollections(t *testing.T) {
 
 	request(owner, http.MethodPost, recipes+"/enable", "", http.StatusNoContent)
 
+	request(
+		owner,
+		http.MethodPost,
+		collections,
+		`{"name":"Solo","household":true}`,
+		http.StatusCreated,
+	)
 	first := collections + "/1"
 	second := createCollection(owner, "Family")
 
@@ -97,6 +104,16 @@ func TestRecipeCollections(t *testing.T) {
 	home := collections + "/" + household.ID
 	request(owner, http.MethodPut, home+"/default", "", http.StatusNoContent)
 	request(owner, http.MethodPut, second+"/default", "", http.StatusNotFound)
+	request(
+		owner,
+		http.MethodPut,
+		second+"/name",
+		`{"name":"Not a household"}`,
+		http.StatusNotFound,
+	)
+	request(guest, http.MethodPut, home+"/name", `{"name":"Other"}`, http.StatusNotFound)
+	request(owner, http.MethodPut, home+"/name", `{"name":"Our home"}`, http.StatusNoContent)
+	require.Contains(t, request(owner, http.MethodGet, home, "", http.StatusOK), "Our home")
 
 	const (
 		id    = "68a96b78-b9c6-4fee-a942-8f5184d78b50"
@@ -184,6 +201,14 @@ func TestRecipeCollections(t *testing.T) {
 
 	request(outsider, http.MethodPost, recipes+"/enable", "", http.StatusNoContent)
 
+	request(outsider, http.MethodPost, recipes, guestBody, http.StatusConflict)
+	request(
+		outsider,
+		http.MethodPost,
+		collections,
+		`{"name":"Solo","household":true}`,
+		http.StatusCreated,
+	)
 	request(outsider, http.MethodPost, recipes, guestBody, http.StatusNotFound)
 	request(outsider, http.MethodGet, path, "", http.StatusOK)
 	request(outsider, http.MethodGet, recipes+"/"+guestID, "", http.StatusNotFound)
@@ -213,4 +238,42 @@ func TestRecipeCollections(t *testing.T) {
 	request(owner, http.MethodPost, recipes, `{"id":"`+guestID+`",`+draft[1:], http.StatusCreated)
 	require.Contains(t, request(owner, http.MethodGet, first, "", http.StatusOK), "Salsa")
 	request(guest, http.MethodGet, path, "", http.StatusOK)
+}
+
+func TestLeaveDefaultHousehold(t *testing.T) {
+	ctx := t.Context()
+	conn, err := database.Open(ctx, filepath.Join(t.TempDir(), "defaults.sqlite"))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, conn.Close()) })
+	require.NoError(t, migrations.Up(conn))
+	user := createSession(t, conn, "user")
+	authentication, err := auth.New(conn, "localhost", "http://localhost", slog.Default())
+	require.NoError(t, err)
+
+	mux := http.NewServeMux()
+	recipe.New(conn, slog.Default()).Register(mux, authentication.RequireSession)
+	request := requests(t, mux)
+	request(user, http.MethodPost, "/recipes/enable", "", http.StatusNoContent)
+
+	const collections = "/recipe-collections"
+	for _, name := range []string{"First", "Second", "Third"} {
+		request(
+			user,
+			http.MethodPost,
+			collections,
+			`{"household":true,"name":"`+name+`"}`,
+			http.StatusCreated,
+		)
+	}
+
+	request(user, http.MethodDelete, collections+"/1", "", http.StatusNoContent)
+
+	const draft = `{"id":"68a96b78-b9c6-4fee-a942-8f5184d78b50","name":"Soup","portions":1,"ingredients":[{"name":"Stock"}]}`
+	request(user, http.MethodPost, "/recipes", draft, http.StatusConflict)
+	request(user, http.MethodDelete, collections+"/2", "", http.StatusNoContent)
+	require.Contains(
+		t,
+		request(user, http.MethodPost, "/recipes", draft, http.StatusCreated),
+		`"ownerId":"3"`,
+	)
 }

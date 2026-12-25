@@ -19,10 +19,10 @@ const postFixture = async (page: Page, path: string, data?: object) =>
     { path, data },
   );
 
-const openStarterCollection = async (page: Page) => {
+const openHousehold = async (page: Page) => {
   await page.goto("/recipes");
-  await page.getByRole("link", { name: "My Recipes", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "My Recipes", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: /Solo/ }).click();
+  await expect(page.getByRole("heading", { name: "Solo", exact: true })).toBeVisible();
 };
 
 const openSavedRecipe = async (page: Page) => {
@@ -110,12 +110,15 @@ test("requires acknowledgement before enabling Recipes", async ({ page }) => {
 test.describe("with Recipes enabled", () => {
   test.beforeEach(async ({ page }) => {
     expect(await postFixture(page, "/api/recipes/enable")).toBe(204);
+    expect(
+      await postFixture(page, "/api/recipe-collections", { name: "Solo", household: true }),
+    ).toBe(201);
   });
 
   test("keeps the collection header height when creating, viewing and editing a recipe", async ({
     page,
   }) => {
-    await openStarterCollection(page);
+    await openHousehold(page);
     const header = page.locator("header:has(> h1)");
     const height = await header.evaluate((element) => element.getBoundingClientRect().height);
     const expectHeader = async (name: string) => {
@@ -139,7 +142,7 @@ test.describe("with Recipes enabled", () => {
   test("creates a recipe from the empty collection and keeps ingredient entry focused", async ({
     page,
   }) => {
-    await openStarterCollection(page);
+    await openHousehold(page);
     await expect(page.getByText(/Save your first recipe/)).toBeVisible();
     await expect(page.getByRole("link", { name: "Add recipe" })).toBeVisible();
     await page.getByRole("link", { name: "Create recipe" }).click();
@@ -177,7 +180,7 @@ test.describe("with Recipes enabled", () => {
   });
 
   test("edits and removes ingredients in a recipe draft", async ({ page }) => {
-    await openStarterCollection(page);
+    await openHousehold(page);
     await page.getByRole("link", { name: "Add recipe" }).click();
     const ingredientInput = page.getByRole("textbox", { name: "Ingredient", exact: true });
     await ingredientInput.fill("450ml chopped tomatoes");
@@ -559,7 +562,7 @@ test.describe("with Recipes enabled", () => {
     await page.setViewportSize({ width: 390, height: 800 });
     await expect(page.getByRole("heading", { name: "Sunday tomato sauce" })).toBeVisible();
 
-    await openStarterCollection(page);
+    await openHousehold(page);
     await page.getByRole("button", { name: "Actions for Sunday tomato sauce" }).click();
     await page.getByRole("menuitem", { name: "Edit recipe" }).click();
     await expect(page.getByRole("textbox", { name: "Recipe name" })).toHaveValue(
@@ -581,7 +584,7 @@ test.describe("with Recipes enabled", () => {
     await expect(page.getByRole("dialog", { name: "Delete recipe?" })).toBeHidden();
     await expect(page.getByRole("heading", { name: "Tomato sauce" })).toBeVisible();
 
-    await openStarterCollection(page);
+    await openHousehold(page);
     await actions.click();
     await deleteAction.click();
     await expect(confirm).toContainText("Tomato sauce");
@@ -607,7 +610,8 @@ test.describe("with Recipes enabled", () => {
       return dialog;
     };
     const save = await openAction("Save a reference");
-    await save.getByRole("combobox", { name: "Save to" }).selectOption({ label: "Friends" });
+    await save.getByRole("combobox", { name: "Save to" }).click();
+    await page.getByRole("option", { name: "Friends", exact: true }).click();
     await save.getByRole("button", { name: "Save a reference" }).click();
     await expect(page.getByRole("heading", { name: "Friends" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Tomato sauce" })).toHaveAttribute(
@@ -619,7 +623,8 @@ test.describe("with Recipes enabled", () => {
     await expect(page.getByText("No recipes yet")).toBeVisible();
     await page.goto(original);
     const copy = await openAction("Save a copy");
-    await copy.getByRole("combobox", { name: "Save to" }).selectOption({ label: "Friends" });
+    await copy.getByRole("combobox", { name: "Save to" }).click();
+    await page.getByRole("option", { name: "Friends", exact: true }).click();
     await copy.getByRole("button", { name: "Save a copy" }).click();
     await expect(page).not.toHaveURL(original);
     await expect(page.getByRole("heading", { name: "Tomato sauce" })).toBeVisible();
@@ -631,7 +636,7 @@ test.describe("with Recipes enabled", () => {
     );
     await page.goto(original);
     const transfer = await openAction("Transfer ownership");
-    await expect(transfer.getByRole("combobox").locator("option:checked")).toHaveText("Home");
+    await expect(transfer.getByRole("combobox")).toHaveValue("Home");
     await transfer.getByRole("button", { name: "Transfer ownership" }).click();
     await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Tomato sauce" })).toHaveAttribute(

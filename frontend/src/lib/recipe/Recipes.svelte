@@ -11,17 +11,15 @@
   import EmptyState from "../list/EmptyState.svelte";
   import ListSkeleton from "../list/ListSkeleton.svelte";
   import { session } from "../user/session";
-  import { recipeCollectionQuery } from "./api";
+  import { recipeCollectionQuery, recipeCollectionsQuery } from "./api";
   import RecipeActions from "./RecipeActions.svelte";
 
   const recipeCollectionId = $derived(route.params.recipeCollectionId ?? "");
   const collection = createQuery(() => recipeCollectionQuery($session?.id, recipeCollectionId));
+  const overview = createQuery(() => recipeCollectionsQuery($session?.id));
+  const canCreate = $derived(overview.data?.some((item) => item.kind === "household"));
   const recipes = $derived(collection.data?.recipes ?? []);
-  const title = $derived(
-    collection.data
-      ? (collection.data.name ?? $messages.collections.starterName)
-      : $messages.nav.recipes,
-  );
+  const title = $derived(collection.data?.name ?? $messages.nav.recipes);
   const newRecipeURL = $derived(
     p("/recipes/collections/:recipeCollectionId/new", { params: { recipeCollectionId } }),
   );
@@ -35,7 +33,7 @@
       </wa-button>
     {/snippet}
     {#snippet actions()}
-      {#if collection.isSuccess}
+      {#if collection.isSuccess && canCreate}
         <wa-button href={newRecipeURL} appearance="plain">
           <wa-icon name="plus" label={$messages.collections.addRecipe}></wa-icon>
         </wa-button>
@@ -60,12 +58,15 @@
       <EmptyState
         icon="kitchen-set"
         heading={$messages.recipes.emptyTitle}
-        description={$messages.recipes.empty}
+        description={canCreate ? $messages.recipes.empty : $messages.collections.setupInfo}
       >
-        <wa-button href={newRecipeURL} appearance="outlined">
-          <wa-icon slot="start" name="plus"></wa-icon>
-          {$messages.recipes.create}
-        </wa-button>
+        {#if canCreate}<wa-button href={newRecipeURL} appearance="outlined">
+            <wa-icon slot="start" name="plus"></wa-icon>
+            {$messages.recipes.create}
+          </wa-button>
+        {:else}
+          <wa-button href={p("/recipes")}>{$messages.collections.setup}</wa-button>
+        {/if}
       </EmptyState>
     {:else}
       <ul>

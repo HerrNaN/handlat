@@ -169,7 +169,6 @@ const createRecipeCollectionInvitation = `-- name: CreateRecipeCollectionInvitat
 INSERT INTO recipe_collection_invitations (token_hash, recipe_collection_id, expires_at)
 SELECT ?1, m.recipe_collection_id, ?2 FROM recipe_collection_members m
 WHERE m.recipe_collection_id = ?3 AND m.user_id = ?4
-AND NOT EXISTS (SELECT 1 FROM recipe_owners o WHERE o.id = m.recipe_collection_id AND o.user_id IS NOT NULL)
 `
 
 type CreateRecipeCollectionInvitationParams struct {
@@ -192,6 +191,17 @@ func (q *Queries) CreateRecipeCollectionInvitation(ctx context.Context, arg Crea
 	return result.RowsAffected()
 }
 
+const defaultSoleHousehold = `-- name: DefaultSoleHousehold :exec
+INSERT OR IGNORE INTO recipe_owner_defaults (user_id, owner_id)
+SELECT m.user_id, min(m.owner_id) FROM recipe_household_members m
+WHERE m.user_id = ?1 GROUP BY m.user_id HAVING count(*) = 1
+`
+
+func (q *Queries) DefaultSoleHousehold(ctx context.Context, userID []byte) error {
+	_, err := q.db.ExecContext(ctx, defaultSoleHousehold, userID)
+	return err
+}
+
 const deleteEmptyRecipeCollection = `-- name: DeleteEmptyRecipeCollection :exec
 DELETE FROM recipe_collections WHERE id = ?1
 AND NOT EXISTS (SELECT 1 FROM recipe_collection_members WHERE recipe_collection_id = ?1)
@@ -204,8 +214,8 @@ func (q *Queries) DeleteEmptyRecipeCollection(ctx context.Context, id int64) err
 
 const deleteRecipe = `-- name: DeleteRecipe :execrows
 DELETE FROM recipes WHERE recipes.id = ?1 AND owner_id IN (
-    SELECT o.id FROM recipe_owners o JOIN recipe_collection_members m ON m.recipe_collection_id = o.id
-    WHERE m.user_id = ?2 AND (CAST(?3 AS INTEGER) = 0 OR o.user_id = ?2)
+    SELECT m.owner_id FROM recipe_household_members m
+    WHERE m.user_id = ?2 AND (CAST(?3 AS INTEGER) = 0 OR m.shared = 0)
 )
 `
 
@@ -239,9 +249,12 @@ const getRecipe = `-- name: GetRecipe :many
 SELECT r.id, r.owner_id, r.name, r.portions, r.source, i.name AS ingredient_name, i.amount, i.unit,
     CAST(EXISTS(SELECT 1 FROM recipe_collection_members m
         WHERE m.recipe_collection_id = r.owner_id AND m.user_id = ?1) AS INTEGER) AS editable
-FROM recipes r JOIN recipe_owners o ON o.id = r.owner_id
+FROM recipes r
 LEFT JOIN recipe_ingredients i ON i.recipe_id = r.id
-WHERE r.id = ?2 AND (CAST(?3 AS INTEGER) = 0 OR o.user_id = ?1)
+WHERE r.id = ?2 AND (CAST(?3 AS INTEGER) = 0 OR EXISTS (
+    SELECT 1 FROM recipe_household_members m
+    WHERE m.owner_id = r.owner_id AND m.user_id = ?1 AND m.shared = 0
+))
 ORDER BY i.position
 `
 
@@ -360,11 +373,12 @@ func (q *Queries) InsertRecipeCollection(ctx context.Context, name *string) (int
 
 const listAccessibleRecipes = `-- name: ListAccessibleRecipes :many
 SELECT r.id, r.name FROM recipes r
-JOIN recipe_owners o ON o.id = r.owner_id
-WHERE o.user_id = ?1 OR (CAST(?2 AS INTEGER) = 0 AND (
-    r.owner_id IN (SELECT recipe_collection_id FROM recipe_collection_members WHERE user_id = ?1)
-    OR r.id IN (SELECT ref.recipe_id FROM recipe_collection_references ref
-        JOIN recipe_collection_members m USING (recipe_collection_id) WHERE m.user_id = ?1)
+WHERE r.owner_id IN (
+    SELECT m.owner_id FROM recipe_household_members m WHERE m.user_id = ?1
+    AND (CAST(?2 AS INTEGER) = 0 OR m.shared = 0)
+) OR (CAST(?2 AS INTEGER) = 0 AND r.id IN (
+    SELECT ref.recipe_id FROM recipe_collection_references ref
+    JOIN recipe_collection_members m USING (recipe_collection_id) WHERE m.user_id = ?1
 ))
 ORDER BY r.name COLLATE NOCASE, r.id
 `
@@ -462,16 +476,14 @@ func (q *Queries) PurgeRecipeCollectionInvitations(ctx context.Context, now int6
 }
 
 const recipeCollections = `-- name: RecipeCollections :many
-SELECT c.id, c.name, CAST(CASE WHEN o.id IS NULL THEN 'collection'
-    WHEN o.user_id IS NULL THEN 'household' ELSE 'personal' END AS TEXT) AS kind,
+SELECT c.id, c.name, CAST(CASE WHEN o.id IS NULL THEN 'collection' ELSE 'household' END AS TEXT) AS kind,
     CAST(EXISTS(SELECT 1 FROM recipe_collection_members other
         WHERE other.recipe_collection_id = c.id AND other.user_id <> m.user_id) AS INTEGER) AS shared,
-    CAST(c.id = coalesce(d.owner_id, personal.id) AS INTEGER) AS is_default
+    CAST(d.owner_id IS NOT NULL AS INTEGER) AS is_default
 FROM recipe_collection_members m JOIN recipe_collections c ON c.id = m.recipe_collection_id
-JOIN recipe_owners personal ON personal.user_id = m.user_id
 LEFT JOIN recipe_owners o ON o.id = c.id
-LEFT JOIN recipe_owner_defaults d ON d.user_id = m.user_id
-WHERE m.user_id = ?1 ORDER BY c.id = personal.id DESC, c.id
+LEFT JOIN recipe_owner_defaults d ON d.user_id = m.user_id AND d.owner_id = c.id
+WHERE m.user_id = ?1 ORDER BY o.id IS NULL, c.id
 `
 
 type RecipeCollectionsRow struct {
@@ -535,7 +547,6 @@ func (q *Queries) RecipesEnabled(ctx context.Context, userID []byte) (int64, err
 
 const removeRecipeCollectionMember = `-- name: RemoveRecipeCollectionMember :execrows
 DELETE FROM recipe_collection_members WHERE recipe_collection_id = ?1 AND recipe_collection_members.user_id = ?2
-AND NOT EXISTS (SELECT 1 FROM recipe_owners o WHERE o.id = ?1 AND o.user_id IS NOT NULL)
 `
 
 type RemoveRecipeCollectionMemberParams struct {
@@ -566,14 +577,32 @@ func (q *Queries) RemoveReference(ctx context.Context, arg RemoveReferenceParams
 	return err
 }
 
+const renameHousehold = `-- name: RenameHousehold :execrows
+UPDATE recipe_collections SET name = ?1
+WHERE recipe_collections.id = ?2 AND recipe_collections.id IN (
+    SELECT m.owner_id FROM recipe_household_members m WHERE m.user_id = ?3
+)
+`
+
+type RenameHouseholdParams struct {
+	Name   *string
+	ID     int64
+	UserID []byte
+}
+
+func (q *Queries) RenameHousehold(ctx context.Context, arg RenameHouseholdParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, renameHousehold, arg.Name, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const resolveOwner = `-- name: ResolveOwner :one
-SELECT o.id, CAST(o.user_id IS NULL AS INTEGER) AS household
-FROM recipe_owners o JOIN recipe_collection_members m ON m.recipe_collection_id = o.id
-JOIN recipe_owners personal ON personal.user_id = m.user_id
+SELECT m.owner_id, CAST(m.shared AS INTEGER) AS shared
+FROM recipe_household_members m
 LEFT JOIN recipe_owner_defaults d ON d.user_id = m.user_id
-WHERE m.user_id = ?1 AND o.id = CASE CAST(?2 AS INTEGER)
-    WHEN 0 THEN coalesce(d.owner_id, personal.id)
-    WHEN -1 THEN personal.id ELSE ?2 END
+WHERE m.user_id = ?1 AND m.owner_id = coalesce(nullif(CAST(?2 AS INTEGER), 0), d.owner_id)
 `
 
 type ResolveOwnerParams struct {
@@ -582,14 +611,14 @@ type ResolveOwnerParams struct {
 }
 
 type ResolveOwnerRow struct {
-	ID        int64
-	Household int64
+	OwnerID int64
+	Shared  int64
 }
 
 func (q *Queries) ResolveOwner(ctx context.Context, arg ResolveOwnerParams) (ResolveOwnerRow, error) {
 	row := q.db.QueryRowContext(ctx, resolveOwner, arg.UserID, arg.Requested)
 	var i ResolveOwnerRow
-	err := row.Scan(&i.ID, &i.Household)
+	err := row.Scan(&i.OwnerID, &i.Shared)
 	return i, err
 }
 
@@ -611,10 +640,10 @@ func (q *Queries) SetDefaultOwner(ctx context.Context, arg SetDefaultOwnerParams
 const transferRecipe = `-- name: TransferRecipe :execrows
 UPDATE recipes SET owner_id = ?1
 WHERE recipes.id = ?2
-AND owner_id IN (SELECT o.id FROM recipe_owners o WHERE o.user_id = ?3)
+AND recipes.owner_id <> ?1
+AND recipes.owner_id IN (SELECT m.owner_id FROM recipe_household_members m WHERE m.user_id = ?3)
 AND EXISTS (
-    SELECT 1 FROM recipe_owners o JOIN recipe_collection_members m ON m.recipe_collection_id = o.id
-    WHERE o.id = ?1 AND o.user_id IS NULL AND m.user_id = ?3
+    SELECT 1 FROM recipe_household_members m WHERE m.owner_id = ?1 AND m.user_id = ?3
 )
 `
 
@@ -636,8 +665,8 @@ const updateRecipe = `-- name: UpdateRecipe :execrows
 UPDATE recipes SET name = ?1, portions = ?2,
     source = NULLIF(COALESCE(?3, source), '')
 WHERE recipes.id = ?4 AND owner_id IN (
-    SELECT o.id FROM recipe_owners o JOIN recipe_collection_members m ON m.recipe_collection_id = o.id
-    WHERE m.user_id = ?5 AND (CAST(?6 AS INTEGER) = 0 OR o.user_id = ?5)
+    SELECT m.owner_id FROM recipe_household_members m
+    WHERE m.user_id = ?5 AND (CAST(?6 AS INTEGER) = 0 OR m.shared = 0)
 )
 `
 

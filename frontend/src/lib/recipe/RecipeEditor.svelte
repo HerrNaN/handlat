@@ -162,7 +162,12 @@
       </wa-button>
     {/snippet}
     {#snippet actions()}
-      <wa-button variant="brand" type="submit" loading={save.isPending}>
+      <wa-button
+        variant="brand"
+        type="submit"
+        disabled={!initial && !ownerId}
+        loading={save.isPending}
+      >
         {$messages.recipes.save}
       </wa-button>
     {/snippet}
@@ -180,7 +185,8 @@
         {#if !initial && owners.length > 1}
           <wa-select
             label={$messages.collections.owner}
-            value={ownerId}
+            value={ownerId ?? ""}
+            required
             disabled={save.isPending}
             onchange={(event: Event) => {
               const value = (event.currentTarget as WaSelect).value;
@@ -190,7 +196,7 @@
             }}
           >
             {#each owners as owner (owner.id)}
-              <wa-option value={owner.id}>{owner.name ?? $messages.collections.personal}</wa-option>
+              <wa-option value={owner.id}>{owner.name}</wa-option>
             {/each}
           </wa-select>
         {/if}

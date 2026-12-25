@@ -27,6 +27,7 @@ const (
 
 var (
 	errDisabled       = errors.New("recipes experiment is disabled")
+	errOwnerRequired  = errors.New("choose a household")
 	errHouseholdGrant = errors.New("household recipe creation requires approval")
 )
 
@@ -303,7 +304,7 @@ func (h *Handler) save(w http.ResponseWriter, r *http.Request, privateOnly int64
 
 type householdCreationKey struct{}
 
-// WithHouseholdCreation permits MCP creation only. All other MCP operations stay personal.
+// WithHouseholdCreation permits MCP creation only. All other MCP operations require a sole member.
 func WithHouseholdCreation(ctx context.Context) context.Context {
 	return context.WithValue(ctx, householdCreationKey{}, true)
 }
@@ -327,8 +328,8 @@ func (h *Handler) store(
 	writeIngredients := true
 
 	var (
-		ownerID   int64
-		household bool
+		ownerID int64
+		shared  bool
 	)
 
 	if create {
@@ -342,16 +343,20 @@ func (h *Handler) store(
 		}
 
 		owner, err := resolveOwner(ctx, q, value.OwnerID, user)
+		if errors.Is(err, sql.ErrNoRows) && value.OwnerID == "" {
+			return recipe{}, errOwnerRequired
+		}
+
 		if err != nil {
 			return recipe{}, err
 		}
 
-		if privateOnly != 0 && owner.Household != 0 && ctx.Value(householdCreationKey{}) != true {
+		if privateOnly != 0 && owner.Shared != 0 && ctx.Value(householdCreationKey{}) != true {
 			return recipe{}, errHouseholdGrant
 		}
 
-		ownerID = owner.ID
-		household = owner.Household != 0
+		ownerID = owner.OwnerID
+		shared = owner.Shared != 0
 
 		rows, err := insertRecipe(ctx, q, value, ownerID)
 		if err != nil {
@@ -406,7 +411,7 @@ func (h *Handler) store(
 	}
 
 	// A create-only grant must never read household content through an ID collision.
-	if create && privateOnly != 0 && household {
+	if create && privateOnly != 0 && shared {
 		owner, err := q.RecipeOwner(ctx, value.ID)
 		if err != nil {
 			return recipe{}, err
@@ -462,6 +467,8 @@ func (h *Handler) fail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		util.WriteAPIError(w, http.StatusNotFound, "recipe_unavailable", nil)
+	case errors.Is(err, errOwnerRequired):
+		util.WriteAPIError(w, http.StatusConflict, "household_required", nil)
 	case errors.Is(err, errHouseholdGrant):
 		util.WriteAPIError(w, http.StatusForbidden, "household_creation_denied", nil)
 	case errors.Is(err, errDisabled):

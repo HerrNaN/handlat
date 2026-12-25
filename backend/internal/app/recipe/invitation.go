@@ -152,10 +152,7 @@ func (h *Handler) joinRecipeCollection(r *http.Request) (int64, error) {
 		return 0, err
 	}
 
-	if err := q.AddRecipeCollectionMember(
-		ctx,
-		db.AddRecipeCollectionMemberParams{RecipeCollectionID: id, UserID: user},
-	); err != nil {
+	if err := joinCollection(ctx, q, id, user); err != nil {
 		return 0, err
 	}
 

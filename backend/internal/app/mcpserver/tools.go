@@ -106,7 +106,7 @@ type recipeDraft struct {
 }
 
 type createRecipe struct {
-	OwnerID string `json:"ownerId,omitempty" jsonschema:"Omit for the default owner. Use personal or the household ID in the Handlat collection URL."`
+	OwnerID string `json:"ownerId,omitempty" jsonschema:"Omit for the default household or supply the household ID from its Handlat URL."`
 	ID      string `json:"id,omitempty"      jsonschema:"Optional UUID. Reuse it when retrying the creation."`
 	recipeDraft
 }
@@ -312,7 +312,7 @@ func registerRecipeTools(server *mcp.Server, api http.Handler) {
 	addTool(
 		server,
 		"list_recipes",
-		"Find the user's private recipes. Also shows whether recipes are enabled.",
+		"Find recipes owned by households where the user is the sole member. Also shows whether recipes are enabled.",
 		true,
 		false,
 		func(ctx context.Context, _ struct{}) (any, error) {
@@ -322,7 +322,7 @@ func registerRecipeTools(server *mcp.Server, api http.Handler) {
 	addTool(
 		server,
 		"enable_recipes",
-		"Enable the private recipes feature for this account.",
+		"Enable recipes. Create or join a household in Handlat before adding recipes.",
 		false,
 		false,
 		func(ctx context.Context, _ struct{}) (any, error) {
@@ -336,7 +336,7 @@ func registerRecipeTools(server *mcp.Server, api http.Handler) {
 	addTool(
 		server,
 		"create_recipe",
-		"Create a recipe for the default or specified owner. Household creation requires separate approval.",
+		"Create a recipe for the default or specified owner. Creating recipes in shared households requires separate approval.",
 		false,
 		false,
 		func(ctx context.Context, args createRecipe) (any, error) {
@@ -468,9 +468,15 @@ func callAPI(
 			Code string `json:"code"`
 		}
 		if json.Unmarshal(response.body.Bytes(), &failure) == nil && failure.Code != "" {
+			if failure.Code == "household_required" {
+				return nil, errors.New(
+					"create or join a household in Handlat and choose a default household or specify ownerId",
+				)
+			}
+
 			if failure.Code == "household_creation_denied" {
 				return nil, errors.New(
-					"reconnect with household creation enabled or explicitly choose personal ownership",
+					"reconnect with shared household creation enabled or choose a household where you are the sole member",
 				)
 			}
 

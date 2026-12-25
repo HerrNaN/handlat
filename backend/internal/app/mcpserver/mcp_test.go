@@ -630,6 +630,14 @@ func TestExpiredSpentCodeKeepsLiveGrant(t *testing.T) {
 	assert.NotEmpty(t, f.decodeTokens(f.token(f.server, refreshForm(issued.Refresh))).Refresh)
 }
 
+func (f *fixture) createSoloHousehold() {
+	f.t.Helper()
+	f.exec("INSERT INTO recipe_collections(id,name) VALUES (1,'Solo')")
+	f.exec("INSERT INTO recipe_owners(id) VALUES (1)")
+	f.exec("INSERT INTO recipe_collection_members VALUES (1,?)", f.user)
+	f.exec("INSERT INTO recipe_owner_defaults VALUES (?,1)", f.user)
+}
+
 func TestMCPMembershipAndRecipePermissions(t *testing.T) {
 	f := newFixture(t)
 	token := f.decodeTokens(f.token(f.server, codeForm(f.approve()))).Access
@@ -658,6 +666,8 @@ func TestMCPMembershipAndRecipePermissions(t *testing.T) {
 	)
 	f.call(token, "create_recipe", draft, true)
 	f.call(token, "enable_recipes", "{}", false)
+	f.call(token, "create_recipe", draft, true)
+	f.createSoloHousehold()
 	f.call(token, "create_recipe", draft, false)
 
 	transfer := `{"listId":"family","recipeId":"` + recipeID + `","portions":1,"requestId":"069f0ad3-493d-4e6b-b5c4-3fe0c2e27e69"}`
@@ -681,10 +691,11 @@ func TestMCPRecipeOwners(t *testing.T) {
 	f := newFixture(t)
 	token := f.decodeTokens(f.token(f.server, codeForm(f.approve()))).Access
 	f.call(token, "enable_recipes", "{}", false)
+	f.createSoloHousehold()
 	f.exec("INSERT INTO recipe_collections(id,name) VALUES (10,'Family'),(11,'Other')")
 	f.exec("INSERT INTO recipe_owners(id) VALUES (10),(11)")
-	f.exec("INSERT INTO recipe_collection_members VALUES (10,?)", f.user)
-	f.exec("INSERT INTO recipe_owner_defaults VALUES (?,10)", f.user)
+	f.exec("INSERT INTO recipe_collection_members VALUES (10,?),(10,?)", f.user, []byte("other"))
+	f.exec("UPDATE recipe_owner_defaults SET owner_id=10 WHERE user_id=?", f.user)
 
 	const (
 		draft  = `"name":"Cake","portions":3,"ingredients":[{"name":"Flour"}]}`
@@ -692,7 +703,8 @@ func TestMCPRecipeOwners(t *testing.T) {
 	)
 	f.call(token, "create_recipe", shared, true)
 	f.call(token, "create_recipe", `{"ownerId":"10",`+draft, true)
-	f.call(token, "create_recipe", `{"ownerId":"personal",`+draft, false)
+	f.call(token, "create_recipe", `{"ownerId":"personal",`+draft, true)
+	f.call(token, "create_recipe", `{"ownerId":"1",`+draft, false)
 	token = f.decodeTokens(f.token(f.server, codeForm(f.approveWithHouseholds(true)))).Access
 	f.call(token, "create_recipe", shared, false)
 	f.call(token, "create_recipe", shared, false)
@@ -768,6 +780,7 @@ func TestTransferRecipeValidatesExplicitPortions(t *testing.T) {
 	f.exec("INSERT INTO lists (id, name, created_at, updated_at) VALUES ('family', 'Family', 1, 1)")
 	f.exec("INSERT INTO list_members (list_id, user_id) VALUES ('family', ?)", f.user)
 	f.call(token, "enable_recipes", "{}", false)
+	f.createSoloHousehold()
 
 	const recipeID = "d14668eb-bb48-4f69-979e-a0c3e109c23b"
 	f.call(

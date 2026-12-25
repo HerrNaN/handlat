@@ -4,6 +4,8 @@
   import WaDropdownItem from "@awesome.me/webawesome/dist/components/dropdown-item/dropdown-item.js";
   import "@awesome.me/webawesome/dist/components/dropdown/dropdown.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
+  import "@awesome.me/webawesome/dist/components/option/option.js";
+  import WaSelect from "@awesome.me/webawesome/dist/components/select/select.js";
   import type { WaSelectEvent } from "@awesome.me/webawesome/dist/events/select.js";
   import { createMutation } from "@tanstack/svelte-query";
 
@@ -40,15 +42,10 @@
   } = $props();
 
   const editable = $derived(recipe.editable || Boolean(recipe.ownerId));
-  const owners = $derived(collections.filter((item) => item.kind !== "collection"));
-  const households = $derived(owners.filter((item) => item.kind === "household"));
-  const personal = $derived(
-    owners.some((item) => item.kind === "personal" && item.id === recipe.ownerId),
-  );
+  const owners = $derived(collections.filter((item) => item.kind === "household"));
+  const transferTargets = $derived(owners.filter((item) => item.id !== recipe.ownerId));
   const label = (item: RecipeCollection) =>
-    item.kind === "household"
-      ? $messages.collections.householdName(item.name ?? "")
-      : (item.name ?? $messages.collections.starterName);
+    item.kind === "household" ? $messages.collections.householdName(item.name) : item.name;
   let dialog = $state<WaDialog>();
   let action = $state<Action>("delete");
   let owner = $state("");
@@ -134,7 +131,11 @@
     action = value;
     change.reset();
     owner =
-      (action === "transfer" ? households[0] : owners.find((item) => item.isDefault))?.id ?? "";
+      action === "transfer"
+        ? transferTargets.length === 1
+          ? transferTargets[0].id
+          : ""
+        : (owners.find((item) => item.isDefault)?.id ?? "");
     if (action === "copy") {
       copyId = crypto.randomUUID();
     }
@@ -166,7 +167,7 @@
       ><wa-icon slot="icon" name="copy"></wa-icon>{$messages.collections.copy}</wa-dropdown-item
     >
   {/if}
-  {#if personal && households.length}
+  {#if recipe.ownerId && transferTargets.length}
     <wa-dropdown-item value="transfer"
       ><wa-icon slot="icon" name="house"></wa-icon>{$messages.collections
         .transfer}</wa-dropdown-item
@@ -201,29 +202,40 @@
     <p>{$messages.collections[`${action}Info`]}</p>
   {/if}
   {#if action === "copy" || action === "transfer"}
-    <label
-      >{$messages.collections.owner}
-      <select
-        bind:value={owner}
-        disabled={change.isPending}
-        onchange={(event) => {
-          if (destination === event.currentTarget.value) destination = "";
-        }}
-      >
-        {#each action === "transfer" ? households : owners as item (item.id)}
-          <option value={item.id}>{item.name ?? $messages.collections.personal}</option>
-        {/each}
-      </select>
-    </label>
+    <wa-select
+      label={$messages.collections.owner}
+      value={owner}
+      required
+      disabled={change.isPending}
+      onchange={(event: Event) => {
+        const value = (event.currentTarget as WaSelect).value;
+        if (typeof value === "string") {
+          owner = value;
+          if (destination === owner) destination = "";
+        }
+      }}
+    >
+      {#each action === "transfer" ? transferTargets : owners as item (item.id)}
+        <wa-option value={item.id}>{item.name}</wa-option>
+      {/each}
+    </wa-select>
   {/if}
   {#if action === "reference" || (action === "copy" && targets.length)}
-    <label
-      >{$messages.collections.destination}
-      <select bind:value={destination} disabled={change.isPending}>
-        {#if action === "copy"}<option value="">{$messages.collections.ownerOnly}</option>{/if}
-        {#each targets as item (item.id)}<option value={item.id}>{label(item)}</option>{/each}
-      </select>
-    </label>
+    <wa-select
+      label={$messages.collections.destination}
+      value={destination || "owner"}
+      disabled={change.isPending}
+      onchange={(event: Event) => {
+        const value = (event.currentTarget as WaSelect).value;
+        if (typeof value === "string") destination = value === "owner" ? "" : value;
+      }}
+    >
+      {#if action === "copy"}<wa-option value="owner">{$messages.collections.ownerOnly}</wa-option
+        >{/if}
+      {#each targets as item (item.id)}
+        <wa-option value={item.id}>{label(item)}</wa-option>
+      {/each}
+    </wa-select>
   {/if}
   {#if change.isError}<p role="alert">
       {action === "delete" ? $messages.recipes.deleteFailed : $messages.collections.saveFailed}
@@ -234,22 +246,15 @@
   <wa-button
     slot="footer"
     variant={action === "delete" || action === "remove" ? "danger" : "brand"}
+    disabled={((action === "copy" || action === "transfer") && !owner) ||
+      (action === "reference" && !destination)}
     loading={change.isPending}
     onclick={() => change.mutate()}>{title}</wa-button
   >
 </wa-dialog>
 
 <style>
-  label {
-    display: grid;
-    gap: var(--wa-space-2xs);
+  wa-select + wa-select {
     margin-top: var(--wa-space-s);
-  }
-  select {
-    font: inherit;
-    min-width: 0;
-    width: 100%;
-    padding: var(--wa-space-s);
-    border-radius: var(--wa-border-radius-s);
   }
 </style>

@@ -17,7 +17,7 @@ export const navigateFromRecipesTab = async () => {
     return;
   }
 
-  if (collections.length === 1) {
+  if (collections.length === 1 && collections[0].kind === "household") {
     return navigate("/recipes/collections/:recipeCollectionId", {
       params: { recipeCollectionId: collections[0].id },
     });

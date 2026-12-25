@@ -2,66 +2,58 @@
 
 ## Glossary
 
-- **Owner** — The person or household responsible for a recipe. Only the owner can edit it.
-- **Household** — A group of people who own and edit recipes together.
-- **Collection** — A set of recipes you can organise and share with others.
-- **Internal collection** — Where Handlat stores references saved by a person or household.
-- **My Recipes** — Recipes you own and recipes you've saved for yourself.
-- **Household Recipes** — Recipes your household owns and recipes its members have saved for the household.
+- **Household** — One or more people who own and edit recipes together.
+- **Owner** — The household responsible for a recipe.
+- **Collection** — Recipes that members organise and share by reference.
+- **Internal collection** — A household’s own recipes and saved references.
 - **Reference** — A link to the original recipe that always shows its latest version.
 - **Copy** — A new recipe that can change independently of the original.
 
 ## How they fit together
 
-![Users and households own recipes and each have one internal collection. Owned recipes appear automatically. Both types of collection can store references.](recipe-sharing.svg)
+![Users can join households and collections. Each recipe belongs to one household and appears in its internal collection. Both kinds of collection can store references.](recipe-sharing.svg)
 
-## How many households can I join?
+## Getting started
 
-You can belong to zero or more households and join any number of shared
-collections. When you create or join a household, your existing recipes
-stay yours.
+You start without a household. You can read recipes by link when signed
+in and join or create collections. To create or copy a recipe, create a
+household for yourself or join one by invitation.
 
-## Who can read and edit recipes?
+You can belong to any number of households. Members can rename their
+household, invite others and leave. The last member can only leave when
+the household owns no recipes.
 
-Anyone signed in to Handlat can read a recipe with its link.
+## Who owns a recipe?
 
-You own recipes you create in My Recipes. A household owns recipes
-created in its internal collection.
+Each recipe belongs to one household. Its members can edit or delete it.
+Creating a recipe in a household makes that household the owner.
 
-When creating a recipe in another collection or saving a copy, you can
-choose the owner. The default is you, but you can set a household as
-your default owner. MCP uses this default unless you specify an owner.
+Your first household becomes your default. You can change it. If you
+leave your default household, the only remaining household becomes the
+default. If several remain, choose one. MCP uses your default unless
+you specify a household.
 
 ## How do collections work?
 
-Each person and each household has one internal collection. Owned recipes
-appear automatically alongside saved references. Only the references need
-to be stored in the collection.
+Each household has one internal collection. Owned recipes appear
+automatically alongside saved references. Membership follows the household.
 
-Only you manage your internal collection. Household members manage theirs
-together. You can add or remove references, but you can't share, leave or
-delete an internal collection directly.
+Other collections have their own members. Members can save and remove
+references without changing ownership. Creating or copying a recipe
+in a collection lets you choose its household and saves a reference there.
 
-Collections you create have their own members. Members can add or remove
-references without changing ownership. Creating or copying a recipe in
-one of these collections adds a reference there.
-
-## What can I do from My Recipes?
-
-The MVP supports all three actions one recipe at a time.
-
-- **Transfer ownership.** Move a recipe you own to a household. It leaves My Recipes. Existing references still work.
-- **Save a reference.** Save the recipe for yourself, for a household or
-  in a collection. Removing the reference leaves the original intact.
-- **Save a copy.** Choose who owns the new recipe and where to save it.
+- **Transfer ownership.** You must belong to both the current and the new household. Existing references still work.
+- **Save a reference.** Keep a link to the original. Removing it leaves the original intact.
+- **Save a copy.** Choose the household for an independent recipe.
 
 ## Upgrade notes
 
-Handlat migrates recipes automatically. Personal recipes stay with their
-owner. Named private cookbooks become collections. Each shared cookbook
-becomes a collection and a household with the same members. The household
-owns the recipes so members keep their editing rights. Everyone starts
-with personal ownership as their default.
+Handlat migrates recipes automatically. Private recipes and personal
+references move into a one-person household called My Recipes. You can
+rename, share or leave it like any household. Empty personal collections
+are removed. Named private cookbooks remain collections of references.
+Each shared cookbook becomes a household and a collection with the same
+members. The household owns the recipes so members keep editing rights.
 
 Recipe links still work. Anyone signed in with the link can now read the
 recipe. Replace experimental cookbook URLs and send fresh invitations.
@@ -70,6 +62,7 @@ Collection pages use `/recipes/collections/{id}`. API clients should use
 Recipe creation accepts `ownerId` and `recipeCollectionId` in place of
 `cookbookId`.
 
-Existing MCP connections keep personal access. Reconnect and allow
-household creation to use a household as the default or explicit owner.
-Use `personal` or the household ID from its collection URL as `ownerId`.
+MCP can read and change recipes in households where you are the sole
+member. To allow creation in shared households, reconnect and approve
+that permission. Use the household ID from its collection URL as
+`ownerId`. The `personal` option no longer exists.

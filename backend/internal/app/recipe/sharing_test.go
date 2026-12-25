@@ -23,6 +23,7 @@ func TestManageRecipe(t *testing.T) {
 	owner := createSession(t, conn, "owner")
 	guest := createSession(t, conn, "guest")
 	outsider := createSession(t, conn, "outsider")
+	reader := createSession(t, conn, "reader")
 	authentication, err := auth.New(conn, "localhost", "http://localhost", slog.Default())
 	require.NoError(t, err)
 
@@ -31,10 +32,11 @@ func TestManageRecipe(t *testing.T) {
 	request := requests(t, mux)
 	_, err = conn.ExecContext(ctx, `
  UPDATE users SET recipes_enabled=1;
- INSERT INTO recipe_collections(id,name) VALUES (10,'Home'),(11,'Friends'),(12,'Other');
- INSERT INTO recipe_owners(id) VALUES (10),(12);
- INSERT INTO recipe_collection_members VALUES (10,?),(10,?),(11,?),(11,?),(12,?);
- `, []byte("owner"), []byte("guest"), []byte("guest"), []byte("outsider"), []byte("outsider"))
+ INSERT INTO recipe_collections(id,name) VALUES (1,'Solo'),(2,'Guest'),(10,'Home'),(11,'Friends'),(12,'Other');
+ INSERT INTO recipe_owners(id) VALUES (1),(2),(10),(12);
+ INSERT INTO recipe_collection_members VALUES (1,?1),(2,?2),(10,?1),(10,?2),(11,?2),(11,?3),(12,?3);
+ INSERT INTO recipe_owner_defaults(user_id,owner_id) VALUES (?1,1),(?2,2),(?3,12);
+ `, []byte("owner"), []byte("guest"), []byte("outsider"))
 	require.NoError(t, err)
 
 	const (
@@ -62,6 +64,7 @@ func TestManageRecipe(t *testing.T) {
 	request(outsider, http.MethodDelete, friends+ref, "", http.StatusNoContent)
 	require.NotContains(t, request(guest, http.MethodGet, friends, "", http.StatusOK), id)
 	request(owner, http.MethodGet, path, "", http.StatusOK)
+	request(reader, http.MethodPost, "/recipes", copyBody, http.StatusConflict)
 	request(owner, http.MethodPost, "/recipes", copyBody, http.StatusNotFound)
 	request(owner, http.MethodGet, copyPath, "", http.StatusNotFound)
 	request(guest, http.MethodPost, "/recipes", copyBody, http.StatusCreated)
@@ -72,6 +75,7 @@ func TestManageRecipe(t *testing.T) {
 	request(guest, http.MethodPut, friends+ref, "", http.StatusNoContent)
 	request(guest, http.MethodPut, home+ref, "", http.StatusNoContent)
 	request(guest, http.MethodPut, path+"/owner/10", "", http.StatusNotFound)
+	request(owner, http.MethodPut, path+"/owner/1", "", http.StatusNotFound)
 	request(owner, http.MethodPut, path+"/owner/11", "", http.StatusNotFound)
 	request(owner, http.MethodPut, path+"/owner/12", "", http.StatusNotFound)
 	request(owner, http.MethodPut, path+"/owner/10", "", http.StatusNoContent)
@@ -92,7 +96,9 @@ func TestManageRecipe(t *testing.T) {
 	request(outsider, http.MethodPut, path, draft, http.StatusNotFound)
 	request(guest, http.MethodDelete, copyPath, "", http.StatusNoContent)
 	require.NotContains(t, request(guest, http.MethodGet, friends, "", http.StatusOK), copyID)
-	request(guest, http.MethodDelete, path, "", http.StatusNoContent)
+	request(owner, http.MethodPut, path+"/owner/1", "", http.StatusNoContent)
+	request(guest, http.MethodDelete, path, "", http.StatusNotFound)
+	request(owner, http.MethodDelete, path, "", http.StatusNoContent)
 
 	var references int
 	require.NoError(

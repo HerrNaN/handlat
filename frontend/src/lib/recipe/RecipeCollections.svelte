@@ -14,12 +14,14 @@
   import PageHeader from "../components/PageHeader.svelte";
   import ShareInvitation from "../components/ShareInvitation.svelte";
   import { messages } from "../i18n";
+  import EmptyState from "../list/EmptyState.svelte";
   import ListSkeleton from "../list/ListSkeleton.svelte";
   import { queryClient } from "../query";
   import { session } from "../user/session";
   import {
     recipeCollectionsQuery,
     setDefaultOwner,
+    renameHousehold,
     type RecipeCollection,
     createRecipeCollection,
     createRecipeCollectionInvitation,
@@ -36,23 +38,48 @@
     queryClient.invalidateQueries({ queryKey: recipesKey(account) });
 
   let household = $state(false);
-  const owners = $derived(overview.data?.filter((item) => item.kind !== "collection") ?? []);
+  let renaming = $state<RecipeCollection>();
+  let joinDialog = $state<WaDialog>();
+  let invitationInput = $state<WaInput>();
+  let invalidLink = $state(false);
+  const join = (event: SubmitEvent) => {
+    event.preventDefault();
+    const url = URL.parse(invitationInput?.value?.trim() ?? "");
+    const token = url?.pathname.match(/^\/invitations\/recipe-collections\/([A-Za-z0-9_-]+)$/)?.[1];
+    if (!token || url?.origin !== location.origin) {
+      invalidLink = true;
+      return;
+    }
+    if (joinDialog) {
+      joinDialog.open = false;
+    }
+    void navigate("/invitations/recipe-collections/:token", { params: { token } });
+  };
+
+  const owners = $derived(overview.data?.filter((item) => item.kind === "household") ?? []);
   const preference = createMutation(() => ({
     mutationFn: ({ id }: { id: string; account: string }) => setDefaultOwner(id),
     onSettled: (_data, _error, { account }) => refresh(account),
   }));
   const creation = createMutation(() => ({
-    mutationFn: ({ name }: { account: string; name: string }) =>
-      createRecipeCollection(name, household),
-    onSuccess: async ({ id }, { account }) => {
+    mutationFn: async ({ name, target }: { account: string; name: string; target?: string }) => {
+      if (target) {
+        await renameHousehold(target, name);
+        return;
+      }
+      return createRecipeCollection(name, household);
+    },
+    onSuccess: async (created, { account }) => {
       await refresh(account);
       if (account === $session?.id) {
         if (createDialog) {
           createDialog.open = false;
         }
-        await navigate("/recipes/collections/:recipeCollectionId", {
-          params: { recipeCollectionId: id },
-        });
+        if (created) {
+          await navigate("/recipes/collections/:recipeCollectionId", {
+            params: { recipeCollectionId: created.id },
+          });
+        }
       }
     },
   }));
@@ -66,11 +93,12 @@
     },
   }));
 
-  const openCreation = (sharedOwnership: boolean) => {
+  const openCreation = (sharedOwnership: boolean, target?: RecipeCollection) => {
+    renaming = target;
     household = sharedOwnership;
     creation.reset();
     if (nameInput) {
-      nameInput.value = "";
+      nameInput.value = target?.name ?? "";
     }
     if (createDialog) {
       createDialog.open = true;
@@ -80,7 +108,7 @@
     event.preventDefault();
     const name = nameInput?.value?.trim();
     if ($session && name && !creation.isPending) {
-      creation.mutate({ name, account: $session.id });
+      creation.mutate({ name, account: $session.id, target: renaming?.id });
     }
   };
   const selectAction = (
@@ -94,6 +122,9 @@
     const action = (event.detail.item as WaDropdownItem).value;
     if (action === "set-default") {
       preference.mutate({ id: collection.id, account: $session.id });
+    }
+    if (action === "rename") {
+      openCreation(true, collection);
     }
     if (action === "share") {
       void share();
@@ -120,16 +151,37 @@
     {:else if overview.isError}
       <p role="alert">{$messages.collections.loadFailed}</p>
       <wa-button onclick={() => overview.refetch()}>{$messages.common.tryAgain}</wa-button>
-    {:else if overview.data.length === 0}
-      <p>{$messages.collections.empty}</p>
     {:else}
+      {#if !owners.length}
+        <EmptyState
+          icon="house"
+          heading={$messages.collections.setup}
+          description={$messages.collections.setupInfo}
+        >
+          <div class="setup">
+            <wa-button variant="brand" onclick={() => openCreation(true)}
+              >{$messages.collections.newHousehold}</wa-button
+            >
+            <wa-button
+              onclick={() => {
+                invalidLink = false;
+                if (invitationInput) {
+                  invitationInput.value = "";
+                }
+                if (joinDialog) {
+                  joinDialog.open = true;
+                }
+              }}>{$messages.collections.join}</wa-button
+            >
+          </div>
+        </EmptyState>
+      {/if}
       {#if preference.isError}<p role="alert">{$messages.collections.saveFailed}</p>{/if}
       <ul>
         {#each overview.data as collection (collection.id)}
-          {@const name = collection.name ?? $messages.collections.starterName}
+          {@const name = collection.name}
           {@const home = collection.kind === "household"}
-          {@const personal = collection.kind === "personal"}
-          {@const canSetDefault = collection.kind !== "collection" && !collection.isDefault}
+          {@const canSetDefault = home && !collection.isDefault}
           <li>
             <a
               href={p("/recipes/collections/:recipeCollectionId", {
@@ -156,66 +208,88 @@
                 </wa-badge>
               {/if}
             </a>
-            {#if !personal || canSetDefault}
-              <ShareInvitation
-                {name}
-                label={home ? $messages.collections.inviteHousehold : $messages.collections.share}
-                createLink={async () => {
-                  const { token } = await createRecipeCollectionInvitation(collection.id);
-                  return p("/invitations/recipe-collections/:token", { params: { token } });
-                }}
-              >
-                {#snippet children(share)}
-                  <wa-dropdown
-                    placement="bottom-end"
-                    onwa-select={(event: WaSelectEvent) => selectAction(event, collection, share)}
-                  >
-                    <wa-button slot="trigger" appearance="plain">
-                      <wa-icon name="ellipsis-vertical" label={$messages.recipes.actionsFor(name)}
-                      ></wa-icon>
-                    </wa-button>
-                    {#if canSetDefault}
-                      <wa-dropdown-item value="set-default" disabled={preference.isPending}>
-                        <wa-icon slot="icon" name="star"></wa-icon>
-                        {$messages.collections.setDefaultOwner}
-                      </wa-dropdown-item>
-                    {/if}
-                    {#if !personal}
-                      <wa-dropdown-item value="share">
-                        <wa-icon slot="icon" name="share-nodes" aria-hidden="true"></wa-icon>
-                        {home ? $messages.collections.inviteHousehold : $messages.collections.share}
-                      </wa-dropdown-item>
-                      <wa-dropdown-item value="leave" variant="danger">
-                        <wa-icon
-                          slot="icon"
-                          name={collection.shared ? "arrow-right-from-bracket" : "trash-can"}
-                          variant="solid"
-                          aria-hidden="true"
-                        ></wa-icon>
-                        {home
-                          ? $messages.collections.leaveHousehold
-                          : collection.shared
-                            ? $messages.collections.leave
-                            : $messages.collections.delete}
-                      </wa-dropdown-item>
-                    {/if}
-                  </wa-dropdown>
-                {/snippet}
-              </ShareInvitation>
-            {/if}
+            <ShareInvitation
+              {name}
+              label={home ? $messages.collections.inviteHousehold : $messages.collections.share}
+              createLink={async () => {
+                const { token } = await createRecipeCollectionInvitation(collection.id);
+                return p("/invitations/recipe-collections/:token", { params: { token } });
+              }}
+            >
+              {#snippet children(share)}
+                <wa-dropdown
+                  placement="bottom-end"
+                  onwa-select={(event: WaSelectEvent) => selectAction(event, collection, share)}
+                >
+                  <wa-button slot="trigger" appearance="plain">
+                    <wa-icon name="ellipsis-vertical" label={$messages.recipes.actionsFor(name)}
+                    ></wa-icon>
+                  </wa-button>
+                  {#if canSetDefault}
+                    <wa-dropdown-item value="set-default" disabled={preference.isPending}>
+                      <wa-icon slot="icon" name="star"></wa-icon>
+                      {$messages.collections.setDefaultOwner}
+                    </wa-dropdown-item>
+                  {/if}
+                  {#if home}
+                    <wa-dropdown-item value="rename"
+                      ><wa-icon slot="icon" name="pen"></wa-icon>{$messages.collections
+                        .rename}</wa-dropdown-item
+                    >
+                  {/if}
+                  <wa-dropdown-item value="share">
+                    <wa-icon slot="icon" name="share-nodes" aria-hidden="true"></wa-icon>
+                    {home ? $messages.collections.inviteHousehold : $messages.collections.share}
+                  </wa-dropdown-item>
+                  <wa-dropdown-item value="leave" variant="danger">
+                    <wa-icon
+                      slot="icon"
+                      name={collection.shared ? "arrow-right-from-bracket" : "trash-can"}
+                      variant="solid"
+                      aria-hidden="true"
+                    ></wa-icon>
+                    {home
+                      ? $messages.collections.leaveHousehold
+                      : collection.shared
+                        ? $messages.collections.leave
+                        : $messages.collections.delete}
+                  </wa-dropdown-item>
+                </wa-dropdown>
+              {/snippet}
+            </ShareInvitation>
           </li>
         {/each}
       </ul>
-      <wa-button appearance="plain" onclick={() => openCreation(true)}
-        ><wa-icon slot="start" name="plus"></wa-icon>{$messages.collections.newHousehold}</wa-button
-      >
+      {#if owners.length}<wa-button appearance="plain" onclick={() => openCreation(true)}
+          ><wa-icon slot="start" name="plus"></wa-icon>{$messages.collections
+            .newHousehold}</wa-button
+        >{/if}
     {/if}
   </div>
 </article>
 
+<wa-dialog bind:this={joinDialog} label={$messages.collections.join}>
+  <form id="join-household" onsubmit={join}>
+    <wa-input
+      bind:this={invitationInput}
+      label={$messages.collections.invitation}
+      type="url"
+      required
+    ></wa-input>
+  </form>
+  {#if invalidLink}<p role="alert">{$messages.collections.invalidLink}</p>{/if}
+  <wa-button slot="footer" data-dialog="close">{$messages.common.cancel}</wa-button>
+  <wa-button slot="footer" type="submit" form="join-household" variant="brand"
+    >{$messages.collections.preview}</wa-button
+  >
+</wa-dialog>
 <wa-dialog
   bind:this={createDialog}
-  label={household ? $messages.collections.newHousehold : $messages.collections.new}
+  label={renaming
+    ? $messages.collections.rename
+    : household
+      ? $messages.collections.newHousehold
+      : $messages.collections.new}
 >
   <form id="create-collection" onsubmit={submit}>
     <p>
@@ -239,7 +313,11 @@
     variant="brand"
     disabled={creation.isPending}
   >
-    {household ? $messages.collections.newHousehold : $messages.collections.create}
+    {renaming
+      ? $messages.common.save
+      : household
+        ? $messages.collections.newHousehold
+        : $messages.collections.create}
   </wa-button>
 </wa-dialog>
 
@@ -282,6 +360,11 @@
 </wa-dialog>
 
 <style>
+  .setup {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wa-space-s);
+  }
   article {
     height: 100%;
     display: flex;

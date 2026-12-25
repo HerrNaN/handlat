@@ -6,9 +6,8 @@ import { clearSession } from "../user/session";
 
 const summarySchema = z.object({ id: z.string(), name: z.string() });
 const recipeCollectionSchema = summarySchema.extend({
-  name: z.string().nullable(),
   shared: z.boolean(),
-  kind: z.enum(["personal", "household", "collection"]),
+  kind: z.enum(["household", "collection"]),
   isDefault: z.boolean(),
 });
 const recipeCollectionContentsSchema = recipeCollectionSchema
@@ -22,7 +21,7 @@ const recipeCollectionContentsSchema = recipeCollectionSchema
     ),
   });
 const recipeCollectionInvitationSchema = z.object({
-  name: z.string().nullable(),
+  name: z.string(),
   household: z.boolean(),
 });
 const invitationTokenSchema = z.object({ token: z.string() });
@@ -83,6 +82,8 @@ export const createRecipeCollection = async (name: string, household: boolean) =
   recipeCollectionIDSchema.parse(
     await request(recipeCollectionsURL, { method: "POST", ...json({ name, household }) }),
   );
+export const renameHousehold = (id: string, name: string) =>
+  request(`${recipeCollectionURL(id)}/name`, { method: "PUT", ...json({ name }) });
 export const setDefaultOwner = (id: string) =>
   request(`${recipeCollectionURL(id)}/default`, { method: "PUT" });
 export const leaveRecipeCollection = (id: string) =>

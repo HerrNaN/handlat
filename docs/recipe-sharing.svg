@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="606" viewBox="0 0 720 606" role="img" aria-labelledby="title description">
   <title id="title">Recipe ownership and collection membership</title>
-  <desc id="description">A user can join any number of households and collections. Each recipe has one owner, either a user or a household. Each owner has one internal collection. Owned recipes appear automatically. Both types of collection can store references.</desc>
+  <desc id="description">A user can join any number of households and collections. Each recipe belongs to one household. Each household has one internal collection. Owned recipes appear automatically. Both types of collection can store references.</desc>
   <style>
     svg {
       --paper: #fff;
@@ -49,10 +49,10 @@
     <text x="561" y="45">Household</text>
     <rect x="250" y="146" width="220" height="70" rx="10"/>
     <text x="360" y="175">Internal collection</text>
-    <text class="note" x="360" y="199">Access follows ownership</text>
+    <text class="note" x="360" y="199">Household members</text>
     <rect x="250" y="321" width="220" height="70" rx="10"/>
     <text x="360" y="350">Recipe</text>
-    <text class="note" x="360" y="374">Exactly one owner</text>
+    <text class="note" x="360" y="374">Exactly one household</text>
     <rect x="250" y="490" width="220" height="64" rx="10"/>
     <text x="360" y="515">Collection</text>
     <text class="note" x="360" y="539">Has its own members</text>
@@ -65,8 +65,6 @@
       <text x="130" y="509">member of 0 or more</text>
     </g>
     <g class="ownership">
-      <path d="M105 70V166M105 201V356H246"/>
-      <text x="105" y="188">owns 0 or more</text>
       <path d="M615 70V166M615 201V356H474"/>
       <text x="615" y="188">owns 0 or more</text>
       <path class="derived" d="M297 319V294M297 243V220"/>
@@ -74,8 +72,6 @@
       <text x="297" y="282">ownership</text>
     </g>
     <g class="reference">
-      <path d="M230 70V80M230 110V120H287V142"/>
-      <text x="230" y="100">has one</text>
       <path d="M490 70V80M490 110V120H433V142"/>
       <text x="490" y="100">has one</text>
       <path d="M423 319V294M423 243V220"/>
