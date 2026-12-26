@@ -204,7 +204,7 @@ const nameHousehold = async (page: Page, name: string) => {
   await expect(dialog.getByRole("heading", { name: "New household" })).toBeVisible();
   await expect(dialog.locator('[slot="label"] wa-icon[name="house"]')).toBeVisible();
   await dialog.getByRole("textbox", { name: "Household" }).fill(name);
-  await dialog.getByRole("button", { name: "New household" }).click();
+  await dialog.getByRole("button", { name: "Create household" }).click();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 };
 

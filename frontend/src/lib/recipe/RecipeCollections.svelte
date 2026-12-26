@@ -294,7 +294,7 @@
     {renaming
       ? $messages.common.save
       : household
-        ? $messages.collections.newHousehold
+        ? $messages.collections.createHousehold
         : $messages.collections.create}
   </wa-button>
 </wa-dialog>
