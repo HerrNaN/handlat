@@ -193,6 +193,7 @@
             <ShareInvitation
               {name}
               label={home ? $messages.collections.inviteHousehold : $messages.collections.share}
+              note={home ? $messages.collections.householdAccess : undefined}
               createLink={async () => {
                 const { token } = await createRecipeCollectionInvitation(collection.id);
                 return p("/invitations/recipe-collections/:token", { params: { token } });

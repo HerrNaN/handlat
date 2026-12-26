@@ -1,5 +1,6 @@
 <script lang="ts">
   import "@awesome.me/webawesome/dist/components/button/button.js";
+  import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/copy-button/copy-button.js";
   import WaDialog from "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import WaInput from "@awesome.me/webawesome/dist/components/input/input.js";
@@ -12,11 +13,13 @@
     createLink,
     label,
     name,
+    note,
     children,
   }: {
     createLink: () => Promise<string>;
     label: string;
     name: string;
+    note?: string;
     children: Snippet<[() => Promise<void>]>;
   } = $props();
   let dialog = $state<WaDialog>();
@@ -88,6 +91,9 @@
 
 <wa-dialog bind:this={dialog} {label} light-dismiss>
   {#if link}
+    {#if note}
+      <wa-callout class="note" variant="warning" size="s">{note}</wa-callout>
+    {/if}
     <p>{$messages.invitations.shareDescription}</p>
     <wa-input
       label={$messages.invitations.link}
@@ -114,3 +120,9 @@
   {#if error}<p role="alert">{error}</p>{/if}
   <wa-button slot="footer" data-dialog="close">{$messages.common.done}</wa-button>
 </wa-dialog>
+
+<style>
+  .note {
+    margin-block-end: var(--wa-space-s);
+  }
+</style>

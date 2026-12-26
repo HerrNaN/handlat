@@ -116,6 +116,7 @@ test("opens the overview with multiple collections and marks a collection shared
   const sharing = page.locator('wa-dialog[label="Share collection"]');
   const link = sharing.getByRole("textbox", { name: "Invitation link" });
   await expect(link).toBeVisible();
+  await expect(sharing.locator("wa-callout")).toHaveCount(0);
   const invitationUrl = await link.inputValue();
   expect(new URL(invitationUrl).pathname).toMatch(/^\/invitations\/recipe-collections\/[^/]+$/);
   await sharing.getByRole("button", { name: "Done" }).click();
@@ -395,7 +396,13 @@ test("joins an existing household from an invitation link without creating anoth
   });
   await page.getByRole("button", { name: "Actions for Home" }).click();
   await page.getByRole("menuitem", { name: "Send invite…" }).click();
-  const invitation = await page.getByRole("textbox", { name: "Invitation link" }).inputValue();
+  const inviteDialog = page.locator('wa-dialog[label="Invite to household"]');
+  await expect(inviteDialog.locator('wa-callout[variant="warning"]')).toContainText(
+    "Household members can edit and delete all recipes the household owns.",
+  );
+  const invitation = await inviteDialog
+    .getByRole("textbox", { name: "Invitation link" })
+    .inputValue();
   await page.getByRole("button", { name: "Copy link" }).click();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("copied"))).toBe(invitation);
   const context = await browser.newContext({ locale: "en-US" });
