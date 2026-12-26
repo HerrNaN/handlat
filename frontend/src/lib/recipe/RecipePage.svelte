@@ -9,14 +9,19 @@
   import { messages } from "../i18n";
   import { queryClient } from "../query";
   import { session } from "../user/session";
-  import { getRecipe, cookbookQuery, recipeKey, recipesKey, type Recipe } from "./api";
+  import { getRecipe, recipeCollectionsQuery, recipeKey, recipesKey, type Recipe } from "./api";
   import RecipeActions from "./RecipeActions.svelte";
   import RecipeEditor from "./RecipeEditor.svelte";
   import RecipeIngredients from "./RecipeIngredients.svelte";
 
   let { id, account, selectedID }: { id: string; account: string; selectedID?: string } = $props();
   const isNew = $derived(id === "new");
-  const collection = createQuery(() => cookbookQuery(account, selectedID));
+  const overview = createQuery(() => recipeCollectionsQuery(account));
+  const origin = $derived(
+    selectedID ?? (typeof route.state === "string" ? route.state : undefined),
+  );
+  const collection = $derived(overview.data?.find((item) => item.id === origin));
+  const households = $derived(overview.data?.filter((item) => item.kind === "household") ?? []);
   const detail = createQuery(() => ({
     queryKey: recipeKey(account, id),
     queryFn: ({ signal }) => getRecipe(id, signal),
@@ -24,33 +29,46 @@
   }));
 
   const back = (replace = false) => {
-    const cookbookId = isNew ? selectedID : detail.data?.cookbookId;
-    return cookbookId
-      ? navigate("/recipes/cookbooks/:cookbookId", { params: { cookbookId }, replace })
+    const recipeCollectionId = collection?.id ?? detail.data?.ownerId;
+    return recipeCollectionId
+      ? navigate("/recipes/collections/:recipeCollectionId", {
+          params: { recipeCollectionId },
+          replace,
+        })
       : navigate("/recipes", { replace });
   };
-  const editing = $derived(!isNew && route.search.edit === true);
+  const editing = $derived(!isNew && detail.data?.ownerId && route.search.edit === true);
   const edit = () =>
     navigate("/recipes/:recipeId", {
       params: { recipeId: id },
       search: { edit: true },
+      state: origin,
       replace: true,
     });
   const closeEditor = () =>
-    navigate("/recipes/:recipeId", { params: { recipeId: id }, replace: true });
+    navigate("/recipes/:recipeId", { params: { recipeId: id }, state: origin, replace: true });
   const saved = (recipe: Recipe) => {
     if (account !== $session?.id) {
       return;
     }
     queryClient.setQueryData(recipeKey(account, recipe.id), recipe);
     void queryClient.invalidateQueries({ queryKey: recipesKey(account) });
-    void navigate("/recipes/:recipeId", { params: { recipeId: recipe.id }, replace: true });
+    void navigate("/recipes/:recipeId", {
+      params: { recipeId: recipe.id },
+      state: origin,
+      replace: true,
+    });
   };
 </script>
 
 <article>
-  {#if isNew && collection.isSuccess}
-    <RecipeEditor cookbookId={selectedID} onSave={saved} onCancel={() => back()} />
+  {#if isNew && collection && households.length}
+    <RecipeEditor
+      recipeCollectionId={selectedID}
+      owners={collection.kind === "collection" ? households : [collection]}
+      onSave={saved}
+      onCancel={() => back()}
+    />
   {:else if editing && detail.isSuccess}
     <RecipeEditor recipe={detail.data} onSave={saved} onCancel={closeEditor} />
   {:else}
@@ -64,7 +82,7 @@
         </wa-button>
       {/snippet}
       {#snippet actions()}
-        {#if !isNew && detail.data && !editing}
+        {#if !isNew && detail.data?.ownerId && !editing}
           <div class="tools">
             <wa-button appearance="plain" variant="brand" onclick={edit}
               >{$messages.recipes.editShort}</wa-button
@@ -79,11 +97,15 @@
     {:else}
       <section>
         {#if isNew}
-          {#if collection.isPending}
+          {#if overview.isPending}
             <p role="status">{$messages.recipes.loading}</p>
-          {:else if collection.isError}
+          {:else if overview.isSuccess && !households.length}
+            <p>{$messages.collections.setupInfo}</p>
+            <wa-button onclick={() => navigate("/recipes")}>{$messages.collections.setup}</wa-button
+            >
+          {:else if overview.isError || !collection}
             <p role="alert">{$messages.recipes.loadFailed}</p>
-            <wa-button onclick={() => collection.refetch()}>{$messages.common.tryAgain}</wa-button>
+            <wa-button onclick={() => overview.refetch()}>{$messages.common.tryAgain}</wa-button>
           {/if}
         {:else if detail.isPending}
           <p role="status">{$messages.recipes.loading}</p>

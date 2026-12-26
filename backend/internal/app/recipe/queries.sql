@@ -4,78 +4,104 @@ SELECT recipes_enabled FROM users WHERE id = @user_id;
 -- name: EnableRecipes :execrows
 UPDATE users SET recipes_enabled = 1 WHERE id = @user_id AND recipes_enabled = 0;
 
--- name: InsertCookbook :one
-INSERT INTO recipe_collections (name) VALUES (sqlc.narg(name)) RETURNING id;
+-- name: InsertRecipeCollection :one
+INSERT INTO recipe_collections (name) VALUES (@name) RETURNING id;
 
--- name: AddCookbookMember :exec
-INSERT INTO cookbook_members (cookbook_id, user_id) VALUES (@cookbook_id, @user_id)
+-- name: InsertHousehold :exec
+INSERT INTO recipe_owners (id) VALUES (@id);
+
+-- name: AddRecipeCollectionMember :exec
+INSERT INTO recipe_collection_members (recipe_collection_id, user_id) VALUES (@recipe_collection_id, @user_id)
 ON CONFLICT DO NOTHING;
 
--- name: PrivateCookbooksForCreation :many
-SELECT m.cookbook_id FROM cookbook_members m
-WHERE m.user_id = @user_id AND NOT EXISTS (
-    SELECT 1 FROM cookbook_members other WHERE other.cookbook_id = m.cookbook_id AND other.user_id <> m.user_id
-)
-LIMIT 2;
+-- name: RecipeCollections :many
+SELECT c.id, c.name, CAST(CASE WHEN o.id IS NULL THEN 'collection' ELSE 'household' END AS TEXT) AS kind,
+    CAST(EXISTS(SELECT 1 FROM recipe_collection_members other
+        WHERE other.recipe_collection_id = c.id AND other.user_id <> m.user_id) AS INTEGER) AS shared,
+    CAST(d.owner_id IS NOT NULL AS INTEGER) AS is_default
+FROM recipe_collection_members m JOIN recipe_collections c ON c.id = m.recipe_collection_id
+LEFT JOIN recipe_owners o ON o.id = c.id
+LEFT JOIN recipe_owner_defaults d ON d.user_id = m.user_id AND d.owner_id = c.id
+WHERE m.user_id = @user_id ORDER BY o.id IS NULL, c.id;
 
--- name: Cookbooks :many
-SELECT c.id, c.name, CAST(EXISTS(
-    SELECT 1 FROM cookbook_members other WHERE other.cookbook_id = c.id AND other.user_id <> m.user_id
-) AS INTEGER) AS shared
-FROM cookbook_members m JOIN recipe_collections c ON c.id = m.cookbook_id
-WHERE m.user_id = @user_id ORDER BY c.id;
-
--- name: GetCookbook :one
+-- name: GetRecipeCollection :one
 SELECT c.id, c.name FROM recipe_collections c
-JOIN cookbook_members m ON m.cookbook_id = c.id
+JOIN recipe_collection_members m ON m.recipe_collection_id = c.id
 WHERE c.id = @id AND m.user_id = @user_id;
 
--- name: RemoveCookbookMember :execrows
-DELETE FROM cookbook_members WHERE cookbook_id = @cookbook_id AND user_id = @user_id;
+-- name: ResolveOwner :one
+SELECT m.owner_id, CAST(m.shared AS INTEGER) AS shared
+FROM recipe_household_members m
+LEFT JOIN recipe_owner_defaults d ON d.user_id = m.user_id
+WHERE m.user_id = @user_id AND m.owner_id = coalesce(nullif(CAST(@requested AS INTEGER), 0), d.owner_id);
 
--- name: DeleteEmptyCookbook :exec
+-- name: DefaultSoleHousehold :exec
+INSERT OR IGNORE INTO recipe_owner_defaults (user_id, owner_id)
+SELECT m.user_id, min(m.owner_id) FROM recipe_household_members m
+WHERE m.user_id = @user_id GROUP BY m.user_id HAVING count(*) = 1;
+
+-- name: SetDefaultOwner :exec
+INSERT INTO recipe_owner_defaults (user_id, owner_id) VALUES (@user_id, @owner_id)
+ON CONFLICT(user_id) DO UPDATE SET owner_id = excluded.owner_id;
+
+-- name: RemoveRecipeCollectionMember :execrows
+DELETE FROM recipe_collection_members WHERE recipe_collection_id = @recipe_collection_id AND recipe_collection_members.user_id = @user_id;
+
+-- name: AbandonedRecipes :one
+SELECT count(*) FROM recipes WHERE owner_id = @id AND NOT EXISTS (
+    SELECT 1 FROM recipe_collection_members WHERE recipe_collection_id = @id
+);
+
+-- name: DeleteEmptyRecipeCollection :exec
 DELETE FROM recipe_collections WHERE id = @id
-AND NOT EXISTS (SELECT 1 FROM cookbook_members WHERE cookbook_id = @id);
+AND NOT EXISTS (SELECT 1 FROM recipe_collection_members WHERE recipe_collection_id = @id);
+
+-- name: AddReference :exec
+INSERT INTO recipe_collection_references (recipe_collection_id, recipe_id) VALUES (@recipe_collection_id, @recipe_id)
+ON CONFLICT DO NOTHING;
 
 -- name: ListRecipes :many
-SELECT r.id, r.name FROM recipes r
-JOIN cookbook_members m ON m.cookbook_id = r.collection_id
-WHERE r.collection_id = @cookbook_id AND m.user_id = @user_id
+SELECT r.id, r.name, CAST(EXISTS(SELECT 1 FROM recipe_collection_members m
+    WHERE m.recipe_collection_id = r.owner_id AND m.user_id = @user_id) AS INTEGER) AS editable
+FROM recipes r WHERE r.owner_id = @recipe_collection_id OR r.id IN (
+    SELECT recipe_id FROM recipe_collection_references WHERE recipe_collection_id = @recipe_collection_id
+)
 ORDER BY r.name COLLATE NOCASE, r.id;
 
 -- name: ListAccessibleRecipes :many
 SELECT r.id, r.name FROM recipes r
-JOIN cookbook_members m ON m.cookbook_id = r.collection_id
-WHERE m.user_id = @user_id AND (CAST(@private_only AS INTEGER) = 0 OR NOT EXISTS (
-    SELECT 1 FROM cookbook_members other WHERE other.cookbook_id = m.cookbook_id AND other.user_id <> m.user_id
+WHERE r.owner_id IN (
+    SELECT m.owner_id FROM recipe_household_members m WHERE m.user_id = @user_id
+    AND (CAST(@private_only AS INTEGER) = 0 OR m.shared = 0)
+) OR (CAST(@private_only AS INTEGER) = 0 AND r.id IN (
+    SELECT ref.recipe_id FROM recipe_collection_references ref
+    JOIN recipe_collection_members m USING (recipe_collection_id) WHERE m.user_id = @user_id
 ))
 ORDER BY r.name COLLATE NOCASE, r.id;
 
 -- name: GetRecipe :many
-SELECT r.id, r.collection_id, r.name, r.portions, r.source, i.name AS ingredient_name, i.amount, i.unit
+SELECT r.id, r.owner_id, r.name, r.portions, r.source, i.name AS ingredient_name, i.amount, i.unit,
+    CAST(EXISTS(SELECT 1 FROM recipe_collection_members m
+        WHERE m.recipe_collection_id = r.owner_id AND m.user_id = @user_id) AS INTEGER) AS editable
 FROM recipes r
-JOIN cookbook_members m ON m.cookbook_id = r.collection_id
 LEFT JOIN recipe_ingredients i ON i.recipe_id = r.id
-WHERE r.id = @id AND m.user_id = @user_id
-AND (CAST(@private_only AS INTEGER) = 0 OR NOT EXISTS (
-    SELECT 1 FROM cookbook_members other WHERE other.cookbook_id = m.cookbook_id AND other.user_id <> m.user_id
+WHERE r.id = @id AND (CAST(@private_only AS INTEGER) = 0 OR EXISTS (
+    SELECT 1 FROM recipe_household_members m
+    WHERE m.owner_id = r.owner_id AND m.user_id = @user_id AND m.shared = 0
 ))
 ORDER BY i.position;
 
 -- name: CreateRecipe :execrows
-INSERT INTO recipes (id, collection_id, name, portions, source)
-SELECT @id, cookbook_id, @name, @portions, sqlc.narg(source) FROM cookbook_members
-WHERE cookbook_id = @cookbook_id AND user_id = @user_id
+INSERT INTO recipes (id, owner_id, name, portions, source)
+VALUES (@id, @owner_id, @name, @portions, sqlc.narg(source))
 ON CONFLICT (id) DO NOTHING;
 
 -- name: UpdateRecipe :execrows
 UPDATE recipes SET name = @name, portions = @portions,
     source = NULLIF(COALESCE(sqlc.narg(source), source), '')
-WHERE id = @id AND collection_id IN (
-    SELECT m.cookbook_id FROM cookbook_members m WHERE m.user_id = @user_id
-    AND (CAST(@private_only AS INTEGER) = 0 OR NOT EXISTS (
-        SELECT 1 FROM cookbook_members other WHERE other.cookbook_id = m.cookbook_id AND other.user_id <> m.user_id
-    ))
+WHERE recipes.id = @id AND owner_id IN (
+    SELECT m.owner_id FROM recipe_household_members m
+    WHERE m.user_id = @user_id AND (CAST(@private_only AS INTEGER) = 0 OR m.shared = 0)
 );
 
 -- name: AddRecipeIngredient :exec
@@ -86,26 +112,34 @@ VALUES (@recipe_id, @position, @name, @amount, @unit);
 DELETE FROM recipe_ingredients WHERE recipe_id = @recipe_id;
 
 -- name: DeleteRecipe :execrows
-DELETE FROM recipes WHERE id = @id AND collection_id IN (
-    SELECT m.cookbook_id FROM cookbook_members m WHERE m.user_id = @user_id
-    AND (CAST(@private_only AS INTEGER) = 0 OR NOT EXISTS (
-        SELECT 1 FROM cookbook_members other WHERE other.cookbook_id = m.cookbook_id AND other.user_id <> m.user_id
-    ))
+DELETE FROM recipes WHERE recipes.id = @id AND owner_id IN (
+    SELECT m.owner_id FROM recipe_household_members m
+    WHERE m.user_id = @user_id AND (CAST(@private_only AS INTEGER) = 0 OR m.shared = 0)
 );
 
--- name: CreateCookbookInvitation :execrows
-INSERT INTO cookbook_invitations (token_hash, cookbook_id, expires_at)
-SELECT @token_hash, m.cookbook_id, @expires_at FROM cookbook_members m
-WHERE m.cookbook_id = @cookbook_id AND m.user_id = @user_id;
+-- name: CreateRecipeCollectionInvitation :execrows
+INSERT INTO recipe_collection_invitations (token_hash, recipe_collection_id, expires_at)
+SELECT @token_hash, m.recipe_collection_id, @expires_at FROM recipe_collection_members m
+WHERE m.recipe_collection_id = @recipe_collection_id AND m.user_id = @user_id;
 
--- name: PurgeCookbookInvitations :exec
-DELETE FROM cookbook_invitations WHERE expires_at <= @now;
+-- name: PurgeRecipeCollectionInvitations :exec
+DELETE FROM recipe_collection_invitations WHERE expires_at <= @now;
 
--- name: GetCookbookInvitation :one
-SELECT c.name FROM cookbook_invitations i
-JOIN recipe_collections c ON c.id = i.cookbook_id
+-- name: GetRecipeCollectionInvitation :one
+SELECT c.name, CAST(o.id IS NOT NULL AS INTEGER) AS household FROM recipe_collection_invitations i
+JOIN recipe_collections c ON c.id = i.recipe_collection_id
+LEFT JOIN recipe_owners o ON o.id=c.id
 WHERE i.token_hash = @token_hash AND i.expires_at > @now;
 
--- name: ConsumeCookbookInvitation :one
-DELETE FROM cookbook_invitations WHERE token_hash = @token_hash AND expires_at > @now
-RETURNING cookbook_id;
+-- name: ConsumeRecipeCollectionInvitation :one
+DELETE FROM recipe_collection_invitations WHERE token_hash = @token_hash AND expires_at > @now
+RETURNING recipe_collection_id;
+
+-- name: RecipeOwner :one
+SELECT owner_id FROM recipes WHERE id = @id;
+
+-- name: RenameHousehold :execrows
+UPDATE recipe_collections SET name = @name
+WHERE recipe_collections.id = @id AND recipe_collections.id IN (
+    SELECT m.owner_id FROM recipe_household_members m WHERE m.user_id = @user_id
+);

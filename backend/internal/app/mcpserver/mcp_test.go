@@ -252,7 +252,8 @@ func (f *fixture) assertion(challenge string) string {
 	return string(body)
 }
 
-func (f *fixture) approve() string {
+func (f *fixture) approve() string { f.t.Helper(); return f.approveWithHouseholds(false) }
+func (f *fixture) approveWithHouseholds(allow bool) string {
 	f.t.Helper()
 
 	root, browser := f.beginApproval(redirectURI)
@@ -284,9 +285,14 @@ func (f *fixture) approve() string {
 	cookies := result.Cookies()
 	require.Len(f.t, cookies, 1)
 
+	finishPath := root + "/passkey/finish"
+	if allow {
+		finishPath += "?householdCreation=1"
+	}
+
 	finish := f.approvalRequest(
 		http.MethodPost,
-		root+"/passkey/finish",
+		finishPath,
 		browser,
 		f.assertion(options.Challenge),
 		cookies[0],
@@ -624,6 +630,14 @@ func TestExpiredSpentCodeKeepsLiveGrant(t *testing.T) {
 	assert.NotEmpty(t, f.decodeTokens(f.token(f.server, refreshForm(issued.Refresh))).Refresh)
 }
 
+func (f *fixture) createSoloHousehold() {
+	f.t.Helper()
+	f.exec("INSERT INTO recipe_collections(id,name) VALUES (1,'Solo')")
+	f.exec("INSERT INTO recipe_owners(id) VALUES (1)")
+	f.exec("INSERT INTO recipe_collection_members VALUES (1,?)", f.user)
+	f.exec("INSERT INTO recipe_owner_defaults VALUES (?,1)", f.user)
+}
+
 func TestMCPMembershipAndRecipePermissions(t *testing.T) {
 	f := newFixture(t)
 	token := f.decodeTokens(f.token(f.server, codeForm(f.approve()))).Access
@@ -652,6 +666,8 @@ func TestMCPMembershipAndRecipePermissions(t *testing.T) {
 	)
 	f.call(token, "create_recipe", draft, true)
 	f.call(token, "enable_recipes", "{}", false)
+	f.call(token, "create_recipe", draft, true)
+	f.createSoloHousehold()
 	f.call(token, "create_recipe", draft, false)
 
 	transfer := `{"listId":"family","recipeId":"` + recipeID + `","portions":1,"requestId":"069f0ad3-493d-4e6b-b5c4-3fe0c2e27e69"}`
@@ -671,48 +687,38 @@ func TestMCPMembershipAndRecipePermissions(t *testing.T) {
 	assert.Contains(t, f.call(token, "get_recipe", `{"recipeId":"`+recipeID+`"}`, false), "Cake")
 }
 
-func TestMCPRecipeCreationWithMultipleCookbooks(t *testing.T) {
+func TestMCPRecipeOwners(t *testing.T) {
 	f := newFixture(t)
 	token := f.decodeTokens(f.token(f.server, codeForm(f.approve()))).Access
 	f.call(token, "enable_recipes", "{}", false)
+	f.createSoloHousehold()
+	f.exec("INSERT INTO recipe_collections(id,name) VALUES (10,'Family'),(11,'Other')")
+	f.exec("INSERT INTO recipe_owners(id) VALUES (10),(11)")
+	f.exec("INSERT INTO recipe_collection_members VALUES (10,?),(10,?)", f.user, []byte("other"))
+	f.exec("UPDATE recipe_owner_defaults SET owner_id=10 WHERE user_id=?", f.user)
 
 	const (
-		sharedID    = "68a96b78-b9c6-4fee-a942-8f5184d78b50"
-		privateID   = "53ee1a5f-2fe0-4640-b15e-cee8f340683c"
-		ambiguousID = "069f0ad3-493d-4e6b-b5c4-3fe0c2e27e69"
+		draft  = `"name":"Cake","portions":3,"ingredients":[{"name":"Flour"}]}`
+		shared = `{"id":"68a96b78-b9c6-4fee-a942-8f5184d78b50",` + draft
 	)
+	f.call(token, "create_recipe", shared, true)
+	f.call(token, "create_recipe", `{"ownerId":"10",`+draft, true)
+	f.call(token, "create_recipe", `{"ownerId":"personal",`+draft, true)
+	f.call(token, "create_recipe", `{"ownerId":"1",`+draft, false)
+	token = f.decodeTokens(f.token(f.server, codeForm(f.approveWithHouseholds(true)))).Access
+	f.call(token, "create_recipe", shared, false)
+	f.call(token, "create_recipe", shared, false)
+	f.call(token, "create_recipe", `{"ownerId":"10",`+draft, false)
+	f.call(token, "create_recipe", `{"ownerId":"11",`+draft, true)
+	f.call(token, "get_recipe", `{"recipeId":"68a96b78-b9c6-4fee-a942-8f5184d78b50"}`, true)
 
-	draft := func(id, name string) string {
-		return `{"id":"` + id + `","name":"` + name + `","portions":3,"ingredients":[{"name":"Flour"}]}`
-	}
-
-	f.call(token, "create_recipe", draft(sharedID, "Shared cake"), false)
-	f.exec("INSERT INTO cookbook_members (cookbook_id, user_id) VALUES (1, ?)", []byte("other"))
-	f.call(token, "get_recipe", `{"recipeId":"`+sharedID+`"}`, true)
-	assert.NotContains(t, f.call(token, "list_recipes", "{}", false), "Shared cake")
-
-	// Creation uses a new private cookbook when every existing cookbook is shared.
-	f.call(token, "create_recipe", draft(privateID, "Private bread"), false)
-	assert.Contains(
+	var count int
+	require.NoError(
 		t,
-		f.call(token, "get_recipe", `{"recipeId":"`+privateID+`"}`, false),
-		"Private bread",
+		f.db.QueryRowContext(t.Context(), "SELECT count(*) FROM recipes WHERE owner_id=10").
+			Scan(&count),
 	)
-
-	f.exec("INSERT INTO recipe_collections (id, name) VALUES (3, 'Baking')")
-	f.exec("INSERT INTO cookbook_members (cookbook_id, user_id) VALUES (3, ?)", f.user)
-
-	response := f.rpc(f.server, token, "tools/call",
-		`{"name":"create_recipe","arguments":`+draft(ambiguousID, "Cake")+`}`)
-	require.Equal(t, http.StatusOK, response.Code)
-	assert.Contains(t, response.Body.String(), `"isError":true`)
-	assert.Contains(t, response.Body.String(), "multiple private cookbooks")
-	f.call(token, "get_recipe", `{"recipeId":"`+ambiguousID+`"}`, true)
-	assert.Contains(
-		t,
-		f.call(token, "create_recipe", draft(privateID, "Changed"), false),
-		"Private bread",
-	)
+	assert.Equal(t, 2, count)
 }
 
 func TestShoppingListToolsValidateDepartment(t *testing.T) {
@@ -774,6 +780,7 @@ func TestTransferRecipeValidatesExplicitPortions(t *testing.T) {
 	f.exec("INSERT INTO lists (id, name, created_at, updated_at) VALUES ('family', 'Family', 1, 1)")
 	f.exec("INSERT INTO list_members (list_id, user_id) VALUES ('family', ?)", f.user)
 	f.call(token, "enable_recipes", "{}", false)
+	f.createSoloHousehold()
 
 	const recipeID = "d14668eb-bb48-4f69-979e-a0c3e109c23b"
 	f.call(

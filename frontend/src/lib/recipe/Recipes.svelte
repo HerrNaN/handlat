@@ -11,19 +11,17 @@
   import EmptyState from "../list/EmptyState.svelte";
   import ListSkeleton from "../list/ListSkeleton.svelte";
   import { session } from "../user/session";
-  import { cookbookQuery } from "./api";
+  import { recipeCollectionQuery, recipeCollectionsQuery } from "./api";
   import RecipeActions from "./RecipeActions.svelte";
 
-  const cookbookId = $derived(route.params.cookbookId ?? "");
-  const collection = createQuery(() => cookbookQuery($session?.id, cookbookId));
+  const recipeCollectionId = $derived(route.params.recipeCollectionId ?? "");
+  const collection = createQuery(() => recipeCollectionQuery($session?.id, recipeCollectionId));
+  const overview = createQuery(() => recipeCollectionsQuery($session?.id));
+  const canCreate = $derived(overview.data?.some((item) => item.kind === "household"));
   const recipes = $derived(collection.data?.recipes ?? []);
-  const title = $derived(
-    collection.data
-      ? (collection.data.name ?? $messages.cookbooks.starterName)
-      : $messages.nav.recipes,
-  );
+  const title = $derived(collection.data?.name ?? $messages.nav.recipes);
   const newRecipeURL = $derived(
-    p("/recipes/cookbooks/:cookbookId/new", { params: { cookbookId } }),
+    p("/recipes/collections/:recipeCollectionId/new", { params: { recipeCollectionId } }),
   );
 </script>
 
@@ -35,9 +33,9 @@
       </wa-button>
     {/snippet}
     {#snippet actions()}
-      {#if collection.isSuccess}
+      {#if collection.isSuccess && canCreate}
         <wa-button href={newRecipeURL} appearance="plain">
-          <wa-icon name="plus" label={$messages.cookbooks.addRecipe}></wa-icon>
+          <wa-icon name="plus" label={$messages.collections.addRecipe}></wa-icon>
         </wa-button>
       {/if}
     {/snippet}
@@ -51,7 +49,7 @@
         <wa-callout variant="danger" role="alert">
           <wa-icon slot="icon" name="circle-exclamation"></wa-icon>
           {collection.error instanceof ApiError && collection.error.status === 404
-            ? $messages.cookbooks.unavailable
+            ? $messages.collections.unavailable
             : $messages.recipes.loadFailed}
         </wa-callout>
         <wa-button onclick={() => collection.refetch()}>{$messages.common.tryAgain}</wa-button>
@@ -60,22 +58,28 @@
       <EmptyState
         icon="kitchen-set"
         heading={$messages.recipes.emptyTitle}
-        description={$messages.recipes.empty}
+        description={canCreate ? $messages.recipes.empty : $messages.collections.setupInfo}
       >
-        <wa-button href={newRecipeURL} appearance="outlined">
-          <wa-icon slot="start" name="plus"></wa-icon>
-          {$messages.recipes.create}
-        </wa-button>
+        {#if canCreate}<wa-button href={newRecipeURL} appearance="outlined">
+            <wa-icon slot="start" name="plus"></wa-icon>
+            {$messages.recipes.create}
+          </wa-button>
+        {:else}
+          <wa-button href={p("/recipes")}>{$messages.collections.setup}</wa-button>
+        {/if}
       </EmptyState>
     {:else}
       <ul>
         {#each recipes as recipe (recipe.id)}
           <li>
-            <a href={p("/recipes/:recipeId", { params: { recipeId: recipe.id } })}>
+            <a
+              href={p("/recipes/:recipeId", { params: { recipeId: recipe.id } })}
+              data-state={JSON.stringify(recipeCollectionId)}
+            >
               <wa-icon name="kitchen-set" aria-hidden="true"></wa-icon>
               <span>{recipe.name}</span>
             </a>
-            {#if $session}
+            {#if $session && recipe.editable}
               <RecipeActions
                 {recipe}
                 account={$session.id}
@@ -83,6 +87,7 @@
                   void navigate("/recipes/:recipeId", {
                     params: { recipeId: recipe.id },
                     search: { edit: true },
+                    state: recipeCollectionId,
                   });
                 }}
               />

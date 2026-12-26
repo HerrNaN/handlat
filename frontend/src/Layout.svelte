@@ -24,8 +24,7 @@
       $session === null &&
       route.pathname !== "/login" &&
       route.pathname !== "/connect" &&
-      !route.pathname.startsWith("/invitations/") &&
-      !route.pathname.startsWith("/cookbook-invitations/")
+      !route.pathname.startsWith("/invitations/")
     ) {
       void navigate("/login", { replace: true });
     }

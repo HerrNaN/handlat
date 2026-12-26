@@ -3,7 +3,9 @@
   import WaDialog from "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import WaInput from "@awesome.me/webawesome/dist/components/input/input.js";
   import WaNumberInput from "@awesome.me/webawesome/dist/components/number-input/number-input.js";
+  import WaSelect from "@awesome.me/webawesome/dist/components/select/select.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
+  import "@awesome.me/webawesome/dist/components/option/option.js";
   import { createMutation } from "@tanstack/svelte-query";
   import { tick, untrack } from "svelte";
 
@@ -13,7 +15,7 @@
   import PageHeader from "../components/PageHeader.svelte";
   import { language, messages } from "../i18n";
   import { formatQuantity, parseItemInput } from "../list/quantity";
-  import { saveRecipe, type Recipe, type RecipeDraft } from "./api";
+  import { saveRecipe, type Recipe, type RecipeDraft, type RecipeCollection } from "./api";
   import EditIngredient from "./EditIngredient.svelte";
   import { formatIngredientName } from "./ingredientName";
   import { parsePortions } from "./scale";
@@ -24,18 +26,23 @@
 
   let {
     recipe,
-    cookbookId,
+    recipeCollectionId,
+    owners = [],
     onSave,
     onCancel,
   }: {
     recipe?: Recipe;
-    cookbookId?: string;
+    recipeCollectionId?: string;
+    owners?: RecipeCollection[];
     onSave: (value: Recipe) => void;
     onCancel: () => void;
   } = $props();
 
   // The draft is seeded once so background refetches cannot overwrite unsaved edits.
   const initial = untrack(() => recipe);
+  let ownerId = $state(
+    untrack(() => (owners.length === 1 ? owners[0].id : owners.find((item) => item.isDefault)?.id)),
+  );
   const id = initial?.id ?? crypto.randomUUID();
   let rows = $state(
     initial?.ingredients.map((ingredient) => ({ key: nextKey++, ingredient })) ?? [],
@@ -53,7 +60,8 @@
   let invalid = $state(false);
 
   const save = createMutation(() => ({
-    mutationFn: (draft: RecipeDraft) => saveRecipe(id, draft, !initial, cookbookId),
+    mutationFn: (draft: RecipeDraft) =>
+      saveRecipe(id, draft, !initial, recipeCollectionId, ownerId),
     onSuccess: onSave,
   }));
 
@@ -154,7 +162,12 @@
       </wa-button>
     {/snippet}
     {#snippet actions()}
-      <wa-button variant="brand" type="submit" loading={save.isPending}>
+      <wa-button
+        variant="brand"
+        type="submit"
+        disabled={!initial && !ownerId}
+        loading={save.isPending}
+      >
         {$messages.recipes.save}
       </wa-button>
     {/snippet}
@@ -169,6 +182,24 @@
           maxlength={200}
           required
         ></wa-input>
+        {#if !initial && owners.length > 1}
+          <wa-select
+            label={$messages.collections.owner}
+            value={ownerId ?? ""}
+            required
+            disabled={save.isPending}
+            onchange={(event: Event) => {
+              const value = (event.currentTarget as WaSelect).value;
+              if (typeof value === "string") {
+                ownerId = value;
+              }
+            }}
+          >
+            {#each owners as owner (owner.id)}
+              <wa-option value={owner.id}>{owner.name}</wa-option>
+            {/each}
+          </wa-select>
+        {/if}
         {#if sourceVisible}
           <wa-input
             bind:this={sourceInput}

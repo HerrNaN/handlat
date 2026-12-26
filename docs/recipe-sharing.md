@@ -1,0 +1,68 @@
+# Recipe sharing
+
+## Glossary
+
+- **Household** — One or more people who own and edit recipes together.
+- **Owner** — The household responsible for a recipe.
+- **Collection** — Recipes that members organise and share by reference.
+- **Internal collection** — A household’s own recipes and saved references.
+- **Reference** — A link to the original recipe that always shows its latest version.
+- **Copy** — A new recipe that can change independently of the original.
+
+## How they fit together
+
+![Users can join households and collections. Each recipe belongs to one household and appears in its internal collection. Both kinds of collection can store references.](recipe-sharing.svg)
+
+## Getting started
+
+You start without a household. You can read recipes by link when signed
+in and join or create collections. To create or copy a recipe, create a
+household for yourself or join one by invitation.
+
+You can belong to any number of households. Members can rename their
+household, invite others and leave. The last member can only leave when
+the household owns no recipes.
+
+## Who owns a recipe?
+
+Each recipe belongs to one household. Its members can edit or delete it.
+Creating a recipe in a household makes that household the owner.
+
+Your first household becomes your default. You can change it. If you
+leave your default household, the only remaining household becomes the
+default. If several remain, choose one. MCP uses your default unless
+you specify a household.
+
+## How do collections work?
+
+Each household has one internal collection. Owned recipes appear
+automatically alongside saved references. Membership follows the household.
+
+Other collections have their own members. Members can save and remove
+references without changing ownership. Creating or copying a recipe
+in a collection lets you choose its household and saves a reference there.
+
+- **Transfer ownership.** Move a recipe between your households. Existing references still work.
+- **Save a reference.** Keep a link to the original. Removing it leaves the original intact.
+- **Save a copy.** Choose the household for an independent recipe.
+
+## Upgrade notes
+
+Handlat migrates recipes automatically. Private recipes and personal
+references move into a one-person household called My Recipes. You can
+rename, share or leave it like any household. Empty personal collections
+are removed. Named private cookbooks remain collections of references.
+Each shared cookbook becomes a household and a collection with the same
+members. The household owns the recipes so members keep editing rights.
+
+Recipe links still work. Anyone signed in with the link can now read the
+recipe. Replace experimental cookbook URLs and send fresh invitations.
+Collection pages use `/recipes/collections/{id}`. API clients should use
+`/api/recipe-collections` and `/api/invitations/recipe-collections/{token}`.
+Recipe creation accepts `ownerId` and `recipeCollectionId` in place of
+`cookbookId`.
+
+MCP can read and change recipes in households where you are the sole
+member. To allow creation in shared households, reconnect and approve
+that permission. Use the household ID from its collection URL as
+`ownerId`. The `personal` option no longer exists.

@@ -106,7 +106,8 @@ type recipeDraft struct {
 }
 
 type createRecipe struct {
-	ID string `json:"id,omitempty" jsonschema:"Optional UUID. Reuse it when retrying the creation."`
+	OwnerID string `json:"ownerId,omitempty" jsonschema:"Omit for the default household or supply the household ID from its Handlat URL."`
+	ID      string `json:"id,omitempty"      jsonschema:"Optional UUID. Reuse it when retrying the creation."`
 	recipeDraft
 }
 
@@ -311,7 +312,7 @@ func registerRecipeTools(server *mcp.Server, api http.Handler) {
 	addTool(
 		server,
 		"list_recipes",
-		"Find the user's private recipes. Also shows whether recipes are enabled.",
+		"Find recipes owned by households where the user is the sole member. Also shows whether recipes are enabled.",
 		true,
 		false,
 		func(ctx context.Context, _ struct{}) (any, error) {
@@ -321,7 +322,7 @@ func registerRecipeTools(server *mcp.Server, api http.Handler) {
 	addTool(
 		server,
 		"enable_recipes",
-		"Enable the private recipes feature for this account.",
+		"Enable recipes. Create or join a household in Handlat before adding recipes.",
 		false,
 		false,
 		func(ctx context.Context, _ struct{}) (any, error) {
@@ -335,7 +336,7 @@ func registerRecipeTools(server *mcp.Server, api http.Handler) {
 	addTool(
 		server,
 		"create_recipe",
-		"Create a recipe in the only private cookbook, or create one if needed.",
+		"Create a recipe for the default or specified owner. Creating recipes in shared households requires separate approval.",
 		false,
 		false,
 		func(ctx context.Context, args createRecipe) (any, error) {
@@ -467,9 +468,15 @@ func callAPI(
 			Code string `json:"code"`
 		}
 		if json.Unmarshal(response.body.Bytes(), &failure) == nil && failure.Code != "" {
-			if failure.Code == "multiple_private_cookbooks" {
+			if failure.Code == "household_required" {
 				return nil, errors.New(
-					"open a cookbook in Handlat to add this recipe because you have multiple private cookbooks",
+					"create or join a household in Handlat and choose a default household or specify ownerId",
+				)
+			}
+
+			if failure.Code == "household_creation_denied" {
+				return nil, errors.New(
+					"reconnect with shared household creation enabled or choose a household where you are the sole member",
 				)
 			}
 

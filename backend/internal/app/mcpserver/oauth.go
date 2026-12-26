@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/herrnan/handlat/internal/app/auth"
+	"github.com/herrnan/handlat/internal/app/recipe"
 	"github.com/herrnan/handlat/internal/util"
 	"golang.org/x/sync/singleflight"
 )
@@ -310,9 +311,15 @@ func (h *Handler) requireToken(next http.Handler) http.Handler {
 		if len(header) == 1 {
 			scheme, token, _ := strings.Cut(header[0], " ")
 			if strings.EqualFold(scheme, "Bearer") && token != "" && len(token) <= 256 {
-				user, err := h.tokenUser(r.Context(), token)
+				user, householdCreation, err := h.tokenUser(r.Context(), token)
 				if err == nil {
-					next.ServeHTTP(w, r.WithContext(auth.WithUserID(r.Context(), user)))
+					ctx := auth.WithUserID(r.Context(), user)
+					if householdCreation {
+						ctx = recipe.WithHouseholdCreation(ctx)
+					}
+
+					next.ServeHTTP(w, r.WithContext(ctx))
+
 					return
 				}
 
