@@ -42,7 +42,7 @@ Other collections have their own members. Members can save and remove
 references without changing ownership. Creating or copying a recipe
 in a collection lets you choose its household and saves a reference there.
 
-- **Transfer ownership.** Move a recipe between your households. Existing references still work.
+- **Transfer ownership.** You must belong to both the current and the new household. Existing references still work.
 - **Save a reference.** Keep a link to the original. Removing it leaves the original intact.
 - **Save a copy.** Choose the household for an independent recipe.
 

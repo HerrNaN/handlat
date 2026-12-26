@@ -12,7 +12,7 @@
     icon?: string;
     illustration?: Snippet;
     heading: string;
-    description: string;
+    description?: string;
     children?: Snippet;
   } = $props();
 </script>
@@ -30,7 +30,9 @@
       </span>
     {/if}
     <h3>{heading}</h3>
-    <p>{description}</p>
+    {#if description}
+      <p>{description}</p>
+    {/if}
     {#if children}
       {@render children()}
     {/if}
