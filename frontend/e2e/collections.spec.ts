@@ -359,7 +359,7 @@ test("recipe menus follow household membership within a shared collection", asyn
   }
 });
 
-test("sends a household invite through the native share sheet when available", async ({ page }) => {
+test("shows the invite dialog before sharing a household invite", async ({ page }) => {
   await enableRecipes(page);
   await recipesTab(page).click();
   await createHousehold(page);
@@ -373,6 +373,12 @@ test("sends a household invite through the native share sheet when available", a
   });
   await page.getByRole("button", { name: "Actions for Home" }).click();
   await page.getByRole("menuitem", { name: "Send invite…" }).click();
+  const dialog = page.locator('wa-dialog[label="Invite to household"]');
+  await expect(dialog.locator('wa-callout[variant="warning"]')).toContainText(
+    "Household members can edit and delete all recipes the household owns.",
+  );
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("shared"))).toBeNull();
+  await dialog.getByRole("button", { name: "Share invitation" }).click();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("shared"))).toBeTruthy();
   const data = await page.evaluate(() => JSON.parse(sessionStorage.getItem("shared")!));
   expect(data.title).toBe("Home");

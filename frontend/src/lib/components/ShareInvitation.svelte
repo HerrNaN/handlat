@@ -65,7 +65,7 @@
     shareError = undefined;
     try {
       link = new URL(await createLink(), location.origin).href;
-      if (navigator.share) {
+      if (!note && navigator.share) {
         try {
           await navigator.share(shareData());
           return;
