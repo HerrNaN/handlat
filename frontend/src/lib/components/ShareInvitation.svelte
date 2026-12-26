@@ -3,6 +3,7 @@
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/copy-button/copy-button.js";
   import WaDialog from "@awesome.me/webawesome/dist/components/dialog/dialog.js";
+  import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import WaInput from "@awesome.me/webawesome/dist/components/input/input.js";
   import type { Snippet } from "svelte";
 
@@ -92,7 +93,10 @@
 <wa-dialog bind:this={dialog} {label} light-dismiss>
   {#if link}
     {#if note}
-      <wa-callout class="note" variant="warning" size="s">{note}</wa-callout>
+      <wa-callout class="note" variant="warning" size="s">
+        <wa-icon slot="icon" name="triangle-exclamation" aria-hidden="true"></wa-icon>
+        {note}
+      </wa-callout>
     {/if}
     <p>{$messages.invitations.shareDescription}</p>
     <wa-input
