@@ -60,11 +60,7 @@ export const en = {
     householdAccess: "Household members can edit and delete all recipes the household owns.",
     collectionAccess: "Collection members can organise recipes. Only their owners can edit them.",
     householdPurpose: "Edit together",
-    householdInfo:
-      "Start on your own or invite people you trust. Every member can edit or delete any recipe the household owns.",
     collectionPurpose: "Share with friends",
-    collectionInfo:
-      "Members can add or remove recipes from the collection. Only the household that owns a recipe can edit or delete it.",
     collection: "Collection",
     new: "New collection",
     createHousehold: "Create household",

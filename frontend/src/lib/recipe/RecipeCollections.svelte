@@ -267,11 +267,6 @@
     {creationTitle}
   </span>
   <form id="create-collection" onsubmit={submit}>
-    {#if !renaming}
-      <p>
-        {household ? $messages.collections.householdInfo : $messages.collections.collectionInfo}
-      </p>
-    {/if}
     <wa-input
       bind:this={nameInput}
       value={renaming?.name ?? ""}

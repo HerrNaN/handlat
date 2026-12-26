@@ -58,11 +58,7 @@ export const sv: Messages = {
     householdAccess: "Medlemmar kan ändra och ta bort alla recept som hushållet äger.",
     collectionAccess: "Medlemmar kan organisera recept. Bara ägarna kan ändra dem.",
     householdPurpose: "Redigera ihop",
-    householdInfo:
-      "Börja på egen hand eller bjud in personer du litar på. Alla medlemmar kan ändra eller ta bort alla recept som hushållet äger.",
     collectionPurpose: "Dela med vänner",
-    collectionInfo:
-      "Medlemmar kan lägga till och ta bort recept i samlingen. Bara hushållet som äger ett recept kan ändra eller ta bort det.",
     collection: "Samling",
     new: "Ny samling",
     createHousehold: "Skapa hushåll",
