@@ -15,6 +15,7 @@ const recipeCollectionContentsSchema = recipeCollectionSchema
   .extend({
     recipes: z.array(
       summarySchema.extend({
+        ownerId: z.string().optional(),
         editable: z.boolean().optional(),
         referenced: z.boolean().optional(),
       }),

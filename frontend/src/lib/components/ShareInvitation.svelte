@@ -1,11 +1,11 @@
 <script lang="ts">
+  import "@awesome.me/webawesome/dist/components/button/button.js";
+  import "@awesome.me/webawesome/dist/components/copy-button/copy-button.js";
   import WaDialog from "@awesome.me/webawesome/dist/components/dialog/dialog.js";
+  import WaInput from "@awesome.me/webawesome/dist/components/input/input.js";
   import type { Snippet } from "svelte";
 
   import { messages } from "../i18n";
-  import "@awesome.me/webawesome/dist/components/button/button.js";
-  import "@awesome.me/webawesome/dist/components/icon/icon.js";
-
   import { errorMessage } from "../i18n/errors";
 
   const {
@@ -31,7 +31,6 @@
         ? errorMessage(invitationError, $messages, $messages.errors.createInvitation)
         : undefined,
   );
-  let copied = $state(false);
 
   const shareData = () => ({
     title: name,
@@ -60,7 +59,6 @@
     link = "";
     invitationError = undefined;
     shareError = undefined;
-    copied = false;
     try {
       link = new URL(await createLink(), location.origin).href;
       if (navigator.share) {
@@ -84,16 +82,6 @@
       dialog.open = true;
     }
   };
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      copied = true;
-      shareError = undefined;
-    } catch {
-      shareError = "copyManually";
-    }
-  };
 </script>
 
 {@render children(share)}
@@ -101,28 +89,28 @@
 <wa-dialog bind:this={dialog} {label} light-dismiss>
   {#if link}
     <p>{$messages.invitations.shareDescription}</p>
-    <input
-      aria-label={$messages.invitations.link}
+    <wa-input
+      label={$messages.invitations.link}
       value={link}
       readonly
-      onclick={(event) => event.currentTarget.select()}
-    />
-    {#if typeof navigator.share === "function"}<wa-button onclick={shareNative}
+      onfocus={(event: FocusEvent) => (event.currentTarget as WaInput).select()}
+    >
+      <wa-copy-button
+        slot="end"
+        value={link}
+        tooltip="none"
+        title={$messages.invitations.copyLink}
+        copy-label={$messages.invitations.copyLink}
+        success-label={$messages.invitations.copied}
+        error-label={$messages.invitations.copyManually}
+        onwa-copy={() => (shareError = undefined)}
+        onwa-error={() => (shareError = "copyManually")}
+      ></wa-copy-button>
+    </wa-input>
+    {#if typeof navigator.share === "function"}<wa-button slot="footer" onclick={shareNative}
         >{$messages.invitations.shareInvitation}</wa-button
       >{/if}
-    <wa-button onclick={copy}>{$messages.invitations.copyLink}</wa-button>
-    {#if copied}<p role="status">{$messages.invitations.copied}</p>{/if}
   {/if}
   {#if error}<p role="alert">{error}</p>{/if}
   <wa-button slot="footer" data-dialog="close">{$messages.common.done}</wa-button>
 </wa-dialog>
-
-<style>
-  input {
-    box-sizing: border-box;
-    width: 100%;
-    margin-block-end: var(--wa-space-m);
-    padding: var(--wa-space-s);
-    font: inherit;
-  }
-</style>

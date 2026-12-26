@@ -49,6 +49,7 @@ type recipe struct {
 }
 
 type summary struct {
+	OwnerID    string `json:"ownerId,omitempty"`
 	Referenced bool   `json:"referenced,omitempty"`
 	Editable   bool   `json:"editable,omitempty"`
 	ID         string `json:"id"`

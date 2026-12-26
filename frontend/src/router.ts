@@ -53,10 +53,6 @@ export const { p, navigate, isActive, route } = createRouter({
       if (isRecipePage && !recipeLink && !get(session)?.recipesEnabled) {
         throw await navigate("/user", { replace: true });
       }
-
-      if (pathname === "/recipes/new") {
-        throw await navigate("/recipes", { replace: true });
-      }
     },
     // sv-router swallows hook errors otherwise. Redirects are thrown as
     // Navigation values, so only real failures are worth reporting.

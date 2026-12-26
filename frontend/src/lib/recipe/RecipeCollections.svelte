@@ -28,6 +28,7 @@
     leaveRecipeCollection,
     recipesKey,
   } from "./api";
+  import NewRecipeButton from "./NewRecipeButton.svelte";
 
   const overview = createQuery(() => recipeCollectionsQuery($session?.id));
   let createDialog = $state<WaDialog>();
@@ -39,6 +40,13 @@
 
   let household = $state(false);
   let renaming = $state<RecipeCollection>();
+  const creationTitle = $derived(
+    renaming
+      ? $messages.collections.rename
+      : household
+        ? $messages.collections.newHousehold
+        : $messages.collections.new,
+  );
   let joinDialog = $state<WaDialog>();
   let invitationInput = $state<WaInput>();
   let invalidLink = $state(false);
@@ -93,9 +101,9 @@
     },
   }));
 
-  const openCreation = (sharedOwnership: boolean, target?: RecipeCollection) => {
+  const openCreation = (kind: RecipeCollection["kind"], target?: RecipeCollection) => {
     renaming = target;
-    household = sharedOwnership;
+    household = kind === "household";
     creation.reset();
     if (nameInput) {
       nameInput.value = target?.name ?? "";
@@ -104,6 +112,7 @@
       createDialog.open = true;
     }
   };
+
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     const name = nameInput?.value?.trim();
@@ -124,7 +133,7 @@
       preference.mutate({ id: collection.id, account: $session.id });
     }
     if (action === "rename") {
-      openCreation(true, collection);
+      openCreation("household", collection);
     }
     if (action === "share") {
       void share();
@@ -138,13 +147,7 @@
 </script>
 
 <article>
-  <PageHeader title={$messages.collections.title}>
-    {#snippet actions()}
-      <wa-button appearance="plain" onclick={() => openCreation(false)}>
-        <wa-icon name="plus" label={$messages.collections.new}></wa-icon>
-      </wa-button>
-    {/snippet}
-  </PageHeader>
+  <PageHeader title={$messages.nav.recipes} />
   <div class="content">
     {#if overview.isPending}
       <ListSkeleton overview label={$messages.recipes.loading} />
@@ -159,7 +162,7 @@
           description={$messages.collections.setupInfo}
         >
           <div class="setup">
-            <wa-button variant="brand" onclick={() => openCreation(true)}
+            <wa-button variant="brand" onclick={() => openCreation("household")}
               >{$messages.collections.newHousehold}</wa-button
             >
             <wa-button
@@ -191,12 +194,11 @@
               <wa-icon name={home ? "house" : "book"} aria-hidden="true"></wa-icon>
               <span class="name">
                 <span>{name}</span>
-                {#if home}
-                  <small
-                    >{$messages.collections.household}{#if collection.shared}
-                      · {$messages.lists.shared}{/if}</small
-                  >
-                {/if}
+                <small>
+                  {home ? $messages.collections.household : $messages.collections.collection}
+                  {#if home && collection.shared}
+                    · {$messages.lists.shared}{/if}
+                </small>
               </span>
               {#if owners.length > 1 && collection.isDefault}
                 <wa-badge variant="brand" appearance="filled" pill
@@ -239,7 +241,7 @@
                   {/if}
                   <wa-dropdown-item value="share">
                     <wa-icon slot="icon" name="share-nodes" aria-hidden="true"></wa-icon>
-                    {home ? $messages.collections.inviteHousehold : $messages.collections.share}
+                    {home ? $messages.collections.sendInvite : $messages.collections.share}
                   </wa-dropdown-item>
                   <wa-dropdown-item value="leave" variant="danger">
                     <wa-icon
@@ -260,10 +262,23 @@
           </li>
         {/each}
       </ul>
-      {#if owners.length}<wa-button appearance="plain" onclick={() => openCreation(true)}
-          ><wa-icon slot="start" name="plus"></wa-icon>{$messages.collections
-            .newHousehold}</wa-button
-        >{/if}
+      <div class="choices">
+        {#if owners.length}
+          <wa-button appearance="outlined" onclick={() => openCreation("household")}>
+            <wa-icon slot="start" name="plus" aria-hidden="true"></wa-icon>
+            <strong>{$messages.collections.newHousehold}</strong>
+            <span>{$messages.collections.householdPurpose}</span>
+          </wa-button>
+        {/if}
+        <wa-button appearance="outlined" onclick={() => openCreation("collection")}>
+          <wa-icon slot="start" name="plus" aria-hidden="true"></wa-icon>
+          <strong>{$messages.collections.new}</strong>
+          <span>{$messages.collections.collectionPurpose}</span>
+        </wa-button>
+      </div>
+      {#if owners.length}
+        <NewRecipeButton />
+      {/if}
     {/if}
   </div>
 </article>
@@ -283,20 +298,20 @@
     >{$messages.collections.preview}</wa-button
   >
 </wa-dialog>
-<wa-dialog
-  bind:this={createDialog}
-  label={renaming
-    ? $messages.collections.rename
-    : household
-      ? $messages.collections.newHousehold
-      : $messages.collections.new}
->
+<wa-dialog bind:this={createDialog} label={creationTitle}>
+  <span slot="label">
+    <wa-icon name={household ? "house" : "book"} aria-hidden="true"></wa-icon>
+    {creationTitle}
+  </span>
   <form id="create-collection" onsubmit={submit}>
-    <p>
-      {household ? $messages.collections.householdAccess : $messages.collections.collectionAccess}
-    </p>
+    {#if !renaming}
+      <p>
+        {household ? $messages.collections.householdInfo : $messages.collections.collectionInfo}
+      </p>
+    {/if}
     <wa-input
       bind:this={nameInput}
+      value={renaming?.name ?? ""}
       label={household ? $messages.collections.household : $messages.collections.name}
       maxlength={200}
       required
@@ -365,6 +380,52 @@
     flex-direction: column;
     gap: var(--wa-space-s);
   }
+
+  span[slot="label"] {
+    display: flex;
+    align-items: center;
+    gap: var(--wa-space-xs);
+  }
+
+  .choices {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: var(--wa-space-s);
+    padding: var(--wa-space-s) var(--wa-space-2xs) var(--wa-space-m);
+  }
+
+  .choices wa-button::part(base) {
+    height: 100%;
+    padding: var(--wa-space-s) var(--wa-space-2xs);
+    border-color: var(--wa-color-surface-border);
+    color: var(--wa-color-text-normal);
+  }
+
+  .choices wa-icon {
+    margin-inline-end: var(--wa-space-xs);
+  }
+
+  .choices wa-button::part(label) {
+    display: grid;
+    inline-size: 7.5rem;
+    text-align: start;
+    gap: var(--wa-space-2xs);
+    white-space: normal;
+    text-wrap: balance;
+    line-height: var(--wa-line-height-condensed);
+  }
+
+  .choices strong {
+    font-weight: var(--wa-font-weight-action);
+  }
+
+  .choices wa-button > span {
+    font-size: var(--wa-font-size-s);
+    font-weight: var(--wa-font-weight-normal);
+    color: var(--wa-color-text-quiet);
+  }
+
   article {
     height: 100%;
     display: flex;
@@ -374,6 +435,8 @@
   .content {
     flex: 1;
     min-height: 0;
+    display: flex;
+    flex-direction: column;
     overflow-y: auto;
   }
 
@@ -382,10 +445,12 @@
   }
 
   ul {
+    flex: none;
     list-style: none;
     margin: 0;
     padding: var(--wa-space-2xs);
     display: grid;
+    grid-auto-rows: 1fr;
     gap: var(--wa-space-2xs);
   }
 
@@ -399,6 +464,7 @@
 
   a {
     flex: 1;
+    align-self: stretch;
     min-width: 0;
     display: flex;
     align-items: center;

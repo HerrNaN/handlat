@@ -61,7 +61,7 @@ INSERT INTO recipe_collection_references (recipe_collection_id, recipe_id) VALUE
 ON CONFLICT DO NOTHING;
 
 -- name: ListRecipes :many
-SELECT r.id, r.name, CAST(r.owner_id <> @recipe_collection_id AS INTEGER) AS referenced,
+SELECT r.id, r.name, r.owner_id, CAST(r.owner_id <> @recipe_collection_id AS INTEGER) AS referenced,
     CAST(EXISTS(SELECT 1 FROM recipe_collection_members m
         WHERE m.recipe_collection_id = r.owner_id AND m.user_id = @user_id) AS INTEGER) AS editable
 FROM recipes r WHERE r.owner_id = @recipe_collection_id OR r.id IN (

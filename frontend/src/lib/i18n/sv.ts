@@ -47,6 +47,7 @@ export const sv: Messages = {
     household: "Hushåll",
     newHousehold: "Nytt hushåll",
     inviteHousehold: "Bjud in till hushåll",
+    sendInvite: "Skicka inbjudan…",
     leaveHousehold: "Lämna hushåll",
     confirmHousehold: "Lämna hushållet? Du kan inte längre redigera hushållets recept.",
     lastMember: "Någon annan måste gå med innan du kan lämna ett hushåll som äger recept.",
@@ -55,7 +56,13 @@ export const sv: Messages = {
     owner: "Receptägare",
     householdAccess: "Medlemmar kan ändra och ta bort alla recept som hushållet äger.",
     collectionAccess: "Medlemmar kan organisera recept. Bara ägarna kan ändra dem.",
-    title: "Samlingar",
+    householdPurpose: "Redigera ihop",
+    householdInfo:
+      "Börja på egen hand eller bjud in personer du litar på. Alla medlemmar kan ändra eller ta bort alla recept som hushållet äger.",
+    collectionPurpose: "Dela med vänner",
+    collectionInfo:
+      "Medlemmar kan lägga till och ta bort recept i samlingen. Bara hushållet som äger ett recept kan ändra eller ta bort det.",
+    collection: "Samling",
     new: "Ny samling",
     name: "Samlingens namn",
     create: "Skapa samling",
@@ -68,10 +75,10 @@ export const sv: Messages = {
     unavailable: "Den här samlingen är inte tillgänglig.",
     saveFailed: "Kunde inte spara ändringen. Försök igen.",
     acceptEnablesRecipes: "Om du accepterar aktiveras även den experimentella receptfunktionen.",
-    addRecipe: "Lägg till recept",
     empty: "Inga samlingar ännu",
   },
   recipes: {
+    reference: "Referens",
     description:
       "Spara dina recept, ändra antalet portioner och lägg till ingredienser i en inköpslista.",
     disclosure:
@@ -82,7 +89,6 @@ export const sv: Messages = {
     enabled: "Aktiverat",
     emptyTitle: "Inga recept än",
     empty: "Spara ditt första recept i den här samlingen.",
-    create: "Skapa recept",
     newRecipe: "Nytt recept",
     edit: "Redigera recept",
     actionsFor: (name: string) => `Alternativ för ${name}`,

@@ -92,7 +92,13 @@ func TestManageRecipe(t *testing.T) {
 		`{"id":"`+copyID+`","ownerId":"2",`+draft[1:],
 		request(guest, http.MethodGet, copyPath, "", http.StatusOK),
 	)
-	require.Contains(t, request(outsider, http.MethodGet, friends, "", http.StatusOK), "Stew")
+	owned := request(guest, http.MethodGet, friends, "", http.StatusOK)
+	require.Contains(t, owned, `"ownerId":"10"`)
+	require.Contains(t, owned, `"ownerId":"2"`)
+
+	shared := request(outsider, http.MethodGet, friends, "", http.StatusOK)
+	require.Contains(t, shared, "Stew")
+	require.NotContains(t, shared, "ownerId")
 	request(outsider, http.MethodPut, path, draft, http.StatusNotFound)
 	request(guest, http.MethodDelete, copyPath, "", http.StatusNoContent)
 	require.NotContains(t, request(guest, http.MethodGet, friends, "", http.StatusOK), copyID)

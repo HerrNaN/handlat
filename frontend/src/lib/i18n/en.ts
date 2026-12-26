@@ -48,6 +48,7 @@ export const en = {
     household: "Household",
     newHousehold: "New household",
     inviteHousehold: "Invite to household",
+    sendInvite: "Send invite…",
     leaveHousehold: "Leave household",
     confirmHousehold: "Leave this household? You will lose the ability to edit its recipes.",
     lastMember: "Another member must join before you can leave a household that owns recipes.",
@@ -56,7 +57,13 @@ export const en = {
     owner: "Recipe owner",
     householdAccess: "Household members can edit and delete all recipes the household owns.",
     collectionAccess: "Collection members can organise recipes. Only their owners can edit them.",
-    title: "Collections",
+    householdPurpose: "Edit together",
+    householdInfo:
+      "Start on your own or invite people you trust. Every member can edit or delete any recipe the household owns.",
+    collectionPurpose: "Share with friends",
+    collectionInfo:
+      "Members can add or remove recipes from the collection. Only the household that owns a recipe can edit or delete it.",
+    collection: "Collection",
     new: "New collection",
     name: "Collection name",
     create: "Create collection",
@@ -69,10 +76,10 @@ export const en = {
     unavailable: "This collection is unavailable.",
     saveFailed: "Could not save the change. Try again.",
     acceptEnablesRecipes: "Accepting this invitation also enables experimental Recipes.",
-    addRecipe: "Add recipe",
     empty: "No collections yet",
   },
   recipes: {
+    reference: "Reference",
     description: "Save your recipes, scale portions, and add ingredients to a shopping list.",
     disclosure:
       "Recipes is experimental. Anyone signed in with the link can read a recipe. The format may change, and you may have to enter some recipes again or remove them. We’ll keep existing recipes where possible.",
@@ -82,7 +89,6 @@ export const en = {
     enabled: "Enabled",
     emptyTitle: "No recipes yet",
     empty: "Save your first recipe in this collection.",
-    create: "Create recipe",
     newRecipe: "New recipe",
     edit: "Edit recipe",
     actionsFor: (name: string) => `Actions for ${name}`,

@@ -62,10 +62,10 @@
 </script>
 
 <article>
-  {#if isNew && collection && households.length}
+  {#if isNew && (!selectedID || collection) && households.length}
     <RecipeEditor
       recipeCollectionId={selectedID}
-      owners={collection.kind === "collection" ? households : [collection]}
+      owners={collection?.kind === "household" ? [collection] : households}
       onSave={saved}
       onCancel={() => back()}
     />

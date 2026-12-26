@@ -1,5 +1,6 @@
 <script lang="ts">
   import { createQuery } from "@tanstack/svelte-query";
+  import "@awesome.me/webawesome/dist/components/badge/badge.js";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
@@ -12,6 +13,7 @@
   import ListSkeleton from "../list/ListSkeleton.svelte";
   import { session } from "../user/session";
   import { recipeCollectionQuery, recipeCollectionsQuery } from "./api";
+  import NewRecipeButton from "./NewRecipeButton.svelte";
   import RecipeActions from "./RecipeActions.svelte";
 
   const recipeCollectionId = $derived(route.params.recipeCollectionId ?? "");
@@ -20,9 +22,6 @@
   const canCreate = $derived(overview.data?.some((item) => item.kind === "household"));
   const recipes = $derived(collection.data?.recipes ?? []);
   const title = $derived(collection.data?.name ?? $messages.nav.recipes);
-  const newRecipeURL = $derived(
-    p("/recipes/collections/:recipeCollectionId/new", { params: { recipeCollectionId } }),
-  );
 </script>
 
 <article>
@@ -31,13 +30,6 @@
       <wa-button appearance="plain" onclick={() => navigate("/recipes")}>
         <wa-icon name="arrow-left" label={$messages.common.back}></wa-icon>
       </wa-button>
-    {/snippet}
-    {#snippet actions()}
-      {#if collection.isSuccess && canCreate}
-        <wa-button href={newRecipeURL} appearance="plain">
-          <wa-icon name="plus" label={$messages.collections.addRecipe}></wa-icon>
-        </wa-button>
-      {/if}
     {/snippet}
   </PageHeader>
 
@@ -60,11 +52,7 @@
         heading={$messages.recipes.emptyTitle}
         description={canCreate ? $messages.recipes.empty : $messages.collections.setupInfo}
       >
-        {#if canCreate}<wa-button href={newRecipeURL} appearance="outlined">
-            <wa-icon slot="start" name="plus"></wa-icon>
-            {$messages.recipes.create}
-          </wa-button>
-        {:else}
+        {#if !canCreate}
           <wa-button href={p("/recipes")}>{$messages.collections.setup}</wa-button>
         {/if}
       </EmptyState>
@@ -78,10 +66,17 @@
             >
               <wa-icon name="kitchen-set" aria-hidden="true"></wa-icon>
               <span>{recipe.name}</span>
+              {#if recipe.referenced}
+                <wa-badge variant="neutral" appearance="filled" pill>
+                  <wa-icon name="link" aria-hidden="true"></wa-icon>
+                  {$messages.recipes.reference}
+                </wa-badge>
+              {/if}
             </a>
             {#if $session}
               <RecipeActions
                 {recipe}
+                collections={overview.data}
                 current={recipeCollectionId}
                 account={$session.id}
                 onEdit={() => {
@@ -96,6 +91,9 @@
           </li>
         {/each}
       </ul>
+    {/if}
+    {#if collection.isSuccess && canCreate}
+      <NewRecipeButton {recipeCollectionId} />
     {/if}
   </div>
 </article>
@@ -129,9 +127,11 @@
   }
 
   ul {
+    flex: none;
     list-style: none;
     margin: 0;
     padding: var(--wa-space-2xs);
+    padding-block-end: var(--wa-space-m);
     display: flex;
     flex-direction: column;
     gap: var(--wa-space-2xs);
@@ -166,5 +166,14 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  wa-badge {
+    flex-shrink: 0;
+    margin-inline-start: auto;
+  }
+
+  wa-badge wa-icon {
+    margin-inline-end: var(--wa-space-2xs);
   }
 </style>

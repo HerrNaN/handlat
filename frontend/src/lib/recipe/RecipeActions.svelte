@@ -47,6 +47,7 @@
   const label = (item: RecipeCollection) =>
     item.kind === "household" ? $messages.collections.householdName(item.name) : item.name;
   let dialog = $state<WaDialog>();
+  let closingAfterSave = false;
   let action = $state<Action>("delete");
   let owner = $state("");
   let destination = $state("");
@@ -84,6 +85,7 @@
         return;
       }
       if (dialog) {
+        closingAfterSave = true;
         dialog.open = false;
       }
       await queryClient.invalidateQueries({ queryKey: recipesKey(account) });
@@ -143,6 +145,7 @@
       action === "reference"
         ? (targets[0]?.id ?? "")
         : (targets.find((item) => item.id === current && item.kind === "collection")?.id ?? "");
+    closingAfterSave = false;
     dialog.open = true;
   };
 </script>
@@ -190,7 +193,7 @@
   bind:this={dialog}
   label={action === "delete" ? $messages.recipes.confirmDelete : title}
   onwa-hide={(event: Event) => {
-    if (change.isPending && dialog?.open) {
+    if (change.isPending && !closingAfterSave) {
       event.preventDefault();
     }
   }}

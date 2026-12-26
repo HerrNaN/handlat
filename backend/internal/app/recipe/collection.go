@@ -140,15 +140,17 @@ func recipeCollectionRecipes(
 
 	result := make([]summary, 0, len(rows))
 	for _, row := range rows {
-		result = append(
-			result,
-			summary{
-				ID:         row.ID,
-				Name:       row.Name,
-				Editable:   row.Editable != 0,
-				Referenced: row.Referenced != 0,
-			},
-		)
+		item := summary{
+			ID:         row.ID,
+			Name:       row.Name,
+			Editable:   row.Editable != 0,
+			Referenced: row.Referenced != 0,
+		}
+		if item.Editable {
+			item.OwnerID = strconv.FormatInt(row.OwnerID, 10)
+		}
+
+		result = append(result, item)
 	}
 
 	return result, err

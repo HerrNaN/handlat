@@ -417,7 +417,7 @@ func (q *Queries) ListAccessibleRecipes(ctx context.Context, arg ListAccessibleR
 }
 
 const listRecipes = `-- name: ListRecipes :many
-SELECT r.id, r.name, CAST(r.owner_id <> ?1 AS INTEGER) AS referenced,
+SELECT r.id, r.name, r.owner_id, CAST(r.owner_id <> ?1 AS INTEGER) AS referenced,
     CAST(EXISTS(SELECT 1 FROM recipe_collection_members m
         WHERE m.recipe_collection_id = r.owner_id AND m.user_id = ?2) AS INTEGER) AS editable
 FROM recipes r WHERE r.owner_id = ?1 OR r.id IN (
@@ -434,6 +434,7 @@ type ListRecipesParams struct {
 type ListRecipesRow struct {
 	ID         string
 	Name       string
+	OwnerID    int64
 	Referenced int64
 	Editable   int64
 }
@@ -450,6 +451,7 @@ func (q *Queries) ListRecipes(ctx context.Context, arg ListRecipesParams) ([]Lis
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
+			&i.OwnerID,
 			&i.Referenced,
 			&i.Editable,
 		); err != nil {
