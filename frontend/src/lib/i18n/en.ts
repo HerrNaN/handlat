@@ -7,6 +7,7 @@ export const en = {
     back: "Back",
     cancel: "Cancel",
     done: "Done",
+    or: "or",
     refresh: "Refresh",
     save: "Save",
     tryAgain: "Try again",
@@ -40,10 +41,11 @@ export const en = {
     setup: "Create or join a household",
     setupInfo:
       "To create recipes, start a household for yourself or join one with an invitation link. You can invite others later.",
-    join: "Join a household",
-    invitation: "Invitation link",
-    preview: "View invitation",
-    invalidLink: "Enter an invitation link from this Handlat server.",
+    setupTitle: "Create a household or a collection",
+    setupHouseholdInfo:
+      "Before you can create your first recipe, you need a household. You can create one here or get invited to one.",
+    setupCollectionInfo:
+      "If you just want to collect other people’s recipes, you can do that in a collection.",
     rename: "Rename household",
     household: "Household",
     newHousehold: "New household",
@@ -65,6 +67,8 @@ export const en = {
       "Members can add or remove recipes from the collection. Only the household that owns a recipe can edit or delete it.",
     collection: "Collection",
     new: "New collection",
+    createHousehold: "Create household",
+    createCollection: "Create collection",
     name: "Collection name",
     create: "Create collection",
     share: "Share collection",
