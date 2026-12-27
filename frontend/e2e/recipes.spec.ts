@@ -115,6 +115,60 @@ test.describe("with Recipes enabled", () => {
     ).toBe(201);
   });
 
+  test("the overview offers the default household and lets you choose another", async ({
+    page,
+  }) => {
+    expect(
+      await postFixture(page, "/api/recipe-collections", { name: "Home", household: true }),
+    ).toBe(201);
+    await page.goto("/recipes");
+    const add = page.getByRole("button", { name: "New recipe" });
+    const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+    await add.click();
+    await expect(page).toHaveURL(/\/recipes\/new$/);
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
+    const owner = page.getByRole("combobox", { name: "Recipe owner" });
+    await expect(owner).toHaveValue("Solo");
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(page).toHaveURL(/\/recipes$/);
+    await add.click();
+    await owner.click();
+    await page.getByRole("option", { name: "Home", exact: true }).click();
+    await page.getByRole("textbox", { name: "Recipe name" }).fill("Soup");
+    await page.getByRole("textbox", { name: "Ingredient", exact: true }).fill("Tomatoes");
+    await page.getByRole("button", { name: "Save recipe" }).click();
+    await expect(page.getByRole("heading", { name: "Soup" })).toBeVisible();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Soup" })).toBeVisible();
+  });
+
+  test("the floating button stays above navigation and leaves the last recipe accessible", async ({
+    page,
+  }) => {
+    for (let i = 10; i < 25; i++) {
+      expect(
+        await postFixture(page, "/api/recipes", {
+          id: randomUUID(),
+          name: `Soup ${i}`,
+          portions: 2,
+          ingredients: [{ name: "Tomatoes" }],
+        }),
+      ).toBe(201);
+    }
+    await openHousehold(page);
+    const add = page.getByRole("button", { name: "New recipe" });
+    const last = page.getByRole("button", { name: "Actions for Soup 24" });
+    await expect(last).toBeAttached();
+    await expectPinned(page.locator("article > .content"), add);
+    const box = await add.boundingBox();
+    const nav = await page.getByRole("navigation").boundingBox();
+    expect(box!.y + box!.height).toBeLessThan(nav!.y);
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await last.click();
+    await expect(page.getByRole("menuitem", { name: "Edit recipe", exact: true })).toBeVisible();
+  });
+
   test("keeps the collection header height when creating, viewing and editing a recipe", async ({
     page,
   }) => {
@@ -126,8 +180,10 @@ test.describe("with Recipes enabled", () => {
       await expect(header).toHaveCSS("height", `${height}px`);
     };
 
-    await page.getByRole("link", { name: "Add recipe" }).click();
+    const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+    await page.getByRole("button", { name: "New recipe" }).click();
     await expectHeader("New recipe");
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
     const name = "Slow-roasted tomato sauce with garlic and fresh basil";
     await page.getByRole("textbox", { name: "Recipe name" }).fill(name);
     await page.getByRole("textbox", { name: "Ingredient", exact: true }).fill("Tomatoes");
@@ -144,8 +200,7 @@ test.describe("with Recipes enabled", () => {
   }) => {
     await openHousehold(page);
     await expect(page.getByText(/Save your first recipe/)).toBeVisible();
-    await expect(page.getByRole("link", { name: "Add recipe" })).toBeVisible();
-    await page.getByRole("link", { name: "Create recipe" }).click();
+    await page.getByRole("button", { name: "New recipe" }).click();
     await page.getByRole("textbox", { name: "Recipe name" }).fill("Tomato sauce");
     await page.getByRole("button", { name: "Add source" }).click();
     await page.getByRole("textbox", { name: "Source" }).fill("ISBN 9781234567890");
@@ -181,7 +236,7 @@ test.describe("with Recipes enabled", () => {
 
   test("edits and removes ingredients in a recipe draft", async ({ page }) => {
     await openHousehold(page);
-    await page.getByRole("link", { name: "Add recipe" }).click();
+    await page.getByRole("button", { name: "New recipe" }).click();
     const ingredientInput = page.getByRole("textbox", { name: "Ingredient", exact: true });
     await ingredientInput.fill("450ml chopped tomatoes");
     await ingredientInput.press("Enter");
@@ -643,6 +698,7 @@ test.describe("with Recipes enabled", () => {
     await expect(page.getByText(/Save your first recipe/)).toBeVisible();
     await expect(page).toHaveURL(/\/recipes\/collections\/\d+$/);
   });
+
   test("recipe rows support saving, copying and transferring even from a reference", async ({
     page,
   }) => {
