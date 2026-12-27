@@ -154,7 +154,7 @@ export const sv: Messages = {
     serverUrl: "MCP-serverns URL",
     approveTitle: "Anslut en app",
     approveDescription: (name: string) =>
-      `Vill du låta ${name} se och ändra dina inköpslistor och recept i hushåll där du är enda medlemmen, och skapa recept i delade hushåll?`,
+      `Vill du låta ${name} se och ändra dina inköpslistor och recept?`,
     callbackDestination: "Handlat skickar ditt svar till",
     localCallback: "En lokal app tar emot ditt svar på",
     approveDuration: "Åtkomsten gäller tills du kopplar från appen i din Handlat-profil.",

@@ -90,7 +90,7 @@ type invitation struct {
 }
 
 type recipeID struct {
-	RecipeID string `json:"recipeId" jsonschema:"ID of a private recipe returned by list_recipes"`
+	RecipeID string `json:"recipeId" jsonschema:"ID of a recipe returned by list_recipes"`
 }
 
 type ingredient struct {
@@ -312,7 +312,7 @@ func registerRecipeTools(server *mcp.Server, api http.Handler) {
 	addTool(
 		server,
 		"list_recipes",
-		"Find recipes owned by households where the user is the sole member. Also shows whether recipes are enabled.",
+		"Find recipes in households and collections you can access. Also shows whether recipes are enabled.",
 		true,
 		false,
 		func(ctx context.Context, _ struct{}) (any, error) {
@@ -329,7 +329,7 @@ func registerRecipeTools(server *mcp.Server, api http.Handler) {
 			return callAPI(ctx, api, http.MethodPost, "/recipes/enable", nil)
 		},
 	)
-	addTool(server, "get_recipe", "Read a private recipe and its ingredients.", true, false,
+	addTool(server, "get_recipe", "Read a recipe and its ingredients.", true, false,
 		func(ctx context.Context, args recipeID) (any, error) {
 			return callAPI(ctx, api, http.MethodGet, path("recipes", args.RecipeID), nil)
 		})
@@ -347,7 +347,7 @@ func registerRecipeTools(server *mcp.Server, api http.Handler) {
 	addTool(
 		server,
 		"update_recipe",
-		"Replace a private recipe's name, portions, and ingredients.",
+		"Replace a recipe's name, portions, and ingredients.",
 		false,
 		true,
 		func(ctx context.Context, args updateRecipe) (any, error) {
@@ -360,14 +360,14 @@ func registerRecipeTools(server *mcp.Server, api http.Handler) {
 			)
 		},
 	)
-	addTool(server, "delete_recipe", "Permanently delete a private recipe.", false, true,
+	addTool(server, "delete_recipe", "Permanently delete a recipe.", false, true,
 		func(ctx context.Context, args recipeID) (any, error) {
 			return callAPI(ctx, api, http.MethodDelete, path("recipes", args.RecipeID), nil)
 		})
 	addTool(
 		server,
 		"transfer_recipe_ingredients",
-		"Add ingredients from a private recipe to a shopping list. Supports selecting ingredients and scaling portions.",
+		"Add ingredients from a recipe to a shopping list. Supports selecting ingredients and scaling portions.",
 		false,
 		false,
 		func(ctx context.Context, args transferRecipe) (any, error) {

@@ -184,18 +184,17 @@ func (q *Queries) DeleteEmptyRecipeCollection(ctx context.Context, id int64) err
 const deleteRecipe = `-- name: DeleteRecipe :execrows
 DELETE FROM recipes WHERE recipes.id = ?1 AND owner_id IN (
     SELECT m.owner_id FROM recipe_household_members m
-    WHERE m.user_id = ?2 AND (CAST(?3 AS INTEGER) = 0 OR m.shared = 0)
+    WHERE m.user_id = ?2
 )
 `
 
 type DeleteRecipeParams struct {
-	ID          string
-	UserID      []byte
-	PrivateOnly int64
+	ID     string
+	UserID []byte
 }
 
 func (q *Queries) DeleteRecipe(ctx context.Context, arg DeleteRecipeParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, deleteRecipe, arg.ID, arg.UserID, arg.PrivateOnly)
+	result, err := q.db.ExecContext(ctx, deleteRecipe, arg.ID, arg.UserID)
 	if err != nil {
 		return 0, err
 	}
@@ -220,17 +219,13 @@ SELECT r.id, r.owner_id, r.name, r.portions, r.source, i.name AS ingredient_name
         WHERE m.recipe_collection_id = r.owner_id AND m.user_id = ?1) AS INTEGER) AS editable
 FROM recipes r
 LEFT JOIN recipe_ingredients i ON i.recipe_id = r.id
-WHERE r.id = ?2 AND (CAST(?3 AS INTEGER) = 0 OR EXISTS (
-    SELECT 1 FROM recipe_household_members m
-    WHERE m.owner_id = r.owner_id AND m.user_id = ?1 AND m.shared = 0
-))
+WHERE r.id = ?2
 ORDER BY i.position
 `
 
 type GetRecipeParams struct {
-	UserID      []byte
-	ID          string
-	PrivateOnly int64
+	UserID []byte
+	ID     string
 }
 
 type GetRecipeRow struct {
@@ -246,7 +241,7 @@ type GetRecipeRow struct {
 }
 
 func (q *Queries) GetRecipe(ctx context.Context, arg GetRecipeParams) ([]GetRecipeRow, error) {
-	rows, err := q.db.QueryContext(ctx, getRecipe, arg.UserID, arg.ID, arg.PrivateOnly)
+	rows, err := q.db.QueryContext(ctx, getRecipe, arg.UserID, arg.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -344,26 +339,20 @@ const listAccessibleRecipes = `-- name: ListAccessibleRecipes :many
 SELECT r.id, r.name FROM recipes r
 WHERE r.owner_id IN (
     SELECT m.owner_id FROM recipe_household_members m WHERE m.user_id = ?1
-    AND (CAST(?2 AS INTEGER) = 0 OR m.shared = 0)
-) OR (CAST(?2 AS INTEGER) = 0 AND r.id IN (
+) OR r.id IN (
     SELECT ref.recipe_id FROM recipe_collection_references ref
     JOIN recipe_collection_members m USING (recipe_collection_id) WHERE m.user_id = ?1
-))
+)
 ORDER BY r.name COLLATE NOCASE, r.id
 `
-
-type ListAccessibleRecipesParams struct {
-	UserID      []byte
-	PrivateOnly int64
-}
 
 type ListAccessibleRecipesRow struct {
 	ID   string
 	Name string
 }
 
-func (q *Queries) ListAccessibleRecipes(ctx context.Context, arg ListAccessibleRecipesParams) ([]ListAccessibleRecipesRow, error) {
-	rows, err := q.db.QueryContext(ctx, listAccessibleRecipes, arg.UserID, arg.PrivateOnly)
+func (q *Queries) ListAccessibleRecipes(ctx context.Context, userID []byte) ([]ListAccessibleRecipesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAccessibleRecipes, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -598,17 +587,16 @@ UPDATE recipes SET name = ?1, portions = ?2,
     source = NULLIF(COALESCE(?3, source), '')
 WHERE recipes.id = ?4 AND owner_id IN (
     SELECT m.owner_id FROM recipe_household_members m
-    WHERE m.user_id = ?5 AND (CAST(?6 AS INTEGER) = 0 OR m.shared = 0)
+    WHERE m.user_id = ?5
 )
 `
 
 type UpdateRecipeParams struct {
-	Name        string
-	Portions    int64
-	Source      interface{}
-	ID          string
-	UserID      []byte
-	PrivateOnly int64
+	Name     string
+	Portions int64
+	Source   interface{}
+	ID       string
+	UserID   []byte
 }
 
 func (q *Queries) UpdateRecipe(ctx context.Context, arg UpdateRecipeParams) (int64, error) {
@@ -618,7 +606,6 @@ func (q *Queries) UpdateRecipe(ctx context.Context, arg UpdateRecipeParams) (int
 		arg.Source,
 		arg.ID,
 		arg.UserID,
-		arg.PrivateOnly,
 	)
 	if err != nil {
 		return 0, err

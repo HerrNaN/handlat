@@ -103,7 +103,7 @@ func (f *fixture) handler(issuer string, enabled bool) http.Handler {
 	root, browser, operations := http.NewServeMux(), http.NewServeMux(), http.NewServeMux()
 	identity := func(next http.Handler) http.Handler { return next }
 	list.New(f.db, slog.New(slog.DiscardHandler)).Register(operations, identity)
-	recipe.New(f.db, slog.New(slog.DiscardHandler)).RegisterPrivate(operations, identity)
+	recipe.New(f.db, slog.New(slog.DiscardHandler)).Register(operations, identity)
 
 	handler := mcpserver.New(f.db, slog.New(slog.DiscardHandler), f.auth, issuer, enabled)
 	if f.metadata != nil {
@@ -701,7 +701,34 @@ func TestMCPRecipeOwners(t *testing.T) {
 	f.call(token, "create_recipe", `{"ownerId":"personal",`+draft, true)
 	f.call(token, "create_recipe", `{"ownerId":"1",`+draft, false)
 	f.call(token, "create_recipe", `{"ownerId":"11",`+draft, true)
-	f.call(token, "get_recipe", `{"recipeId":"68a96b78-b9c6-4fee-a942-8f5184d78b50"}`, true)
+	const otherRecipe = "e9d1e9ba-5cc0-4ab6-9e04-d0e9b8ce13a1"
+	f.exec(
+		"INSERT INTO recipes(id,owner_id,name,portions) VALUES (?,11,'Other',1)",
+		otherRecipe,
+	)
+	f.call(
+		token,
+		"update_recipe",
+		`{"recipeId":"`+otherRecipe+`","name":"Changed","portions":1,"ingredients":[{"name":"Flour"}]}`,
+		true,
+	)
+	f.call(token, "delete_recipe", `{"recipeId":"`+otherRecipe+`"}`, true)
+	assert.Contains(
+		t,
+		f.call(token, "get_recipe", `{"recipeId":"68a96b78-b9c6-4fee-a942-8f5184d78b50"}`, false),
+		"Cake",
+	)
+	assert.Contains(t, f.call(token, "list_recipes", "{}", false), "Cake")
+	assert.Contains(
+		t,
+		f.call(
+			token,
+			"update_recipe",
+			`{"recipeId":"68a96b78-b9c6-4fee-a942-8f5184d78b50","name":"Pie","portions":3,"ingredients":[{"name":"Flour"}]}`,
+			false,
+		),
+		"Pie",
+	)
 
 	var count int
 	require.NoError(
@@ -710,6 +737,13 @@ func TestMCPRecipeOwners(t *testing.T) {
 			Scan(&count),
 	)
 	assert.Equal(t, 2, count)
+	f.call(token, "delete_recipe", `{"recipeId":"68a96b78-b9c6-4fee-a942-8f5184d78b50"}`, false)
+	require.NoError(
+		t,
+		f.db.QueryRowContext(t.Context(), "SELECT count(*) FROM recipes WHERE owner_id=10").
+			Scan(&count),
+	)
+	assert.Equal(t, 1, count)
 }
 
 func TestShoppingListToolsValidateDepartment(t *testing.T) {

@@ -35,9 +35,6 @@ func TestRecipeCollections(t *testing.T) {
 	handler.Register(mux, authentication.RequireSession)
 	list.New(conn, slog.Default()).Register(mux, authentication.RequireSession)
 	request := requests(t, mux)
-	privateMux := http.NewServeMux()
-	handler.RegisterPrivate(privateMux, authentication.RequireSession)
-	privateRequest := requests(t, privateMux)
 
 	const (
 		collections = "/recipe-collections"
@@ -182,14 +179,6 @@ func TestRecipeCollections(t *testing.T) {
 	request(guest, http.MethodPost, invite(home)+"/accept", "", http.StatusOK)
 	request(guest, http.MethodPut, path, updated, http.StatusOK)
 	require.Contains(t, request(owner, http.MethodGet, path, "", http.StatusOK), "Tomato Salsa")
-	privateRequest(owner, http.MethodGet, path, "", http.StatusNotFound)
-	privateRequest(owner, http.MethodPut, path, updated, http.StatusNotFound)
-	privateRequest(owner, http.MethodDelete, path, "", http.StatusNotFound)
-	require.NotContains(
-		t,
-		privateRequest(owner, http.MethodGet, recipes, "", http.StatusOK),
-		"Salsa",
-	)
 
 	const guestID = "53ee1a5f-2fe0-4640-b15e-cee8f340683c"
 

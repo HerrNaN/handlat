@@ -157,7 +157,7 @@ export const en = {
     serverUrl: "MCP server URL",
     approveTitle: "Connect an app",
     approveDescription: (name: string) =>
-      `Allow ${name} to view and change your shopping lists and recipes in households where you are the only member, and create recipes in shared households?`,
+      `Allow ${name} to view and change your shopping lists and recipes?`,
     callbackDestination: "Handlat will send your response to",
     localCallback: "A local application will receive your response at",
     approveDuration: "Access continues until you disconnect the app from your Handlat profile.",

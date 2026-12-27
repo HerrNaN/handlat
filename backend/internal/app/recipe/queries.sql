@@ -72,11 +72,10 @@ ORDER BY r.name COLLATE NOCASE, r.id;
 SELECT r.id, r.name FROM recipes r
 WHERE r.owner_id IN (
     SELECT m.owner_id FROM recipe_household_members m WHERE m.user_id = @user_id
-    AND (CAST(@private_only AS INTEGER) = 0 OR m.shared = 0)
-) OR (CAST(@private_only AS INTEGER) = 0 AND r.id IN (
+) OR r.id IN (
     SELECT ref.recipe_id FROM recipe_collection_references ref
     JOIN recipe_collection_members m USING (recipe_collection_id) WHERE m.user_id = @user_id
-))
+)
 ORDER BY r.name COLLATE NOCASE, r.id;
 
 -- name: GetRecipe :many
@@ -85,10 +84,7 @@ SELECT r.id, r.owner_id, r.name, r.portions, r.source, i.name AS ingredient_name
         WHERE m.recipe_collection_id = r.owner_id AND m.user_id = @user_id) AS INTEGER) AS editable
 FROM recipes r
 LEFT JOIN recipe_ingredients i ON i.recipe_id = r.id
-WHERE r.id = @id AND (CAST(@private_only AS INTEGER) = 0 OR EXISTS (
-    SELECT 1 FROM recipe_household_members m
-    WHERE m.owner_id = r.owner_id AND m.user_id = @user_id AND m.shared = 0
-))
+WHERE r.id = @id
 ORDER BY i.position;
 
 -- name: CreateRecipe :execrows
@@ -101,7 +97,7 @@ UPDATE recipes SET name = @name, portions = @portions,
     source = NULLIF(COALESCE(sqlc.narg(source), source), '')
 WHERE recipes.id = @id AND owner_id IN (
     SELECT m.owner_id FROM recipe_household_members m
-    WHERE m.user_id = @user_id AND (CAST(@private_only AS INTEGER) = 0 OR m.shared = 0)
+    WHERE m.user_id = @user_id
 );
 
 -- name: AddRecipeIngredient :exec
@@ -114,7 +110,7 @@ DELETE FROM recipe_ingredients WHERE recipe_id = @recipe_id;
 -- name: DeleteRecipe :execrows
 DELETE FROM recipes WHERE recipes.id = @id AND owner_id IN (
     SELECT m.owner_id FROM recipe_household_members m
-    WHERE m.user_id = @user_id AND (CAST(@private_only AS INTEGER) = 0 OR m.shared = 0)
+    WHERE m.user_id = @user_id
 );
 
 -- name: CreateRecipeCollectionInvitation :execrows
