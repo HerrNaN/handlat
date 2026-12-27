@@ -30,7 +30,8 @@ func (h *Handler) registerRecipeCollections(
 	routes.HandleFunc("GET /recipe-collections", h.recipeCollections)
 	routes.HandleFunc("POST /recipe-collections", h.createRecipeCollection)
 	routes.HandleFunc("GET /recipe-collections/{id}", h.getRecipeCollection)
-	routes.HandleFunc("DELETE /recipe-collections/{id}", h.leaveRecipeCollection)
+	routes.HandleFunc("DELETE /recipe-collections/{id}", h.deleteRecipeCollection)
+	routes.HandleFunc("DELETE /recipe-collections/{id}/membership", h.leaveRecipeCollection)
 	routes.HandleFunc(
 		"POST /recipe-collections/{id}/invitations",
 		h.createRecipeCollectionInvitation,
@@ -138,7 +139,17 @@ func recipeCollectionRecipes(
 
 	result := make([]summary, 0, len(rows))
 	for _, row := range rows {
-		result = append(result, summary{ID: row.ID, Name: row.Name, Editable: row.Editable != 0})
+		item := summary{
+			ID:         row.ID,
+			Name:       row.Name,
+			Editable:   row.Editable != 0,
+			Referenced: row.Referenced != 0,
+		}
+		if item.Editable {
+			item.OwnerID = strconv.FormatInt(row.OwnerID, 10)
+		}
+
+		result = append(result, item)
 	}
 
 	return result, err
@@ -304,6 +315,14 @@ func (h *Handler) membershipResponse(w http.ResponseWriter, rows int64, err erro
 }
 
 func (h *Handler) leaveRecipeCollection(w http.ResponseWriter, r *http.Request) {
+	h.removeMember(w, r, false)
+}
+
+func (h *Handler) deleteRecipeCollection(w http.ResponseWriter, r *http.Request) {
+	h.removeMember(w, r, true)
+}
+
+func (h *Handler) removeMember(w http.ResponseWriter, r *http.Request, deleteCollection bool) {
 	id, err := recipeCollectionID(r.PathValue("id"))
 	if err != nil {
 		h.fail(w, err)
@@ -331,20 +350,29 @@ func (h *Handler) leaveRecipeCollection(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	abandoned, err := q.AbandonedRecipes(ctx, id)
+	remaining, err := q.CollectionAfterDeparture(ctx, id)
 	if err != nil {
 		h.fail(w, err)
 		return
 	}
 
-	if abandoned != 0 {
-		util.WriteAPIError(w, http.StatusConflict, "household_owns_recipes", nil)
+	// Roll back the removal if the action confirmed by the user no longer applies.
+	lastMember := remaining.HasMembers == 0
+	if deleteCollection != lastMember {
+		util.WriteAPIError(w, http.StatusConflict, "membership_changed", nil)
 		return
 	}
 
-	if err := q.DeleteEmptyRecipeCollection(ctx, id); err != nil {
-		h.fail(w, err)
-		return
+	if deleteCollection {
+		if remaining.OwnsRecipes != 0 {
+			util.WriteAPIError(w, http.StatusConflict, "household_owns_recipes", nil)
+			return
+		}
+
+		if err := q.DeleteEmptyRecipeCollection(ctx, id); err != nil {
+			h.fail(w, err)
+			return
+		}
 	}
 
 	if err := q.DefaultSoleHousehold(ctx, user); err != nil {

@@ -13,7 +13,13 @@ const recipeCollectionSchema = summarySchema.extend({
 const recipeCollectionContentsSchema = recipeCollectionSchema
   .pick({ id: true, name: true })
   .extend({
-    recipes: z.array(summarySchema.extend({ editable: z.boolean().optional() })),
+    recipes: z.array(
+      summarySchema.extend({
+        ownerId: z.string().optional(),
+        editable: z.boolean().optional(),
+        referenced: z.boolean().optional(),
+      }),
+    ),
   });
 const recipeCollectionInvitationSchema = z.object({
   name: z.string(),
@@ -82,6 +88,8 @@ export const renameHousehold = (id: string, name: string) =>
 export const setDefaultOwner = (id: string) =>
   request(`${recipeCollectionURL(id)}/default`, { method: "PUT" });
 export const leaveRecipeCollection = (id: string) =>
+  request(`${recipeCollectionURL(id)}/membership`, { method: "DELETE" });
+export const deleteRecipeCollection = (id: string) =>
   request(recipeCollectionURL(id), { method: "DELETE" });
 export const createRecipeCollectionInvitation = async (id: string) =>
   invitationTokenSchema.parse(

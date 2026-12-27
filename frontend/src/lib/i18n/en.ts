@@ -37,8 +37,17 @@ export const en = {
     newHousehold: "New household",
     inviteHousehold: "Invite to household",
     leaveHousehold: "Leave household",
+    deleteHousehold: "Delete household",
     confirmHousehold: "Leave this household? You will lose the ability to edit its recipes.",
-    lastMember: "Another member must join before you can leave a household that owns recipes.",
+    confirmDeleteHousehold:
+      "Delete this household? It owns no recipes. Saved references will be removed, but the original recipes will remain.",
+    ownedRecipes: (count: number) =>
+      count === 1
+        ? "This household owns 1 recipe. Delete it before deleting this household."
+        : `This household owns ${count} recipes. Delete them before deleting this household.`,
+    membershipChanged:
+      "Membership changed. Nothing was removed. Close this dialog and check the updated options.",
+    lastMember: "This household still owns recipes. Delete them before deleting the household.",
     defaultOwner: "Default owner",
     setDefaultOwner: "Set as default owner",
     owner: "Recipe owner",

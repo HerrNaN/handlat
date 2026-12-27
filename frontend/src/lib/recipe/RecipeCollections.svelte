@@ -19,12 +19,14 @@
   import { queryClient } from "../query";
   import { session } from "../user/session";
   import {
+    recipeCollectionQuery,
     recipeCollectionsQuery,
     setDefaultOwner,
     renameHousehold,
     type RecipeCollection,
     createRecipeCollection,
     createRecipeCollectionInvitation,
+    deleteRecipeCollection,
     leaveRecipeCollection,
     recipesKey,
   } from "./api";
@@ -34,6 +36,18 @@
   let nameInput = $state<WaInput>();
   let leaveDialog = $state<WaDialog>();
   let leaving = $state<RecipeCollection>();
+  const departureCopy = ({ kind, shared }: RecipeCollection) => {
+    const labels = $messages.collections;
+    if (kind === "household") {
+      return shared
+        ? { action: labels.leaveHousehold, confirmation: labels.confirmHousehold }
+        : { action: labels.deleteHousehold, confirmation: labels.confirmDeleteHousehold };
+    }
+    return shared
+      ? { action: labels.leave, confirmation: labels.confirmLeave }
+      : { action: labels.delete, confirmation: labels.confirmDelete };
+  };
+  const departureDialog = $derived(leaving && departureCopy(leaving));
   const refresh = (account: string) =>
     queryClient.invalidateQueries({ queryKey: recipesKey(account) });
 
@@ -84,7 +98,15 @@
     },
   }));
   const departure = createMutation(() => ({
-    mutationFn: ({ id }: { account: string; id: string }) => leaveRecipeCollection(id),
+    mutationFn: ({ collection }: { account: string; collection: RecipeCollection }) =>
+      collection.shared
+        ? leaveRecipeCollection(collection.id)
+        : deleteRecipeCollection(collection.id),
+    onError: async (error, { account }) => {
+      if (error instanceof ApiError && error.status === 409) {
+        await refresh(account);
+      }
+    },
     onSuccess: async (_value, { account }) => {
       await refresh(account);
       if (account === $session?.id && leaveDialog) {
@@ -92,6 +114,24 @@
       }
     },
   }));
+  const membershipChanged = $derived(
+    departure.error instanceof ApiError && departure.error.code === "membership_changed",
+  );
+  const deletingHousehold = $derived(leaving?.kind === "household" && !leaving.shared);
+  const contents = createQuery(() => ({
+    ...recipeCollectionQuery($session?.id, leaving?.id),
+    enabled: Boolean(
+      $session &&
+      deletingHousehold &&
+      !departure.isPending &&
+      !departure.isSuccess &&
+      !membershipChanged,
+    ),
+    select: (data) => data.recipes.filter((recipe) => !recipe.referenced).length,
+  }));
+  const deletionBlocked = $derived(
+    deletingHousehold && (contents.isFetching || contents.isError || contents.data !== 0),
+  );
 
   const openCreation = (sharedOwnership: boolean, target?: RecipeCollection) => {
     renaming = target;
@@ -210,6 +250,7 @@
             </a>
             <ShareInvitation
               {name}
+              note={home ? $messages.collections.householdAccess : undefined}
               label={home ? $messages.collections.inviteHousehold : $messages.collections.share}
               createLink={async () => {
                 const { token } = await createRecipeCollectionInvitation(collection.id);
@@ -248,11 +289,7 @@
                       variant="solid"
                       aria-hidden="true"
                     ></wa-icon>
-                    {home
-                      ? $messages.collections.leaveHousehold
-                      : collection.shared
-                        ? $messages.collections.leave
-                        : $messages.collections.delete}
+                    {departureCopy(collection).action}
                   </wa-dropdown-item>
                 </wa-dropdown>
               {/snippet}
@@ -323,39 +360,35 @@
 
 <wa-dialog
   bind:this={leaveDialog}
-  label={leaving?.kind === "household"
-    ? $messages.collections.leaveHousehold
-    : leaving?.shared
-      ? $messages.collections.leave
-      : $messages.collections.delete}
+  label={departureDialog?.action ?? ""}
+  onwa-after-hide={() => (leaving = undefined)}
 >
-  <p>
-    {leaving?.kind === "household"
-      ? $messages.collections.confirmHousehold
-      : leaving?.shared
-        ? $messages.collections.confirmLeave
-        : $messages.collections.confirmDelete}
-  </p>
-  {#if departure.isError}<p role="alert">
-      {departure.error instanceof ApiError && departure.error.status === 409
-        ? $messages.collections.lastMember
-        : $messages.collections.saveFailed}
-    </p>{/if}
+  {#if membershipChanged}
+    <p role="alert">{$messages.collections.membershipChanged}</p>
+  {:else if deletingHousehold && (contents.isFetching || contents.isPending)}
+    <p role="status">{$messages.recipes.loading}</p>
+  {:else if deletingHousehold && contents.isError}
+    <p role="alert">{$messages.recipes.loadFailed}</p>
+    <wa-button onclick={() => contents.refetch()}>{$messages.common.tryAgain}</wa-button>
+  {:else if deletingHousehold && contents.data}
+    <p>{$messages.collections.ownedRecipes(contents.data)}</p>
+  {:else if departure.error instanceof ApiError && departure.error.code === "household_owns_recipes"}
+    <p role="alert">{$messages.collections.lastMember}</p>
+  {:else}
+    <p>{departureDialog?.confirmation}</p>
+    {#if departure.isError}<p role="alert">{$messages.collections.saveFailed}</p>{/if}
+  {/if}
   <wa-button slot="footer" data-dialog="close" disabled={departure.isPending}>
     {$messages.common.cancel}
   </wa-button>
   <wa-button
     slot="footer"
     variant="danger"
-    disabled={!leaving || departure.isPending}
+    disabled={!leaving || departure.isPending || membershipChanged || deletionBlocked}
     onclick={() =>
-      leaving && $session && departure.mutate({ id: leaving.id, account: $session.id })}
+      leaving && $session && departure.mutate({ collection: leaving, account: $session.id })}
   >
-    {leaving?.kind === "household"
-      ? $messages.collections.leaveHousehold
-      : leaving?.shared
-        ? $messages.collections.leave
-        : $messages.collections.delete}
+    {departureDialog?.action}
   </wa-button>
 </wa-dialog>
 

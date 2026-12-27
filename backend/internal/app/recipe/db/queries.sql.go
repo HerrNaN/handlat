@@ -9,19 +9,6 @@ import (
 	"context"
 )
 
-const abandonedRecipes = `-- name: AbandonedRecipes :one
-SELECT count(*) FROM recipes WHERE owner_id = ?1 AND NOT EXISTS (
-    SELECT 1 FROM recipe_collection_members WHERE recipe_collection_id = ?1
-)
-`
-
-func (q *Queries) AbandonedRecipes(ctx context.Context, id int64) (int64, error) {
-	row := q.db.QueryRowContext(ctx, abandonedRecipes, id)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const addRecipeCollectionMember = `-- name: AddRecipeCollectionMember :exec
 INSERT INTO recipe_collection_members (recipe_collection_id, user_id) VALUES (?1, ?2)
 ON CONFLICT DO NOTHING
@@ -83,6 +70,23 @@ DELETE FROM recipe_ingredients WHERE recipe_id = ?1
 func (q *Queries) ClearRecipeIngredients(ctx context.Context, recipeID string) error {
 	_, err := q.db.ExecContext(ctx, clearRecipeIngredients, recipeID)
 	return err
+}
+
+const collectionAfterDeparture = `-- name: CollectionAfterDeparture :one
+SELECT CAST(EXISTS (SELECT 1 FROM recipe_collection_members WHERE recipe_collection_id = ?1) AS INTEGER) AS has_members,
+       CAST(EXISTS (SELECT 1 FROM recipes WHERE owner_id = ?1) AS INTEGER) AS owns_recipes
+`
+
+type CollectionAfterDepartureRow struct {
+	HasMembers  int64
+	OwnsRecipes int64
+}
+
+func (q *Queries) CollectionAfterDeparture(ctx context.Context, id int64) (CollectionAfterDepartureRow, error) {
+	row := q.db.QueryRowContext(ctx, collectionAfterDeparture, id)
+	var i CollectionAfterDepartureRow
+	err := row.Scan(&i.HasMembers, &i.OwnsRecipes)
+	return i, err
 }
 
 const consumeRecipeCollectionInvitation = `-- name: ConsumeRecipeCollectionInvitation :one
@@ -382,27 +386,30 @@ func (q *Queries) ListAccessibleRecipes(ctx context.Context, arg ListAccessibleR
 }
 
 const listRecipes = `-- name: ListRecipes :many
-SELECT r.id, r.name, CAST(EXISTS(SELECT 1 FROM recipe_collection_members m
-    WHERE m.recipe_collection_id = r.owner_id AND m.user_id = ?1) AS INTEGER) AS editable
-FROM recipes r WHERE r.owner_id = ?2 OR r.id IN (
-    SELECT recipe_id FROM recipe_collection_references WHERE recipe_collection_id = ?2
+SELECT r.id, r.name, r.owner_id, CAST(r.owner_id <> ?1 AS INTEGER) AS referenced,
+    CAST(EXISTS(SELECT 1 FROM recipe_collection_members m
+        WHERE m.recipe_collection_id = r.owner_id AND m.user_id = ?2) AS INTEGER) AS editable
+FROM recipes r WHERE r.owner_id = ?1 OR r.id IN (
+    SELECT recipe_id FROM recipe_collection_references WHERE recipe_collection_id = ?1
 )
 ORDER BY r.name COLLATE NOCASE, r.id
 `
 
 type ListRecipesParams struct {
-	UserID             []byte
 	RecipeCollectionID int64
+	UserID             []byte
 }
 
 type ListRecipesRow struct {
-	ID       string
-	Name     string
-	Editable int64
+	ID         string
+	Name       string
+	OwnerID    int64
+	Referenced int64
+	Editable   int64
 }
 
 func (q *Queries) ListRecipes(ctx context.Context, arg ListRecipesParams) ([]ListRecipesRow, error) {
-	rows, err := q.db.QueryContext(ctx, listRecipes, arg.UserID, arg.RecipeCollectionID)
+	rows, err := q.db.QueryContext(ctx, listRecipes, arg.RecipeCollectionID, arg.UserID)
 	if err != nil {
 		return nil, err
 	}
@@ -410,7 +417,13 @@ func (q *Queries) ListRecipes(ctx context.Context, arg ListRecipesParams) ([]Lis
 	var items []ListRecipesRow
 	for rows.Next() {
 		var i ListRecipesRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Editable); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.OwnerID,
+			&i.Referenced,
+			&i.Editable,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

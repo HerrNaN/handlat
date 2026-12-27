@@ -48,9 +48,11 @@ type recipe struct {
 }
 
 type summary struct {
-	Editable bool   `json:"editable,omitempty"`
-	ID       string `json:"id"`
-	Name     string `json:"name"`
+	OwnerID    string `json:"ownerId,omitempty"`
+	Referenced bool   `json:"referenced,omitempty"`
+	Editable   bool   `json:"editable,omitempty"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
 }
 
 type Handler struct {

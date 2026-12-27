@@ -62,6 +62,12 @@ Collection pages use `/recipes/collections/{id}`. API clients should use
 Recipe creation accepts `ownerId` and `recipeCollectionId` in place of
 `cookbookId`.
 
+Use `DELETE /api/recipe-collections/{id}/membership` to leave a shared
+household or collection. Only the last member can delete it with
+`DELETE /api/recipe-collections/{id}`. If membership changes and the action
+no longer applies, the server returns `409 membership_changed`. Refresh
+the list and ask the user to confirm again.
+
 MCP can read and change recipes in households where you are the sole
 member. To allow creation in shared households, reconnect and approve
 that permission. Use the household ID from its collection URL as

@@ -36,8 +36,17 @@ export const sv: Messages = {
     newHousehold: "Nytt hushåll",
     inviteHousehold: "Bjud in till hushåll",
     leaveHousehold: "Lämna hushåll",
+    deleteHousehold: "Ta bort hushåll",
     confirmHousehold: "Lämna hushållet? Du kan inte längre redigera hushållets recept.",
-    lastMember: "Någon annan måste gå med innan du kan lämna ett hushåll som äger recept.",
+    confirmDeleteHousehold:
+      "Ta bort hushållet? Det äger inga recept. Sparade referenser tas bort, men originalrecepten finns kvar.",
+    ownedRecipes: (count) =>
+      count === 1
+        ? "Hushållet äger 1 recept. Ta bort det innan du tar bort hushållet."
+        : `Hushållet äger ${count} recept. Ta bort dem innan du tar bort hushållet.`,
+    membershipChanged:
+      "Medlemskapet har ändrats. Inget togs bort. Stäng dialogrutan och kontrollera de uppdaterade alternativen.",
+    lastMember: "Hushållet äger fortfarande recept. Ta bort dem innan du tar bort hushållet.",
     defaultOwner: "Förvald ägare",
     setDefaultOwner: "Ange som förvald ägare",
     owner: "Receptägare",

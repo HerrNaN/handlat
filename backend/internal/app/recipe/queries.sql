@@ -47,10 +47,9 @@ ON CONFLICT(user_id) DO UPDATE SET owner_id = excluded.owner_id;
 -- name: RemoveRecipeCollectionMember :execrows
 DELETE FROM recipe_collection_members WHERE recipe_collection_id = @recipe_collection_id AND recipe_collection_members.user_id = @user_id;
 
--- name: AbandonedRecipes :one
-SELECT count(*) FROM recipes WHERE owner_id = @id AND NOT EXISTS (
-    SELECT 1 FROM recipe_collection_members WHERE recipe_collection_id = @id
-);
+-- name: CollectionAfterDeparture :one
+SELECT CAST(EXISTS (SELECT 1 FROM recipe_collection_members WHERE recipe_collection_id = @id) AS INTEGER) AS has_members,
+       CAST(EXISTS (SELECT 1 FROM recipes WHERE owner_id = @id) AS INTEGER) AS owns_recipes;
 
 -- name: DeleteEmptyRecipeCollection :exec
 DELETE FROM recipe_collections WHERE id = @id
@@ -61,8 +60,9 @@ INSERT INTO recipe_collection_references (recipe_collection_id, recipe_id) VALUE
 ON CONFLICT DO NOTHING;
 
 -- name: ListRecipes :many
-SELECT r.id, r.name, CAST(EXISTS(SELECT 1 FROM recipe_collection_members m
-    WHERE m.recipe_collection_id = r.owner_id AND m.user_id = @user_id) AS INTEGER) AS editable
+SELECT r.id, r.name, r.owner_id, CAST(r.owner_id <> @recipe_collection_id AS INTEGER) AS referenced,
+    CAST(EXISTS(SELECT 1 FROM recipe_collection_members m
+        WHERE m.recipe_collection_id = r.owner_id AND m.user_id = @user_id) AS INTEGER) AS editable
 FROM recipes r WHERE r.owner_id = @recipe_collection_id OR r.id IN (
     SELECT recipe_id FROM recipe_collection_references WHERE recipe_collection_id = @recipe_collection_id
 )

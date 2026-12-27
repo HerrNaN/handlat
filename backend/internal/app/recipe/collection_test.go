@@ -215,7 +215,20 @@ func TestRecipeCollections(t *testing.T) {
 	request(outsider, http.MethodPut, path, updated, http.StatusNotFound)
 	request(outsider, http.MethodDelete, path, "", http.StatusNotFound)
 
-	request(owner, http.MethodDelete, second, "", http.StatusNoContent)
+	const membership = "/membership"
+
+	require.Contains(
+		t,
+		request(owner, http.MethodDelete, second, "", http.StatusConflict),
+		"membership_changed",
+	)
+	request(owner, http.MethodDelete, second+membership, "", http.StatusNoContent)
+	require.Contains(
+		t,
+		request(guest, http.MethodDelete, second+membership, "", http.StatusConflict),
+		"membership_changed",
+	)
+	require.Contains(t, request(guest, http.MethodGet, second, "", http.StatusOK), "Tomato Salsa")
 	request(owner, http.MethodGet, first, "", http.StatusOK)
 	request(guest, http.MethodDelete, second, "", http.StatusNoContent)
 	request(owner, http.MethodGet, path, "", http.StatusOK)
@@ -233,7 +246,7 @@ func TestRecipeCollections(t *testing.T) {
 		http.StatusCreated,
 	)
 	require.NotContains(t, request(owner, http.MethodGet, retryTarget, "", http.StatusOK), "Salsa")
-	request(owner, http.MethodDelete, home, "", http.StatusNoContent)
+	request(owner, http.MethodDelete, home+membership, "", http.StatusNoContent)
 	request(owner, http.MethodPut, path, draft, http.StatusNotFound)
 	request(owner, http.MethodPost, recipes, `{"id":"`+guestID+`",`+draft[1:], http.StatusCreated)
 	require.Contains(t, request(owner, http.MethodGet, first, "", http.StatusOK), "Salsa")
