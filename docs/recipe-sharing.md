@@ -52,14 +52,19 @@ When you upgrade from v1.2.0, Handlat puts your recipes in a household
 called My Recipes. You are its only member and it becomes your default.
 If you have no recipes, Handlat skips this step.
 
-Labs databases on schema 14 upgrade automatically. Each cookbook becomes
-one household with the same members and recipes. Handlat skips empty,
-unnamed personal collections without invitations. If you have several
-households after the upgrade, choose a default for new recipes.
+Labs databases on schema 14 upgrade automatically. Handlat removes empty,
+unnamed cookbooks with just one member, including their invitations.
+Each remaining cookbook becomes one household with the same members and
+recipes. If you have several households, open the menu next to one on the
+Recipes page and choose **Set as default owner**.
 
 Recipe links still work. Anyone signed in with the link can now read the
-recipe. Replace old cookbook links and resend invitations that use them.
-Collection pages use `/recipes/collections/{id}`. API clients should use
+recipe. Old cookbook links do not redirect. Replace `/recipes/cookbooks/{id}`
+with `/recipes/collections/{id}`. For a retained cookbook, an unused,
+unexpired invitation still works at `/invitations/recipe-collections/{token}`.
+You can also send a new invitation.
+
+API clients should use
 `/api/recipe-collections` and `/api/invitations/recipe-collections/{token}`.
 Recipe creation accepts `ownerId` and `recipeCollectionId`.
 
