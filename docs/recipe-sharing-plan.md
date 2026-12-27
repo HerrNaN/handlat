@@ -12,7 +12,7 @@ Checked steps are implemented in the linked PR.
 4. [x] [#138][pr138] Give each household an internal collection of owned recipes and saved references.
    - Deleting a recipe removes its references. Deleting a collection keeps the recipes intact.
 5. [x] [#138][pr138] Support upgrades from v1.2.0 and Labs. Keep migrations 11 and 14 unchanged.
-   - In migration 17, turn each cookbook into one household with the same members. Reuse its collection and create no references.
+   - In migration 15, turn each cookbook into one household with the same members. Reuse its collection and create no references.
    - Skip empty personal placeholders. Set a default only for users with one household.
    - Test that collection IDs, recipe IDs, names, portions, sources and ordered ingredients including amounts and units survive the upgrade.
 6. [x] [#138][pr138] Restrict editing and deletion to owners. Let signed-in users read individual recipes by link. Keep browsing and search limited to recipes their households own or have in their collections.

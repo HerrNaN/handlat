@@ -57,9 +57,6 @@ one household with the same members and recipes. Handlat skips empty,
 unnamed personal collections without invitations. If you have several
 households after the upgrade, choose a default for new recipes.
 
-Earlier PR previews that already ran a different household migration
-need a separate database or a backup from before that migration.
-
 Recipe links still work. Anyone signed in with the link can now read the
 recipe. Replace old cookbook links and resend invitations that use them.
 Collection pages use `/recipes/collections/{id}`. API clients should use
