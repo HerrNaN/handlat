@@ -157,14 +157,26 @@ const createHousehold = async (page: Page, name = "Home") => {
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 };
 
-const saveRecipe = async (page: Page, name: string, expectedOwner: string) => {
+const householdIdFor = async (page: Page, collectionId: string) => {
+  const response = await page.request.get("/api/recipe-collections");
+  expect(response.ok()).toBeTruthy();
+  const collections = (await response.json()) as Array<{ id: string; householdId?: string }>;
+  const householdId = collections.find((item) => item.id === collectionId)?.householdId;
+  expect(householdId).toBeTruthy();
+  return householdId!;
+};
+
+const saveRecipe = async (page: Page, name: string, expectedCollection: string) => {
   await page.getByRole("textbox", { name: "Recipe name" }).fill(name);
   await page.getByRole("spinbutton", { name: "Yield" }).fill("2");
   await page.getByRole("textbox", { name: "Ingredient", exact: true }).fill("Tomatoes");
   await page.getByRole("button", { name: "Save recipe" }).click();
   await expect(page.getByRole("heading", { name })).toBeVisible();
   const saved = await page.request.get(`/api${new URL(page.url()).pathname}`);
-  expect(await saved.json()).toMatchObject({ name, ownerId: expectedOwner });
+  expect(await saved.json()).toMatchObject({
+    name,
+    ownerId: await householdIdFor(page, expectedCollection),
+  });
 };
 
 test("recipes created in a household belong to it even when the default differs", async ({
@@ -221,6 +233,8 @@ test("household deletion counts only owned recipes and preserves referenced orig
   await back(page);
   await createHousehold(page, "Home");
   const home = new URL(page.url()).pathname.split("/").pop()!;
+  const soloHousehold = await householdIdFor(page, solo);
+  const homeHousehold = await householdIdFor(page, home);
   const original = randomUUID();
   const owned = [randomUUID(), randomUUID()];
   for (const id of [original, ...owned]) {
@@ -230,7 +244,7 @@ test("household deletion counts only owned recipes and preserves referenced orig
         name: "Soup",
         portions: 2,
         ingredients: [{ name: "Tomatoes" }],
-        ownerId: id === original ? solo : home,
+        ownerId: id === original ? soloHousehold : homeHousehold,
         recipeCollectionId: home,
       },
     });

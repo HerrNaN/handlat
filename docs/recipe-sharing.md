@@ -70,5 +70,5 @@ the list and ask the user to confirm again.
 
 MCP has the same recipe permissions as you. It can list, create, read,
 update and delete recipes in households you belong to and collections you
-can access. Use the household ID from its collection URL as `ownerId`.
+can access. Use the `householdId` from the collection API as `ownerId`.
 The `personal` option no longer exists.

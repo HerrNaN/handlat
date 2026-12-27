@@ -41,7 +41,11 @@
   // The draft is seeded once so background refetches cannot overwrite unsaved edits.
   const initial = untrack(() => recipe);
   let ownerId = $state(
-    untrack(() => (owners.length === 1 ? owners[0].id : owners.find((item) => item.isDefault)?.id)),
+    untrack(() =>
+      owners.length === 1
+        ? owners[0].householdId
+        : owners.find((item) => item.isDefault)?.householdId,
+    ),
   );
   const id = initial?.id ?? crypto.randomUUID();
   let rows = $state(
@@ -195,8 +199,8 @@
               }
             }}
           >
-            {#each owners as owner (owner.id)}
-              <wa-option value={owner.id}>{owner.name}</wa-option>
+            {#each owners as owner (owner.householdId)}
+              <wa-option value={owner.householdId ?? ""}>{owner.name}</wa-option>
             {/each}
           </wa-select>
         {/if}

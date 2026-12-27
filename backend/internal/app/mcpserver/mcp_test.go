@@ -627,8 +627,8 @@ func TestExpiredSpentCodeKeepsLiveGrant(t *testing.T) {
 func (f *fixture) createSoloHousehold() {
 	f.t.Helper()
 	f.exec("INSERT INTO recipe_collections(id,name) VALUES (1,'Solo')")
-	f.exec("INSERT INTO households(id) VALUES (1)")
-	f.exec("INSERT INTO recipe_collection_members VALUES (1,?)", f.user)
+	f.exec("INSERT INTO households(id,internal_collection_id) VALUES (1,1)")
+	f.exec("INSERT INTO household_members VALUES (1,?)", f.user)
 	f.exec("INSERT INTO household_defaults(user_id,household_id) VALUES (?,1)", f.user)
 }
 
@@ -687,8 +687,8 @@ func TestMCPRecipeHouseholds(t *testing.T) {
 	f.call(token, "enable_recipes", "{}", false)
 	f.createSoloHousehold()
 	f.exec("INSERT INTO recipe_collections(id,name) VALUES (10,'Family'),(11,'Other')")
-	f.exec("INSERT INTO households(id) VALUES (10),(11)")
-	f.exec("INSERT INTO recipe_collection_members VALUES (10,?),(10,?)", f.user, []byte("other"))
+	f.exec("INSERT INTO households(id,internal_collection_id) VALUES (10,10),(11,11)")
+	f.exec("INSERT INTO household_members VALUES (10,?),(10,?)", f.user, []byte("other"))
 	f.exec("UPDATE household_defaults SET household_id=10 WHERE user_id=?", f.user)
 
 	const (

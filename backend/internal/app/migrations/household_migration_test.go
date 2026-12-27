@@ -44,7 +44,8 @@ func TestUpgradeSharedRecipes(t *testing.T) {
 		for _, item := range collections {
 			if item.Kind == "household" && item.Shared == 0 {
 				require.EqualValues(t, 1, item.IsDefault)
-				soloID = item.ID
+				require.NotNil(t, item.HouseholdID)
+				soloID = *item.HouseholdID
 			}
 
 			if user[0] == 2 {

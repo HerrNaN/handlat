@@ -6,6 +6,7 @@ import { clearSession } from "../user/session";
 
 const summarySchema = z.object({ id: z.string(), name: z.string() });
 const recipeCollectionSchema = summarySchema.extend({
+  householdId: z.string().optional(),
   shared: z.boolean(),
   kind: z.enum(["household", "collection"]),
   isDefault: z.boolean(),

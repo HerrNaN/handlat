@@ -65,7 +65,7 @@ func TestRecipeIngredientMigration(t *testing.T) {
 	)
 	requireRecipeMigrationOK(t, conn.QueryRowContext(ctx, `
  SELECT h.id, r.source FROM recipes r JOIN households h ON h.id = r.household_id
- JOIN recipe_collection_members m ON m.recipe_collection_id=h.id
+ JOIN household_members m ON m.household_id=h.id
  WHERE r.id='recipe' AND m.user_id=x'01'
  `).Scan(&householdID, &source))
 

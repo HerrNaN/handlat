@@ -15,11 +15,12 @@ import (
 )
 
 type recipeCollection struct {
-	ID        string  `json:"id"`
-	Name      *string `json:"name"`
-	Kind      string  `json:"kind"`
-	IsDefault bool    `json:"isDefault"`
-	Shared    bool    `json:"shared"`
+	ID          string  `json:"id"`
+	HouseholdID string  `json:"householdId,omitempty"`
+	Name        *string `json:"name"`
+	Kind        string  `json:"kind"`
+	IsDefault   bool    `json:"isDefault"`
+	Shared      bool    `json:"shared"`
 }
 
 func (h *Handler) registerRecipeCollections(
@@ -80,7 +81,16 @@ func (h *Handler) setDefaultHousehold(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.UserID(ctx)
 
-	household, err := resolveHousehold(ctx, h.queries, r.PathValue("id"), user)
+	collectionID, err := recipeCollectionID(r.PathValue("id"))
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+
+	householdID, err := h.queries.HouseholdMemberByCollection(
+		ctx,
+		db.HouseholdMemberByCollectionParams{CollectionID: collectionID, UserID: user},
+	)
 	if err != nil {
 		h.fail(w, err)
 		return
@@ -88,7 +98,7 @@ func (h *Handler) setDefaultHousehold(w http.ResponseWriter, r *http.Request) {
 
 	if err = h.queries.SetDefaultHousehold(
 		ctx,
-		db.SetDefaultHouseholdParams{UserID: user, HouseholdID: household.HouseholdID},
+		db.SetDefaultHouseholdParams{UserID: user, HouseholdID: householdID},
 	); err != nil {
 		h.fail(w, err)
 		return
@@ -110,19 +120,42 @@ func insertRecipeCollection(
 	}
 
 	if household {
-		if err := q.InsertHousehold(ctx, id); err != nil {
+		householdID, err := q.InsertHousehold(ctx, id)
+		if err != nil {
 			return 0, err
 		}
+
+		if err := q.AddHouseholdMember(
+			ctx,
+			db.AddHouseholdMemberParams{HouseholdID: householdID, UserID: user},
+		); err != nil {
+			return 0, err
+		}
+
+		return id, q.DefaultSoleHousehold(ctx, user)
 	}
 
 	return id, joinCollection(ctx, q, id, user)
 }
 
 func joinCollection(ctx context.Context, q *db.Queries, id int64, user []byte) error {
-	if err := q.AddRecipeCollectionMember(
-		ctx,
-		db.AddRecipeCollectionMemberParams{RecipeCollectionID: id, UserID: user},
-	); err != nil {
+	householdID, err := q.HouseholdForCollection(ctx, id)
+	switch {
+	case err == nil:
+		if err := q.AddHouseholdMember(
+			ctx,
+			db.AddHouseholdMemberParams{HouseholdID: householdID, UserID: user},
+		); err != nil {
+			return err
+		}
+	case errors.Is(err, sql.ErrNoRows):
+		if err := q.AddRecipeCollectionMember(
+			ctx,
+			db.AddRecipeCollectionMemberParams{RecipeCollectionID: id, UserID: user},
+		); err != nil {
+			return err
+		}
+	default:
 		return err
 	}
 
@@ -164,13 +197,18 @@ func (h *Handler) recipeCollections(w http.ResponseWriter, r *http.Request) {
 
 	result := make([]recipeCollection, 0, len(rows))
 	for _, row := range rows {
-		result = append(result, recipeCollection{
+		item := recipeCollection{
 			ID:        strconv.FormatInt(row.ID, 10),
 			Name:      row.Name,
 			Shared:    row.Shared != 0,
 			Kind:      row.Kind,
 			IsDefault: row.IsDefault != 0,
-		})
+		}
+		if row.HouseholdID != nil {
+			item.HouseholdID = strconv.FormatInt(*row.HouseholdID, 10)
+		}
+
+		result = append(result, item)
 	}
 
 	h.respond(w, http.StatusOK, result)
@@ -341,10 +379,22 @@ func (h *Handler) removeMember(w http.ResponseWriter, r *http.Request, deleteCol
 
 	q := h.queries.WithTx(tx)
 
-	rows, err := q.RemoveRecipeCollectionMember(
-		ctx,
-		db.RemoveRecipeCollectionMemberParams{RecipeCollectionID: id, UserID: user},
-	)
+	householdID, err := q.HouseholdForCollection(ctx, id)
+	rows := int64(0)
+
+	switch {
+	case err == nil:
+		rows, err = q.RemoveHouseholdMember(
+			ctx,
+			db.RemoveHouseholdMemberParams{HouseholdID: householdID, UserID: user},
+		)
+	case errors.Is(err, sql.ErrNoRows):
+		rows, err = q.RemoveRecipeCollectionMember(
+			ctx,
+			db.RemoveRecipeCollectionMemberParams{RecipeCollectionID: id, UserID: user},
+		)
+	}
+
 	if err != nil || rows == 0 {
 		h.membershipResponse(w, rows, err)
 		return

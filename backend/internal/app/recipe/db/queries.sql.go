@@ -9,6 +9,21 @@ import (
 	"context"
 )
 
+const addHouseholdMember = `-- name: AddHouseholdMember :exec
+INSERT INTO household_members (household_id, user_id) VALUES (?1, ?2)
+ON CONFLICT DO NOTHING
+`
+
+type AddHouseholdMemberParams struct {
+	HouseholdID int64
+	UserID      []byte
+}
+
+func (q *Queries) AddHouseholdMember(ctx context.Context, arg AddHouseholdMemberParams) error {
+	_, err := q.db.ExecContext(ctx, addHouseholdMember, arg.HouseholdID, arg.UserID)
+	return err
+}
+
 const addRecipeCollectionMember = `-- name: AddRecipeCollectionMember :exec
 INSERT INTO recipe_collection_members (recipe_collection_id, user_id) VALUES (?1, ?2)
 ON CONFLICT DO NOTHING
@@ -73,8 +88,9 @@ func (q *Queries) ClearRecipeIngredients(ctx context.Context, recipeID string) e
 }
 
 const collectionAfterDeparture = `-- name: CollectionAfterDeparture :one
-SELECT CAST(EXISTS (SELECT 1 FROM recipe_collection_members WHERE recipe_collection_id = ?1) AS INTEGER) AS has_members,
-       CAST(EXISTS (SELECT 1 FROM recipes WHERE household_id = ?1) AS INTEGER) AS owns_recipes
+SELECT CAST(EXISTS (SELECT 1 FROM collection_members WHERE recipe_collection_id = ?1) AS INTEGER) AS has_members,
+       CAST(EXISTS (SELECT 1 FROM recipes r JOIN households h ON h.id = r.household_id
+                    WHERE h.internal_collection_id = ?1) AS INTEGER) AS owns_recipes
 `
 
 type CollectionAfterDepartureRow struct {
@@ -136,7 +152,7 @@ func (q *Queries) CreateRecipe(ctx context.Context, arg CreateRecipeParams) (int
 
 const createRecipeCollectionInvitation = `-- name: CreateRecipeCollectionInvitation :execrows
 INSERT INTO recipe_collection_invitations (token_hash, recipe_collection_id, expires_at)
-SELECT ?1, m.recipe_collection_id, ?2 FROM recipe_collection_members m
+SELECT ?1, m.recipe_collection_id, ?2 FROM collection_members m
 WHERE m.recipe_collection_id = ?3 AND m.user_id = ?4
 `
 
@@ -162,8 +178,8 @@ func (q *Queries) CreateRecipeCollectionInvitation(ctx context.Context, arg Crea
 
 const defaultSoleHousehold = `-- name: DefaultSoleHousehold :exec
 INSERT OR IGNORE INTO household_defaults (user_id, household_id)
-SELECT m.user_id, min(m.household_id) FROM household_members m
-WHERE m.user_id = ?1 GROUP BY m.user_id HAVING count(*) = 1
+SELECT hm.user_id, min(hm.household_id) FROM household_members hm
+WHERE hm.user_id = ?1 GROUP BY hm.user_id HAVING count(*) = 1
 `
 
 func (q *Queries) DefaultSoleHousehold(ctx context.Context, userID []byte) error {
@@ -173,7 +189,7 @@ func (q *Queries) DefaultSoleHousehold(ctx context.Context, userID []byte) error
 
 const deleteEmptyRecipeCollection = `-- name: DeleteEmptyRecipeCollection :exec
 DELETE FROM recipe_collections WHERE id = ?1
-AND NOT EXISTS (SELECT 1 FROM recipe_collection_members WHERE recipe_collection_id = ?1)
+AND NOT EXISTS (SELECT 1 FROM collection_members WHERE recipe_collection_id = ?1)
 `
 
 func (q *Queries) DeleteEmptyRecipeCollection(ctx context.Context, id int64) error {
@@ -183,8 +199,8 @@ func (q *Queries) DeleteEmptyRecipeCollection(ctx context.Context, id int64) err
 
 const deleteRecipe = `-- name: DeleteRecipe :execrows
 DELETE FROM recipes WHERE recipes.id = ?1 AND household_id IN (
-    SELECT m.household_id FROM household_members m
-    WHERE m.user_id = ?2
+    SELECT hm.household_id FROM household_members hm
+    WHERE hm.user_id = ?2
 )
 `
 
@@ -215,8 +231,8 @@ func (q *Queries) EnableRecipes(ctx context.Context, userID []byte) (int64, erro
 
 const getRecipe = `-- name: GetRecipe :many
 SELECT r.id, r.household_id, r.name, r.portions, r.source, i.name AS ingredient_name, i.amount, i.unit,
-    CAST(EXISTS(SELECT 1 FROM recipe_collection_members m
-        WHERE m.recipe_collection_id = r.household_id AND m.user_id = ?1) AS INTEGER) AS editable
+    CAST(EXISTS(SELECT 1 FROM household_members hm
+        WHERE hm.household_id = r.household_id AND hm.user_id = ?1) AS INTEGER) AS editable
 FROM recipes r
 LEFT JOIN recipe_ingredients i ON i.recipe_id = r.id
 WHERE r.id = ?2
@@ -275,7 +291,7 @@ func (q *Queries) GetRecipe(ctx context.Context, arg GetRecipeParams) ([]GetReci
 
 const getRecipeCollection = `-- name: GetRecipeCollection :one
 SELECT c.id, c.name FROM recipe_collections c
-JOIN recipe_collection_members m ON m.recipe_collection_id = c.id
+JOIN collection_members m ON m.recipe_collection_id = c.id
 WHERE c.id = ?1 AND m.user_id = ?2
 `
 
@@ -294,7 +310,7 @@ func (q *Queries) GetRecipeCollection(ctx context.Context, arg GetRecipeCollecti
 const getRecipeCollectionInvitation = `-- name: GetRecipeCollectionInvitation :one
 SELECT c.name, CAST(h.id IS NOT NULL AS INTEGER) AS household FROM recipe_collection_invitations i
 JOIN recipe_collections c ON c.id = i.recipe_collection_id
-LEFT JOIN households h ON h.id=c.id
+LEFT JOIN households h ON h.internal_collection_id = c.id
 WHERE i.token_hash = ?1 AND i.expires_at > ?2
 `
 
@@ -315,13 +331,44 @@ func (q *Queries) GetRecipeCollectionInvitation(ctx context.Context, arg GetReci
 	return i, err
 }
 
-const insertHousehold = `-- name: InsertHousehold :exec
-INSERT INTO households (id) VALUES (?1)
+const householdForCollection = `-- name: HouseholdForCollection :one
+SELECT id FROM households WHERE internal_collection_id = ?1
 `
 
-func (q *Queries) InsertHousehold(ctx context.Context, id int64) error {
-	_, err := q.db.ExecContext(ctx, insertHousehold, id)
-	return err
+func (q *Queries) HouseholdForCollection(ctx context.Context, collectionID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, householdForCollection, collectionID)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const householdMemberByCollection = `-- name: HouseholdMemberByCollection :one
+SELECT h.id FROM households h
+JOIN household_members hm ON hm.household_id = h.id
+WHERE h.internal_collection_id = ?1 AND hm.user_id = ?2
+`
+
+type HouseholdMemberByCollectionParams struct {
+	CollectionID int64
+	UserID       []byte
+}
+
+func (q *Queries) HouseholdMemberByCollection(ctx context.Context, arg HouseholdMemberByCollectionParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, householdMemberByCollection, arg.CollectionID, arg.UserID)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const insertHousehold = `-- name: InsertHousehold :one
+INSERT INTO households (internal_collection_id) VALUES (?1) RETURNING id
+`
+
+func (q *Queries) InsertHousehold(ctx context.Context, internalCollectionID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, insertHousehold, internalCollectionID)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const insertRecipeCollection = `-- name: InsertRecipeCollection :one
@@ -338,10 +385,13 @@ func (q *Queries) InsertRecipeCollection(ctx context.Context, name *string) (int
 const listAccessibleRecipes = `-- name: ListAccessibleRecipes :many
 SELECT r.id, r.name FROM recipes r
 WHERE r.household_id IN (
-    SELECT m.household_id FROM household_members m WHERE m.user_id = ?1
+    SELECT h.id FROM households h
+    JOIN collection_members cm ON cm.recipe_collection_id = h.internal_collection_id
+    WHERE cm.user_id = ?1
 ) OR r.id IN (
     SELECT ref.recipe_id FROM recipe_collection_references ref
-    JOIN recipe_collection_members m USING (recipe_collection_id) WHERE m.user_id = ?1
+    JOIN collection_members cm ON cm.recipe_collection_id = ref.recipe_collection_id
+    WHERE cm.user_id = ?1
 )
 ORDER BY r.name COLLATE NOCASE, r.id
 `
@@ -375,10 +425,16 @@ func (q *Queries) ListAccessibleRecipes(ctx context.Context, userID []byte) ([]L
 }
 
 const listRecipes = `-- name: ListRecipes :many
-SELECT r.id, r.name, r.household_id, CAST(r.household_id <> ?1 AS INTEGER) AS referenced,
-    CAST(EXISTS(SELECT 1 FROM recipe_collection_members m
-        WHERE m.recipe_collection_id = r.household_id AND m.user_id = ?2) AS INTEGER) AS editable
-FROM recipes r WHERE r.household_id = ?1 OR r.id IN (
+SELECT r.id, r.name, r.household_id,
+    CAST(NOT EXISTS (
+        SELECT 1 FROM households h
+        WHERE h.internal_collection_id = ?1 AND h.id = r.household_id
+    ) AS INTEGER) AS referenced,
+    CAST(EXISTS(SELECT 1 FROM household_members hm
+        WHERE hm.household_id = r.household_id AND hm.user_id = ?2) AS INTEGER) AS editable
+FROM recipes r WHERE r.household_id = (
+    SELECT h.id FROM households h WHERE h.internal_collection_id = ?1
+) OR r.id IN (
     SELECT recipe_id FROM recipe_collection_references WHERE recipe_collection_id = ?1
 )
 ORDER BY r.name COLLATE NOCASE, r.id
@@ -437,21 +493,23 @@ func (q *Queries) PurgeRecipeCollectionInvitations(ctx context.Context, now int6
 
 const recipeCollections = `-- name: RecipeCollections :many
 SELECT c.id, c.name, CAST(CASE WHEN h.id IS NULL THEN 'collection' ELSE 'household' END AS TEXT) AS kind,
-    CAST(EXISTS(SELECT 1 FROM recipe_collection_members other
+    h.id AS household_id,
+    CAST(EXISTS(SELECT 1 FROM collection_members other
         WHERE other.recipe_collection_id = c.id AND other.user_id <> m.user_id) AS INTEGER) AS shared,
     CAST(d.household_id IS NOT NULL AS INTEGER) AS is_default
-FROM recipe_collection_members m JOIN recipe_collections c ON c.id = m.recipe_collection_id
-LEFT JOIN households h ON h.id = c.id
-LEFT JOIN household_defaults d ON d.user_id = m.user_id AND d.household_id = c.id
+FROM collection_members m JOIN recipe_collections c ON c.id = m.recipe_collection_id
+LEFT JOIN households h ON h.internal_collection_id = c.id
+LEFT JOIN household_defaults d ON d.user_id = m.user_id AND d.household_id = h.id
 WHERE m.user_id = ?1 ORDER BY h.id IS NULL, c.id
 `
 
 type RecipeCollectionsRow struct {
-	ID        int64
-	Name      *string
-	Kind      string
-	Shared    int64
-	IsDefault int64
+	ID          int64
+	Name        *string
+	Kind        string
+	HouseholdID *int64
+	Shared      int64
+	IsDefault   int64
 }
 
 func (q *Queries) RecipeCollections(ctx context.Context, userID []byte) ([]RecipeCollectionsRow, error) {
@@ -467,6 +525,7 @@ func (q *Queries) RecipeCollections(ctx context.Context, userID []byte) ([]Recip
 			&i.ID,
 			&i.Name,
 			&i.Kind,
+			&i.HouseholdID,
 			&i.Shared,
 			&i.IsDefault,
 		); err != nil {
@@ -505,8 +564,25 @@ func (q *Queries) RecipesEnabled(ctx context.Context, userID []byte) (int64, err
 	return recipes_enabled, err
 }
 
+const removeHouseholdMember = `-- name: RemoveHouseholdMember :execrows
+DELETE FROM household_members WHERE household_id = ?1 AND user_id = ?2
+`
+
+type RemoveHouseholdMemberParams struct {
+	HouseholdID int64
+	UserID      []byte
+}
+
+func (q *Queries) RemoveHouseholdMember(ctx context.Context, arg RemoveHouseholdMemberParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, removeHouseholdMember, arg.HouseholdID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const removeRecipeCollectionMember = `-- name: RemoveRecipeCollectionMember :execrows
-DELETE FROM recipe_collection_members WHERE recipe_collection_id = ?1 AND recipe_collection_members.user_id = ?2
+DELETE FROM recipe_collection_members WHERE recipe_collection_id = ?1 AND user_id = ?2
 `
 
 type RemoveRecipeCollectionMemberParams struct {
@@ -525,7 +601,9 @@ func (q *Queries) RemoveRecipeCollectionMember(ctx context.Context, arg RemoveRe
 const renameHousehold = `-- name: RenameHousehold :execrows
 UPDATE recipe_collections SET name = ?1
 WHERE recipe_collections.id = ?2 AND recipe_collections.id IN (
-    SELECT m.household_id FROM household_members m WHERE m.user_id = ?3
+    SELECT h.internal_collection_id FROM households h
+    JOIN household_members hm ON hm.household_id = h.id
+    WHERE hm.user_id = ?3
 )
 `
 
@@ -544,10 +622,13 @@ func (q *Queries) RenameHousehold(ctx context.Context, arg RenameHouseholdParams
 }
 
 const resolveHousehold = `-- name: ResolveHousehold :one
-SELECT m.household_id, CAST(m.shared AS INTEGER) AS shared
-FROM household_members m
-LEFT JOIN household_defaults d ON d.user_id = m.user_id
-WHERE m.user_id = ?1 AND m.household_id = coalesce(nullif(CAST(?2 AS INTEGER), 0), d.household_id)
+SELECT hm.household_id,
+    CAST(EXISTS(SELECT 1 FROM household_members other
+        WHERE other.household_id = hm.household_id AND other.user_id <> hm.user_id) AS INTEGER) AS shared
+FROM household_members hm
+LEFT JOIN household_defaults d ON d.user_id = hm.user_id
+WHERE hm.user_id = ?1
+AND hm.household_id = coalesce(nullif(CAST(?2 AS INTEGER), 0), d.household_id)
 `
 
 type ResolveHouseholdParams struct {
@@ -586,8 +667,8 @@ const updateRecipe = `-- name: UpdateRecipe :execrows
 UPDATE recipes SET name = ?1, portions = ?2,
     source = NULLIF(COALESCE(?3, source), '')
 WHERE recipes.id = ?4 AND household_id IN (
-    SELECT m.household_id FROM household_members m
-    WHERE m.user_id = ?5
+    SELECT hm.household_id FROM household_members hm
+    WHERE hm.user_id = ?5
 )
 `
 

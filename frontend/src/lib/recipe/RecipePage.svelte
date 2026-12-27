@@ -27,9 +27,12 @@
     queryFn: ({ signal }) => getRecipe(id, signal),
     enabled: !isNew,
   }));
+  const ownerCollection = $derived(
+    overview.data?.find((item) => item.householdId === detail.data?.ownerId),
+  );
 
   const back = (replace = false) => {
-    const recipeCollectionId = collection?.id ?? detail.data?.ownerId;
+    const recipeCollectionId = collection?.id ?? ownerCollection?.id;
     return recipeCollectionId
       ? navigate("/recipes/collections/:recipeCollectionId", {
           params: { recipeCollectionId },

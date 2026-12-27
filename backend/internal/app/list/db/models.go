@@ -4,6 +4,11 @@
 
 package db
 
+type CollectionMember struct {
+	RecipeCollectionID int64
+	UserID             []byte
+}
+
 type Credential struct {
 	ID     []byte
 	UserID []byte
@@ -16,7 +21,8 @@ type DefaultShoppingList struct {
 }
 
 type Household struct {
-	ID int64
+	ID                   int64
+	InternalCollectionID int64
 }
 
 type HouseholdDefault struct {
@@ -27,7 +33,6 @@ type HouseholdDefault struct {
 type HouseholdMember struct {
 	HouseholdID int64
 	UserID      []byte
-	Shared      int64
 }
 
 type Item struct {

@@ -259,7 +259,7 @@ func saveReference(
 	householdID int64,
 ) error {
 	collectionID, err := recipeCollectionID(destination)
-	if err != nil || collectionID == householdID {
+	if err != nil {
 		return err
 	}
 
@@ -267,6 +267,14 @@ func saveReference(
 		ctx,
 		db.GetRecipeCollectionParams{ID: collectionID, UserID: user},
 	); err != nil {
+		return err
+	}
+
+	destinationHouseholdID, err := q.HouseholdForCollection(ctx, collectionID)
+	if err == nil && destinationHouseholdID == householdID {
+		return nil
+	}
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
 
