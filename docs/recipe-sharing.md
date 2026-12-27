@@ -48,19 +48,19 @@ in a collection lets you choose its household and saves a reference there.
 
 ## Upgrade notes
 
-Handlat migrates recipes automatically. Private recipes and personal
-references move into a one-person household called My Recipes. You can
-rename, share or leave it like any household. Empty personal collections
-are removed. Named private cookbooks remain collections of references.
-Each shared cookbook becomes a household and a collection with the same
-members. The household owns the recipes so members keep editing rights.
+When you upgrade from v1.2.0, Handlat puts your recipes in a household
+called My Recipes. You are its only member and it becomes your default.
+If you have no recipes, Handlat skips this step.
+
+Labs and PR preview databases on experimental schemas 10–16 cannot
+upgrade directly. Keep a backup and use a separate database for the new
+version, either empty or restored from a v1.2.0 backup.
 
 Recipe links still work. Anyone signed in with the link can now read the
-recipe. Replace experimental cookbook URLs and send fresh invitations.
+recipe.
 Collection pages use `/recipes/collections/{id}`. API clients should use
 `/api/recipe-collections` and `/api/invitations/recipe-collections/{token}`.
-Recipe creation accepts `ownerId` and `recipeCollectionId` in place of
-`cookbookId`.
+Recipe creation accepts `ownerId` and `recipeCollectionId`.
 
 Use `DELETE /api/recipe-collections/{id}/membership` to leave a shared
 household or collection. Only the last member can delete it with

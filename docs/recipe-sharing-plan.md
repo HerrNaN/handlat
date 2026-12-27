@@ -11,12 +11,10 @@ Checked steps are implemented in the linked PR.
    - MCP uses the default unless the request names another household the user belongs to.
 4. [x] [#138][pr138] Give each household an internal collection of owned recipes and saved references.
    - Deleting a recipe removes its references. Deleting a collection keeps the recipes intact.
-5. [x] [#138][pr138] Migrate from versions 9 and 14 without losing recipe data.
-   - Move private recipes and saved personal references to one-person households. Skip empty personal collections. Keep named private cookbooks as collections of references.
-   - For each cookbook with multiple members, create a household and keep the cookbook as a collection. Add existing members to both. The household owns the recipes and the collection references them.
-   - Remove the old rule that deletes recipes when their collection is deleted.
-   - Test upgrades from production (v1.2.0) and Labs (`main`). Include an unnamed shared cookbook. Verify that members join both groups and keep editing rights through the household.
-   - Verify that every recipe keeps its ID, name, portions, source and all ingredients in order, including amounts and units.
+5. [x] [#138][pr138] Upgrade directly from v1.2.0 (schema 9) to schema 17. Skip experimental schemas 10–16.
+   - Reuse each nonempty personal collection as the internal collection of a one-person household called My Recipes. Make it the user's default.
+   - Skip users without recipes. Create no references.
+   - Test that collection IDs, recipe IDs, names, portions and ordered ingredients including amounts and units survive the upgrade.
 6. [x] [#138][pr138] Restrict editing and deletion to owners. Let signed-in users read individual recipes by link. Keep browsing and search limited to recipes their households own or have in their collections.
    - Use the same household and collection permissions for MCP as for the web app.
    - Check MCP permissions and household membership for both default and explicit owners. Reject unauthorised requests.
