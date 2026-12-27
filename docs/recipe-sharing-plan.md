@@ -11,7 +11,7 @@ Checked steps are implemented in the linked PR.
    - MCP uses the default unless the request names another household the user belongs to.
 4. [x] [#138][pr138] Give each household an internal collection of owned recipes and saved references.
    - Deleting a recipe removes its references. Deleting a collection keeps the recipes intact.
-5. [x] [#138][pr138] Migrate from versions 9, 14 and 15 without losing recipe data.
+5. [x] [#138][pr138] Migrate from versions 9 and 14 without losing recipe data.
    - Move private recipes and saved personal references to one-person households. Skip empty personal collections. Keep named private cookbooks as collections of references.
    - For each cookbook with multiple members, create a household and keep the cookbook as a collection. Add existing members to both. The household owns the recipes and the collection references them.
    - Remove the old rule that deletes recipes when their collection is deleted.
