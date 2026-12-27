@@ -701,6 +701,7 @@ func TestMCPRecipeHouseholds(t *testing.T) {
 	f.call(token, "create_recipe", `{"ownerId":"personal",`+draft, true)
 	f.call(token, "create_recipe", `{"ownerId":"1",`+draft, false)
 	f.call(token, "create_recipe", `{"ownerId":"11",`+draft, true)
+
 	const otherRecipe = "e9d1e9ba-5cc0-4ab6-9e04-d0e9b8ce13a1"
 	f.exec(
 		"INSERT INTO recipes(id,household_id,name,portions) VALUES (?,11,'Other',1)",

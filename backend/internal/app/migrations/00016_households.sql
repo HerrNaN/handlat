@@ -24,7 +24,7 @@ FROM households h JOIN household_members hm ON hm.household_id = h.id;
 -- A shared cookbook becomes a household and remains a collection with the same members.
 CREATE TEMP TABLE shared_books AS
 SELECT recipe_collection_id AS old_id,
-       recipe_collection_id + (SELECT max(id) FROM recipe_collections) AS collection_id,
+       row_number() OVER (ORDER BY recipe_collection_id) + (SELECT max(id) FROM recipe_collections) AS collection_id,
        row_number() OVER (ORDER BY recipe_collection_id) AS household_id
 FROM recipe_collection_members GROUP BY recipe_collection_id HAVING count(*) > 1;
 
