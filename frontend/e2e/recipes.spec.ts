@@ -537,6 +537,57 @@ test.describe("with Recipes enabled", () => {
     await expect(label).toHaveCount(0);
   });
 
+  test("keeps a shared recipe link through signup and login", async ({ page, browser }) => {
+    await openSavedRecipe(page);
+    const link = page.url();
+    const guest = await browser.newContext({ locale: "en-US" });
+    try {
+      await guest.credentials.install();
+      const reader = await guest.newPage();
+      const title = reader.getByRole("heading", { name: "Tomato sauce" });
+      for (const action of ["Create Account", "Login"]) {
+        await guest.clearCookies();
+        await reader.goto(link);
+        await expect(title).toHaveCount(0);
+        await reader.getByRole("button", { name: action, exact: true }).click();
+        await expect(title).toBeVisible();
+        await expect(reader).toHaveURL(link);
+        await expect(reader.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+      }
+    } finally {
+      await guest.close();
+    }
+  });
+
+  test("opens a fresh draft from both the recipe and its collection", async ({ page }) => {
+    await openSavedRecipe(page);
+    const path = "/api" + new URL(page.url()).pathname;
+    const update = async (portions: number) => {
+      const response = await page.request.put(path, {
+        data: { name: "Tomato sauce", portions, ingredients: [{ name: "Peppers" }] },
+      });
+      expect(response.ok()).toBe(true);
+    };
+    await update(6);
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    const yieldInput = page.getByRole("spinbutton", { name: "Yield" });
+    await expect(yieldInput).toHaveValue("6");
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Solo" })).toBeVisible();
+    await update(8);
+    await page.getByRole("button", { name: "Actions for Tomato sauce" }).click();
+    await page.getByRole("menuitem", { name: "Edit recipe" }).click();
+    await expect(yieldInput).toHaveValue("8");
+    await page.getByRole("textbox", { name: "Recipe name" }).fill("Dinner");
+    await page.getByRole("button", { name: "Save recipe" }).click();
+    await expect(page.getByRole("heading", { name: "Dinner" })).toBeVisible();
+    expect(await (await page.request.get(path)).json()).toMatchObject({
+      portions: 8,
+      ingredients: [{ name: "Peppers" }],
+    });
+  });
+
   test("edits a saved recipe and keeps the save action pinned on mobile", async ({ page }) => {
     await openSavedRecipe(page);
     const viewRowHeights = await page

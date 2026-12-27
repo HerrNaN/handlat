@@ -1,14 +1,16 @@
 <script lang="ts">
   import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 
-  import { navigate } from "../../router";
+  import { navigate, route } from "../../router";
   import { messages } from "../i18n";
   import CreateAccountButton from "./CreateAccountButton.svelte";
   import LoginButton from "./LoginButton.svelte";
 
   let pending = $state(false);
   const onSuccess = async () => {
-    await navigate("/user");
+    if (route.pathname === "/login") {
+      await navigate("/user");
+    }
   };
 </script>
 

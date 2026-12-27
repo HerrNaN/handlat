@@ -3,6 +3,8 @@ import { get } from "svelte/store";
 
 import { hasActiveSession, session } from "./lib/user/session";
 
+export const isRecipeLink = (pathname: string) => /^\/recipes\/[0-9a-f-]{36}$/i.test(pathname);
+
 // Use sv-router's supported code splitting to load pages without eager
 // component/router import cycles.
 // sv-router's returned helpers are designed to be destructured and do not use `this`.
@@ -39,6 +41,10 @@ export const { p, navigate, isActive, route } = createRouter({
         return;
       }
       const isLoggedIn = await hasActiveSession();
+      if (isRecipeLink(pathname)) {
+        // Keep the link open and show authentication in place until the session is ready.
+        return;
+      }
       const isAuthPage = pathname === "/login";
       if (!isAuthPage && !pathname.startsWith("/invitations/") && !isLoggedIn) {
         throw await navigate("/login", { replace: true });
@@ -49,8 +55,7 @@ export const { p, navigate, isActive, route } = createRouter({
       }
 
       const isRecipePage = pathname === "/recipes" || pathname.startsWith("/recipes/");
-      const recipeLink = /^\/recipes\/[0-9a-f-]{36}$/i.test(pathname);
-      if (isRecipePage && !recipeLink && !get(session)?.recipesEnabled) {
+      if (isRecipePage && !get(session)?.recipesEnabled) {
         throw await navigate("/user", { replace: true });
       }
 

@@ -37,6 +37,8 @@
         })
       : navigate("/recipes", { replace });
   };
+  // The editor seeds its draft once. Wait for this visit's fetch before using cached data.
+  const loadingEdit = $derived(!isNew && route.search.edit === true && !detail.isFetchedAfterMount);
   const editing = $derived(!isNew && detail.data?.ownerId && route.search.edit === true);
   const edit = () =>
     navigate("/recipes/:recipeId", {
@@ -69,7 +71,7 @@
       onSave={saved}
       onCancel={() => back()}
     />
-  {:else if editing && detail.isSuccess}
+  {:else if editing && detail.isSuccess && !loadingEdit}
     <RecipeEditor recipe={detail.data} onSave={saved} onCancel={closeEditor} />
   {:else}
     {@const title = isNew
@@ -92,7 +94,7 @@
         {/if}
       {/snippet}
     </PageHeader>
-    {#if !isNew && detail.isSuccess}
+    {#if !isNew && detail.isSuccess && !loadingEdit}
       <RecipeIngredients recipe={detail.data} {account} />
     {:else}
       <section>
@@ -107,7 +109,7 @@
             <p role="alert">{$messages.recipes.loadFailed}</p>
             <wa-button onclick={() => overview.refetch()}>{$messages.common.tryAgain}</wa-button>
           {/if}
-        {:else if detail.isPending}
+        {:else if detail.isPending || loadingEdit}
           <p role="status">{$messages.recipes.loading}</p>
         {:else if detail.error instanceof ApiError && detail.error.status === 404}
           <p role="alert">{$messages.recipes.unavailable}</p>
