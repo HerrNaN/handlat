@@ -37,6 +37,7 @@ type ingredient struct {
 }
 
 type recipe struct {
+	CopyFrom           string       `json:"copyFrom,omitempty"`
 	ID                 string       `json:"id,omitempty"`
 	HouseholdID        string       `json:"ownerId,omitempty"`
 	RecipeCollectionID string       `json:"recipeCollectionId,omitempty"`
@@ -74,6 +75,7 @@ func (h *Handler) registerRecipes(
 	requireSession func(http.Handler) http.Handler,
 ) {
 	routes := http.NewServeMux()
+	routes.HandleFunc("PUT /recipes/{id}/owner/{owner}", h.transfer)
 	routes.HandleFunc("GET /recipes", h.index)
 	routes.HandleFunc("POST /recipes/enable", h.enable)
 	routes.HandleFunc("POST /recipes", h.save)
@@ -201,7 +203,20 @@ func readRecipe(w http.ResponseWriter, r *http.Request) (recipe, bool) {
 	}
 
 	id, err := uuid.Parse(value.ID)
-	if err != nil || id == uuid.Nil || !validName(&value.Name) ||
+	if err != nil || id == uuid.Nil {
+		return value, false
+	}
+
+	value.ID = id.String()
+	if value.CopyFrom != "" {
+		return value, r.Method == http.MethodPost && value.CopyFrom != value.ID &&
+			value.Name == "" &&
+			value.Portions == 0 &&
+			value.Source == nil &&
+			value.Ingredients == nil
+	}
+
+	if !validName(&value.Name) ||
 		value.Portions < 1 || value.Portions > maxPortions ||
 		len(value.Ingredients) == 0 || len(value.Ingredients) > maxIngredients {
 		return value, false
@@ -215,7 +230,6 @@ func readRecipe(w http.ResponseWriter, r *http.Request) (recipe, bool) {
 		}
 	}
 
-	value.ID = id.String()
 	for i := range value.Ingredients {
 		item := &value.Ingredients[i]
 		if !validName(&item.Name) || !list.NormalizeAmount(item.Amount) ||
@@ -249,39 +263,6 @@ func (h *Handler) save(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.respond(w, status, result)
-}
-
-func saveReference(
-	ctx context.Context,
-	q *db.Queries,
-	user []byte,
-	destination, id string,
-	householdID int64,
-) error {
-	collectionID, err := recipeCollectionID(destination)
-	if err != nil {
-		return err
-	}
-
-	if _, err := q.GetRecipeCollection(
-		ctx,
-		db.GetRecipeCollectionParams{ID: collectionID, UserID: user},
-	); err != nil {
-		return err
-	}
-
-	destinationHouseholdID, err := q.HouseholdForCollection(ctx, collectionID)
-	if err == nil && destinationHouseholdID == householdID {
-		return nil
-	}
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return err
-	}
-
-	return q.AddReference(
-		ctx,
-		db.AddReferenceParams{RecipeCollectionID: collectionID, RecipeID: id},
-	)
 }
 
 func (h *Handler) store(
@@ -324,26 +305,21 @@ func (h *Handler) store(
 
 		householdID = household.HouseholdID
 
-		rows, err := q.CreateRecipe(ctx, db.CreateRecipeParams{
-			ID:          value.ID,
-			HouseholdID: householdID,
-			Name:        value.Name,
-			Portions:    value.Portions,
-			Source:      value.Source,
-		})
+		rows, err := insertRecipe(ctx, q, value, householdID)
 		if err != nil {
 			return recipe{}, err
 		}
 
 		writeIngredients = rows != 0
 		if writeIngredients && value.RecipeCollectionID != "" {
-			if err := saveReference(
+			if err := changeReference(
 				ctx,
 				q,
 				user,
 				value.RecipeCollectionID,
 				value.ID,
 				householdID,
+				false,
 			); err != nil {
 				return recipe{}, err
 			}
@@ -369,7 +345,7 @@ func (h *Handler) store(
 		}
 	}
 
-	if writeIngredients {
+	if writeIngredients && value.CopyFrom == "" {
 		for position, item := range value.Ingredients {
 			if err := q.AddRecipeIngredient(ctx, db.AddRecipeIngredientParams{
 				RecipeID: value.ID, Position: int64(position), Name: item.Name,

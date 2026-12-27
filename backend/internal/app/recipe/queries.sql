@@ -163,6 +163,31 @@ RETURNING recipe_collection_id;
 -- name: RecipeHousehold :one
 SELECT household_id FROM recipes WHERE id = @id;
 
+-- name: InternalCollectionForHousehold :one
+SELECT internal_collection_id FROM households WHERE id = @id;
+
+-- name: RemoveReference :exec
+DELETE FROM recipe_collection_references
+WHERE recipe_collection_id = @recipe_collection_id AND recipe_id = @recipe_id;
+
+-- name: TransferRecipe :execrows
+UPDATE recipes SET household_id = @household_id
+WHERE recipes.id = @recipe_id
+AND recipes.household_id <> @household_id
+AND recipes.household_id IN (SELECT m.household_id FROM household_members m WHERE m.user_id = @user_id)
+AND EXISTS (
+    SELECT 1 FROM household_members m WHERE m.household_id = @household_id AND m.user_id = @user_id
+);
+
+-- name: CopyRecipe :execrows
+INSERT INTO recipes (id, household_id, name, portions, source)
+SELECT @new_id, @household_id, r.name, r.portions, r.source FROM recipes r WHERE r.id = @original_id
+ON CONFLICT (id) DO NOTHING;
+
+-- name: CopyIngredients :exec
+INSERT INTO recipe_ingredients (recipe_id, position, name, amount, unit)
+SELECT @new_id, i.position, i.name, i.amount, i.unit FROM recipe_ingredients i WHERE i.recipe_id = @original_id;
+
 -- name: RenameHousehold :execrows
 UPDATE recipe_collections SET name = @name
 WHERE recipe_collections.id = @id AND recipe_collections.id IN (

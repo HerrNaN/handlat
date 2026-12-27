@@ -24,6 +24,18 @@ export const sv: Messages = {
     dismiss: "Stäng installationsmeddelandet",
   },
   collections: {
+    reference: "Spara en referens",
+    referenceInfo: "Ändringar i originalet visas även här.",
+    copy: "Spara en kopia",
+    copyInfo: "Kopian kan redigeras oberoende av originalet.",
+    transfer: "Överför ägarskap",
+    transferInfo:
+      "Bara medlemmar i det nya hushållet kan ändra eller ta bort receptet. Befintliga referenser fortsätter att fungera.",
+    remove: "Ta bort från samlingen",
+    removeInfo: "Bara referensen i den här samlingen tas bort.",
+    destination: "Spara i",
+    ownerOnly: "Bara i ägarens recept",
+    householdName: (name: string) => `${name} (hushåll)`,
     setup: "Skapa eller gå med i ett hushåll",
     setupInfo:
       "Skapa ett eget hushåll eller gå med via en inbjudningslänk för att skapa recept. Du kan bjuda in andra senare.",
@@ -42,11 +54,12 @@ export const sv: Messages = {
       "Ta bort hushållet? Det äger inga recept. Sparade referenser tas bort, men originalrecepten finns kvar.",
     ownedRecipes: (count) =>
       count === 1
-        ? "Hushållet äger 1 recept. Ta bort det innan du tar bort hushållet."
-        : `Hushållet äger ${count} recept. Ta bort dem innan du tar bort hushållet.`,
+        ? "Hushållet äger 1 recept. Flytta det till ett annat hushåll eller ta bort det innan du tar bort hushållet."
+        : `Hushållet äger ${count} recept. Flytta dem till ett annat hushåll eller ta bort dem innan du tar bort hushållet.`,
     membershipChanged:
       "Medlemskapet har ändrats. Inget togs bort. Stäng dialogrutan och kontrollera de uppdaterade alternativen.",
-    lastMember: "Hushållet äger fortfarande recept. Ta bort dem innan du tar bort hushållet.",
+    lastMember:
+      "Hushållet äger fortfarande recept. Flytta dem till ett annat hushåll eller ta bort dem innan du tar bort hushållet.",
     defaultOwner: "Förvald ägare",
     setDefaultOwner: "Ange som förvald ägare",
     owner: "Receptägare",
@@ -69,6 +82,7 @@ export const sv: Messages = {
     empty: "Inga samlingar ännu",
   },
   recipes: {
+    reference: "Referens",
     description:
       "Spara dina recept, ändra antalet portioner och lägg till ingredienser i en inköpslista.",
     disclosure:

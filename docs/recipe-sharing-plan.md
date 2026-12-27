@@ -22,8 +22,8 @@ Checked steps are implemented in the linked PR.
    - Check MCP permissions and household membership for both default and explicit owners. Reject unauthorised requests.
 7. [x] [#138][pr138] Show owned and saved recipes together in each household. Allow users to read recipes without a household.
    - Creating a recipe in a collection saves it and its reference in one transaction. Retrying must not add another recipe or reference.
-8. [ ] Let collection members add and remove references without changing ownership, even if they have no household.
-9. [ ] Support transferring ownership, saving a reference and copying one recipe at a time.
+8. [x] [#139][pr139] Let collection members add and remove references without changing ownership, even if they have no household.
+9. [x] [#139][pr139] Support transferring ownership, saving a reference and copying one recipe at a time.
    - When copying a recipe in a collection, save the recipe and its reference in one transaction. Test that retries create neither duplicates nor unintended references.
 10. [ ] Explain the automatic migration and any changes to recipe access, URLs and APIs in the release notes.
 
@@ -32,3 +32,4 @@ Checked steps are implemented in the linked PR.
 - [ ] Add plain-text sharing for guests.
 
 [pr138]: https://github.com/HerrNaN/handlat/pull/138
+[pr139]: https://github.com/HerrNaN/handlat/pull/139

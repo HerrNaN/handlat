@@ -25,6 +25,18 @@ export const en = {
     dismiss: "Dismiss install banner",
   },
   collections: {
+    reference: "Save a reference",
+    referenceInfo: "Changes to the original will appear here too.",
+    copy: "Save a copy",
+    copyInfo: "The copy can be edited independently.",
+    transfer: "Transfer ownership",
+    transferInfo:
+      "Only members of the new household will be able to edit or delete this recipe. Existing references will still work.",
+    remove: "Remove from collection",
+    removeInfo: "Only the reference in this collection will be removed.",
+    destination: "Save to",
+    ownerOnly: "Owner’s recipes only",
+    householdName: (name: string) => `${name} (household)`,
     setup: "Create or join a household",
     setupInfo:
       "To create recipes, start a household for yourself or join one with an invitation link. You can invite others later.",
@@ -43,11 +55,12 @@ export const en = {
       "Delete this household? It owns no recipes. Saved references will be removed, but the original recipes will remain.",
     ownedRecipes: (count: number) =>
       count === 1
-        ? "This household owns 1 recipe. Delete it before deleting this household."
-        : `This household owns ${count} recipes. Delete them before deleting this household.`,
+        ? "This household owns 1 recipe. Transfer it to another household or delete it before deleting this household."
+        : `This household owns ${count} recipes. Transfer them to another household or delete them before deleting this household.`,
     membershipChanged:
       "Membership changed. Nothing was removed. Close this dialog and check the updated options.",
-    lastMember: "This household still owns recipes. Delete them before deleting the household.",
+    lastMember:
+      "This household still owns recipes. Transfer or delete them before deleting the household.",
     defaultOwner: "Default owner",
     setDefaultOwner: "Set as default owner",
     owner: "Recipe owner",
@@ -70,6 +83,7 @@ export const en = {
     empty: "No collections yet",
   },
   recipes: {
+    reference: "Reference",
     description: "Save your recipes, scale portions, and add ingredients to a shopping list.",
     disclosure:
       "Recipes is experimental. Anyone signed in with the link can read a recipe. The format may change, and you may have to enter some recipes again or remove them. We’ll keep existing recipes where possible.",

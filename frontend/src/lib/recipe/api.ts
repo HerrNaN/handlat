@@ -122,3 +122,21 @@ export const saveRecipe = async (
   );
 
 export const deleteRecipe = (id: string) => request(recipeURL(id), { method: "DELETE" });
+
+export const saveRecipeCopy = async (
+  id: string,
+  copyFrom: string,
+  ownerId: string,
+  recipeCollectionId?: string,
+) =>
+  recipeSchema.parse(
+    await request(url, { method: "POST", ...json({ id, copyFrom, ownerId, recipeCollectionId }) }),
+  );
+
+export const setRecipeReference = (id: string, collectionId: string, saved: boolean) =>
+  request(`${recipeCollectionURL(collectionId)}/references/${encodeURIComponent(id)}`, {
+    method: saved ? "PUT" : "DELETE",
+  });
+
+export const transferRecipe = (id: string, ownerId: string) =>
+  request(`${recipeURL(id)}/owner/${encodeURIComponent(ownerId)}`, { method: "PUT" });
