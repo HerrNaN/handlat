@@ -52,12 +52,16 @@ When you upgrade from v1.2.0, Handlat puts your recipes in a household
 called My Recipes. You are its only member and it becomes your default.
 If you have no recipes, Handlat skips this step.
 
-Labs and PR preview databases on experimental schemas 10–16 cannot
-upgrade directly. Keep a backup and use a separate database for the new
-version, either empty or restored from a v1.2.0 backup.
+Labs databases on schema 14 upgrade automatically. Each cookbook becomes
+one household with the same members and recipes. Handlat skips empty,
+unnamed personal collections without invitations. If you have several
+households after the upgrade, choose a default for new recipes.
+
+Earlier PR previews that already ran a different household migration
+need a separate database or a backup from before that migration.
 
 Recipe links still work. Anyone signed in with the link can now read the
-recipe.
+recipe. Replace old cookbook links and resend invitations that use them.
 Collection pages use `/recipes/collections/{id}`. API clients should use
 `/api/recipe-collections` and `/api/invitations/recipe-collections/{token}`.
 Recipe creation accepts `ownerId` and `recipeCollectionId`.
