@@ -3,7 +3,6 @@
 DELETE FROM recipe_collections
 WHERE name IS NULL
   AND id NOT IN (SELECT collection_id FROM recipes)
-  AND id NOT IN (SELECT cookbook_id FROM cookbook_invitations)
   AND id IN (SELECT cookbook_id FROM cookbook_members GROUP BY cookbook_id HAVING count(*) = 1);
 
 UPDATE recipe_collections

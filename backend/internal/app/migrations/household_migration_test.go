@@ -95,10 +95,11 @@ func TestUpgradeLabsCookbooks(t *testing.T) {
 	require.NoError(t, goose.UpTo(conn, ".", 14))
 	_, err = conn.ExecContext(ctx, `
 		INSERT INTO users (id, name) VALUES (x'01', 'A'), (x'02', 'B'), (x'03', 'C');
-		INSERT INTO recipe_collections (id, name) VALUES (7, 'Family'), (10, 'Desserts'), (42, NULL);
+		INSERT INTO recipe_collections (id, name) VALUES (7, 'Family'), (10, 'Desserts'), (42, NULL), (55, NULL);
 		INSERT INTO cookbook_members (cookbook_id, user_id) VALUES
-		    (7, x'01'), (7, x'02'), (10, x'01'), (42, x'01'), (42, x'03');
-		INSERT INTO cookbook_invitations (token_hash, cookbook_id, expires_at) VALUES (x'ab', 7, 12345);
+		    (7, x'01'), (7, x'02'), (10, x'01'), (42, x'01'), (42, x'03'), (55, x'01');
+		INSERT INTO cookbook_invitations (token_hash, cookbook_id, expires_at) VALUES
+		    (x'ab', 7, 12345), (x'cd', 55, 4102444800);
 		INSERT INTO recipes (id, collection_id, name, portions, source) VALUES
 		    ('cake', 7, 'Cake', 8, 'Family cookbook'), ('soup', 42, 'Soup', 2, NULL);
 		INSERT INTO recipe_ingredients (recipe_id, position, name, amount, unit)
@@ -147,6 +148,12 @@ func TestUpgradeLabsCookbooks(t *testing.T) {
 	}
 
 	var count int
+	require.NoError(
+		t,
+		conn.QueryRowContext(ctx, "SELECT count(*) FROM recipe_collection_invitations").
+			Scan(&count),
+	)
+	require.Equal(t, 1, count)
 	require.NoError(t, conn.QueryRowContext(ctx, `
 		SELECT count(*) FROM recipes r
 		JOIN recipe_ingredients i ON i.recipe_id = r.id
