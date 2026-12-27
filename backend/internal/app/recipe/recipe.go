@@ -274,6 +274,7 @@ func saveReference(
 	if err == nil && destinationHouseholdID == householdID {
 		return nil
 	}
+
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
