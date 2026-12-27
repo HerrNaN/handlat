@@ -163,7 +163,6 @@ func (h *Handler) approve(
 	p approval,
 	browser string,
 	user []byte,
-	householdCreation bool,
 ) (string, error) {
 	code := rand.Text()
 
@@ -184,8 +183,8 @@ func (h *Handler) approve(
 		grant := rand.Text()
 		if _, err := tx.ExecContext(
 			ctx, `
-			INSERT INTO mcp_grants (id, user_id, client_id, client_name, scope, resource, created_at, household_creation)
-			VALUES (?, ?, ?, ?, ?, ?, unixepoch(), ?)`, grant, user, p.ClientID, p.Name, permissionScope, h.resource(), householdCreation,
+			INSERT INTO mcp_grants (id, user_id, client_id, client_name, scope, resource, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, unixepoch())`, grant, user, p.ClientID, p.Name, permissionScope, h.resource(),
 		); err != nil {
 			return err
 		}
@@ -360,20 +359,17 @@ func issueTokens(
 	return tokens, err
 }
 
-func (h *Handler) tokenUser(ctx context.Context, token string) ([]byte, bool, error) {
-	var (
-		user              []byte
-		householdCreation bool
-	)
+func (h *Handler) tokenUser(ctx context.Context, token string) ([]byte, error) {
+	var user []byte
 
 	err := h.db.QueryRowContext(
 		ctx, `
-		SELECT g.user_id,g.household_creation FROM mcp_access_tokens AS t JOIN mcp_grants AS g ON g.id = t.grant_id
+		SELECT g.user_id FROM mcp_access_tokens AS t JOIN mcp_grants AS g ON g.id = t.grant_id
 		WHERE t.token_hash = ? AND t.expires_at > unixepoch() AND g.scope = ? AND g.resource = ?`,
 		digest(token), permissionScope, h.resource(),
-	).Scan(&user, &householdCreation)
+	).Scan(&user)
 
-	return user, householdCreation, err
+	return user, err
 }
 
 func (h *Handler) inTransaction(ctx context.Context, operation func(*sql.Tx) error) error {

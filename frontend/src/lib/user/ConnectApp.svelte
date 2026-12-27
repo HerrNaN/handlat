@@ -32,15 +32,11 @@
     },
   }));
 
-  let householdCreation = $state(false);
   const approve = createMutation(() => ({
     mutationFn: async () => {
       const begin = await post(`${path}/passkey/begin`);
       const credential = await startAuthentication({ optionsJSON: await begin.json() });
-      const response = await post(
-        `${path}/passkey/finish${householdCreation ? "?householdCreation=1" : ""}`,
-        credential,
-      );
+      const response = await post(`${path}/passkey/finish`, credential);
       return redirectSchema.parse(await response.json()).redirect;
     },
     onSuccess: (redirect) => location.assign(redirect),
@@ -69,10 +65,6 @@
   {:else if client.data}
     <p class="domain" dir="ltr">{client.data.domain}</p>
     <p>{$messages.connectedApps.approveDescription(client.data.name)}</p>
-    <label
-      ><input type="checkbox" bind:checked={householdCreation} disabled={pending} />
-      {$messages.connectedApps.householdCreation}</label
-    >
     <p>
       {client.data.localCallback
         ? $messages.connectedApps.localCallback

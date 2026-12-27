@@ -81,14 +81,13 @@ type McpCode struct {
 }
 
 type McpGrant struct {
-	ID                string
-	UserID            []byte
-	ClientID          string
-	ClientName        string
-	Scope             string
-	Resource          string
-	CreatedAt         int64
-	HouseholdCreation int64
+	ID         string
+	UserID     []byte
+	ClientID   string
+	ClientName string
+	Scope      string
+	Resource   string
+	CreatedAt  int64
 }
 
 type McpRefreshToken struct {

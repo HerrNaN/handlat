@@ -252,8 +252,7 @@ func (f *fixture) assertion(challenge string) string {
 	return string(body)
 }
 
-func (f *fixture) approve() string { f.t.Helper(); return f.approveWithHouseholds(false) }
-func (f *fixture) approveWithHouseholds(allow bool) string {
+func (f *fixture) approve() string {
 	f.t.Helper()
 
 	root, browser := f.beginApproval(redirectURI)
@@ -285,14 +284,9 @@ func (f *fixture) approveWithHouseholds(allow bool) string {
 	cookies := result.Cookies()
 	require.Len(f.t, cookies, 1)
 
-	finishPath := root + "/passkey/finish"
-	if allow {
-		finishPath += "?householdCreation=1"
-	}
-
 	finish := f.approvalRequest(
 		http.MethodPost,
-		finishPath,
+		root+"/passkey/finish",
 		browser,
 		f.assertion(options.Challenge),
 		cookies[0],
@@ -701,14 +695,11 @@ func TestMCPRecipeOwners(t *testing.T) {
 		draft  = `"name":"Cake","portions":3,"ingredients":[{"name":"Flour"}]}`
 		shared = `{"id":"68a96b78-b9c6-4fee-a942-8f5184d78b50",` + draft
 	)
-	f.call(token, "create_recipe", shared, true)
-	f.call(token, "create_recipe", `{"ownerId":"10",`+draft, true)
-	f.call(token, "create_recipe", `{"ownerId":"personal",`+draft, true)
-	f.call(token, "create_recipe", `{"ownerId":"1",`+draft, false)
-	token = f.decodeTokens(f.token(f.server, codeForm(f.approveWithHouseholds(true)))).Access
-	f.call(token, "create_recipe", shared, false)
 	f.call(token, "create_recipe", shared, false)
 	f.call(token, "create_recipe", `{"ownerId":"10",`+draft, false)
+	f.call(token, "create_recipe", shared, false)
+	f.call(token, "create_recipe", `{"ownerId":"personal",`+draft, true)
+	f.call(token, "create_recipe", `{"ownerId":"1",`+draft, false)
 	f.call(token, "create_recipe", `{"ownerId":"11",`+draft, true)
 	f.call(token, "get_recipe", `{"recipeId":"68a96b78-b9c6-4fee-a942-8f5184d78b50"}`, true)
 

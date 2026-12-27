@@ -68,7 +68,7 @@ household or collection. Only the last member can delete it with
 no longer applies, the server returns `409 membership_changed`. Refresh
 the list and ask the user to confirm again.
 
-MCP can read and change recipes in households where you are the sole
-member. To allow creation in shared households, reconnect and approve
-that permission. Use the household ID from its collection URL as
-`ownerId`. The `personal` option no longer exists.
+MCP can create recipes in any household you belong to, including shared
+households. Reading and changing existing recipes is limited to households
+where you are the sole member. Use the household ID from its collection URL
+as `ownerId`. The `personal` option no longer exists.

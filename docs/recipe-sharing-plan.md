@@ -18,7 +18,7 @@ Checked steps are implemented in the linked PR.
    - Test upgrades from production (v1.2.0) and Labs (`main`). Include an unnamed shared cookbook. Verify that members join both groups and keep editing rights through the household.
    - Verify that every recipe keeps its ID, name, portions, source and all ingredients in order, including amounts and units.
 6. [x] [#138][pr138] Restrict editing and deletion to owners. Let signed-in users read individual recipes by link. Keep browsing and search limited to recipes their households own or have in their collections.
-   - Limit MCP access to sole-member households. Require separate consent to create recipes in shared households.
+   - Limit MCP reads and updates to sole-member households. Allow recipe creation in shared households.
    - Check MCP permissions and household membership for both default and explicit owners. Reject unauthorised requests.
 7. [x] [#138][pr138] Show owned and saved recipes together in each household. Allow users to read recipes without a household.
    - Creating a recipe in a collection saves it and its reference in one transaction. Retrying must not add another recipe or reference.

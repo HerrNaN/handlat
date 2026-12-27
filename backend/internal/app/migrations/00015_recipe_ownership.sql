@@ -1,6 +1,4 @@
 -- +goose Up
-ALTER TABLE mcp_grants ADD COLUMN household_creation INTEGER NOT NULL DEFAULT 0 CHECK (household_creation IN (0,1));
-
 ALTER TABLE cookbook_members RENAME TO recipe_collection_members;
 ALTER TABLE recipe_collection_members RENAME COLUMN cookbook_id TO recipe_collection_id;
 DROP INDEX cookbook_members_user;
@@ -143,4 +141,3 @@ DROP INDEX recipe_collection_invitations_expiry;
 ALTER TABLE recipe_collection_invitations RENAME COLUMN recipe_collection_id TO cookbook_id;
 ALTER TABLE recipe_collection_invitations RENAME TO cookbook_invitations;
 CREATE INDEX cookbook_invitations_expiry ON cookbook_invitations(expires_at);
-ALTER TABLE mcp_grants DROP COLUMN household_creation;

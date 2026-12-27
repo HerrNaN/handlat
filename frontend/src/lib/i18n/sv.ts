@@ -143,7 +143,6 @@ export const sv: Messages = {
     browserLanguage: "Auto",
   },
   connectedApps: {
-    householdCreation: "Tillåt också att appen skapar recept i delade hushåll.",
     loading: "Läser in anslutningsförfrågan…",
     title: "Anslutna appar",
     empty: "Du har inte anslutit några appar.",
@@ -155,7 +154,7 @@ export const sv: Messages = {
     serverUrl: "MCP-serverns URL",
     approveTitle: "Anslut en app",
     approveDescription: (name: string) =>
-      `Vill du låta ${name} se och ändra dina inköpslistor och recept i hushåll där du är enda medlemmen?`,
+      `Vill du låta ${name} se och ändra dina inköpslistor och recept i hushåll där du är enda medlemmen, och skapa recept i delade hushåll?`,
     callbackDestination: "Handlat skickar ditt svar till",
     localCallback: "En lokal app tar emot ditt svar på",
     approveDuration: "Åtkomsten gäller tills du kopplar från appen i din Handlat-profil.",

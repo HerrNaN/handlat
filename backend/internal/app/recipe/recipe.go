@@ -26,9 +26,8 @@ const (
 )
 
 var (
-	errDisabled       = errors.New("recipes experiment is disabled")
-	errOwnerRequired  = errors.New("choose a household")
-	errHouseholdGrant = errors.New("household recipe creation requires approval")
+	errDisabled      = errors.New("recipes experiment is disabled")
+	errOwnerRequired = errors.New("choose a household")
 )
 
 type ingredient struct {
@@ -285,13 +284,6 @@ func (h *Handler) save(w http.ResponseWriter, r *http.Request, privateOnly int64
 	h.respond(w, status, result)
 }
 
-type householdCreationKey struct{}
-
-// WithHouseholdCreation permits MCP creation only. All other MCP operations require a sole member.
-func WithHouseholdCreation(ctx context.Context) context.Context {
-	return context.WithValue(ctx, householdCreationKey{}, true)
-}
-
 func saveReference(
 	ctx context.Context,
 	q *db.Queries,
@@ -357,10 +349,6 @@ func (h *Handler) store(
 
 		if err != nil {
 			return recipe{}, err
-		}
-
-		if privateOnly != 0 && owner.Shared != 0 && ctx.Value(householdCreationKey{}) != true {
-			return recipe{}, errHouseholdGrant
 		}
 
 		ownerID = owner.OwnerID
@@ -482,8 +470,6 @@ func (h *Handler) fail(w http.ResponseWriter, err error) {
 		util.WriteAPIError(w, http.StatusNotFound, "recipe_unavailable", nil)
 	case errors.Is(err, errOwnerRequired):
 		util.WriteAPIError(w, http.StatusConflict, "household_required", nil)
-	case errors.Is(err, errHouseholdGrant):
-		util.WriteAPIError(w, http.StatusForbidden, "household_creation_denied", nil)
 	case errors.Is(err, errDisabled):
 		util.WriteAPIError(w, http.StatusForbidden, "recipes_disabled", nil)
 	default:

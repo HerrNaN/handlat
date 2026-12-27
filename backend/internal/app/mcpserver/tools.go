@@ -336,7 +336,7 @@ func registerRecipeTools(server *mcp.Server, api http.Handler) {
 	addTool(
 		server,
 		"create_recipe",
-		"Create a recipe for the default or specified owner. Creating recipes in shared households requires separate approval.",
+		"Create a recipe for the default or specified household.",
 		false,
 		false,
 		func(ctx context.Context, args createRecipe) (any, error) {
@@ -471,12 +471,6 @@ func callAPI(
 			if failure.Code == "household_required" {
 				return nil, errors.New(
 					"create or join a household in Handlat and choose a default household or specify ownerId",
-				)
-			}
-
-			if failure.Code == "household_creation_denied" {
-				return nil, errors.New(
-					"reconnect with shared household creation enabled or choose a household where you are the sole member",
 				)
 			}
 
