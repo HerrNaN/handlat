@@ -627,9 +627,9 @@ func TestExpiredSpentCodeKeepsLiveGrant(t *testing.T) {
 func (f *fixture) createSoloHousehold() {
 	f.t.Helper()
 	f.exec("INSERT INTO recipe_collections(id,name) VALUES (1,'Solo')")
-	f.exec("INSERT INTO recipe_owners(id) VALUES (1)")
+	f.exec("INSERT INTO households(id) VALUES (1)")
 	f.exec("INSERT INTO recipe_collection_members VALUES (1,?)", f.user)
-	f.exec("INSERT INTO recipe_owner_defaults VALUES (?,1)", f.user)
+	f.exec("INSERT INTO household_defaults(user_id,household_id) VALUES (?,1)", f.user)
 }
 
 func TestMCPMembershipAndRecipePermissions(t *testing.T) {
@@ -681,15 +681,15 @@ func TestMCPMembershipAndRecipePermissions(t *testing.T) {
 	assert.Contains(t, f.call(token, "get_recipe", `{"recipeId":"`+recipeID+`"}`, false), "Cake")
 }
 
-func TestMCPRecipeOwners(t *testing.T) {
+func TestMCPRecipeHouseholds(t *testing.T) {
 	f := newFixture(t)
 	token := f.decodeTokens(f.token(f.server, codeForm(f.approve()))).Access
 	f.call(token, "enable_recipes", "{}", false)
 	f.createSoloHousehold()
 	f.exec("INSERT INTO recipe_collections(id,name) VALUES (10,'Family'),(11,'Other')")
-	f.exec("INSERT INTO recipe_owners(id) VALUES (10),(11)")
+	f.exec("INSERT INTO households(id) VALUES (10),(11)")
 	f.exec("INSERT INTO recipe_collection_members VALUES (10,?),(10,?)", f.user, []byte("other"))
-	f.exec("UPDATE recipe_owner_defaults SET owner_id=10 WHERE user_id=?", f.user)
+	f.exec("UPDATE household_defaults SET household_id=10 WHERE user_id=?", f.user)
 
 	const (
 		draft  = `"name":"Cake","portions":3,"ingredients":[{"name":"Flour"}]}`
@@ -703,7 +703,7 @@ func TestMCPRecipeOwners(t *testing.T) {
 	f.call(token, "create_recipe", `{"ownerId":"11",`+draft, true)
 	const otherRecipe = "e9d1e9ba-5cc0-4ab6-9e04-d0e9b8ce13a1"
 	f.exec(
-		"INSERT INTO recipes(id,owner_id,name,portions) VALUES (?,11,'Other',1)",
+		"INSERT INTO recipes(id,household_id,name,portions) VALUES (?,11,'Other',1)",
 		otherRecipe,
 	)
 	f.call(
@@ -733,14 +733,14 @@ func TestMCPRecipeOwners(t *testing.T) {
 	var count int
 	require.NoError(
 		t,
-		f.db.QueryRowContext(t.Context(), "SELECT count(*) FROM recipes WHERE owner_id=10").
+		f.db.QueryRowContext(t.Context(), "SELECT count(*) FROM recipes WHERE household_id=10").
 			Scan(&count),
 	)
 	assert.Equal(t, 2, count)
 	f.call(token, "delete_recipe", `{"recipeId":"68a96b78-b9c6-4fee-a942-8f5184d78b50"}`, false)
 	require.NoError(
 		t,
-		f.db.QueryRowContext(t.Context(), "SELECT count(*) FROM recipes WHERE owner_id=10").
+		f.db.QueryRowContext(t.Context(), "SELECT count(*) FROM recipes WHERE household_id=10").
 			Scan(&count),
 	)
 	assert.Equal(t, 1, count)

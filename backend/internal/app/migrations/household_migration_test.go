@@ -74,7 +74,7 @@ func TestUpgradeSharedRecipes(t *testing.T) {
 			}
 
 			require.EqualValues(t, 1, rows[0].Editable)
-			require.Equal(t, id == "2", rows[0].OwnerID == soloID)
+			require.Equal(t, id == "2", rows[0].HouseholdID == soloID)
 			require.NoError(t, conn.QueryRowContext(ctx, `
     SELECT count(*) FROM recipe_collection_references ref JOIN recipe_collection_members m USING (recipe_collection_id)
     WHERE m.user_id=? AND ref.recipe_collection_id=? AND ref.recipe_id=?`, user, id, "id"+id).Scan(&count))

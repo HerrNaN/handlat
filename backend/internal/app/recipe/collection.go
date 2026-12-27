@@ -36,7 +36,7 @@ func (h *Handler) registerRecipeCollections(
 		"POST /recipe-collections/{id}/invitations",
 		h.createRecipeCollectionInvitation,
 	)
-	routes.HandleFunc("PUT /recipe-collections/{id}/default", h.setDefaultOwner)
+	routes.HandleFunc("PUT /recipe-collections/{id}/default", h.setDefaultHousehold)
 	routes.HandleFunc("PUT /recipe-collections/{id}/name", h.renameHousehold)
 	protected := requireSession(routes)
 	mux.Handle("/recipe-collections", protected)
@@ -56,39 +56,39 @@ func recipeCollectionID(value string) (int64, error) {
 	return id, nil
 }
 
-func resolveOwner(
+func resolveHousehold(
 	ctx context.Context,
 	q *db.Queries,
 	requested string,
 	user []byte,
-) (db.ResolveOwnerRow, error) {
+) (db.ResolveHouseholdRow, error) {
 	var id int64
 
 	if requested != "" {
 		parsed, err := recipeCollectionID(requested)
 		if err != nil {
-			return db.ResolveOwnerRow{}, err
+			return db.ResolveHouseholdRow{}, err
 		}
 
 		id = parsed
 	}
 
-	return q.ResolveOwner(ctx, db.ResolveOwnerParams{Requested: id, UserID: user})
+	return q.ResolveHousehold(ctx, db.ResolveHouseholdParams{Requested: id, UserID: user})
 }
 
-func (h *Handler) setDefaultOwner(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) setDefaultHousehold(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user := auth.UserID(ctx)
 
-	owner, err := resolveOwner(ctx, h.queries, r.PathValue("id"), user)
+	household, err := resolveHousehold(ctx, h.queries, r.PathValue("id"), user)
 	if err != nil {
 		h.fail(w, err)
 		return
 	}
 
-	if err = h.queries.SetDefaultOwner(
+	if err = h.queries.SetDefaultHousehold(
 		ctx,
-		db.SetDefaultOwnerParams{UserID: user, OwnerID: owner.OwnerID},
+		db.SetDefaultHouseholdParams{UserID: user, HouseholdID: household.HouseholdID},
 	); err != nil {
 		h.fail(w, err)
 		return
@@ -146,7 +146,7 @@ func recipeCollectionRecipes(
 			Referenced: row.Referenced != 0,
 		}
 		if item.Editable {
-			item.OwnerID = strconv.FormatInt(row.OwnerID, 10)
+			item.HouseholdID = strconv.FormatInt(row.HouseholdID, 10)
 		}
 
 		result = append(result, item)

@@ -60,14 +60,14 @@ func TestRecipeIngredientMigration(t *testing.T) {
 	requireRecipeMigrationOK(t, migrations.Up(conn))
 
 	var (
-		source  sql.NullString
-		ownerID int64
+		source      sql.NullString
+		householdID int64
 	)
 	requireRecipeMigrationOK(t, conn.QueryRowContext(ctx, `
- SELECT o.id, r.source FROM recipes r JOIN recipe_owners o ON o.id = r.owner_id
- JOIN recipe_collection_members m ON m.recipe_collection_id=o.id
+ SELECT h.id, r.source FROM recipes r JOIN households h ON h.id = r.household_id
+ JOIN recipe_collection_members m ON m.recipe_collection_id=h.id
  WHERE r.id='recipe' AND m.user_id=x'01'
- `).Scan(&ownerID, &source))
+ `).Scan(&householdID, &source))
 
 	if source.Valid {
 		t.Fatalf("legacy recipe has source %q", source.String)
@@ -94,8 +94,8 @@ func TestRecipeIngredientMigration(t *testing.T) {
 		portions int
 	)
 	requireRecipeMigrationOK(t, conn.QueryRowContext(ctx, `
-  SELECT name, portions FROM recipes WHERE id = 'recipe' AND owner_id = ?
- `, ownerID).Scan(&name, &portions))
+  SELECT name, portions FROM recipes WHERE id = 'recipe' AND household_id = ?
+ `, householdID).Scan(&name, &portions))
 
 	if name != "Soup" || portions != 4 {
 		t.Fatalf("migrated recipe = %q (%d portions)", name, portions)

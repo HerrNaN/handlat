@@ -106,8 +106,8 @@ type recipeDraft struct {
 }
 
 type createRecipe struct {
-	OwnerID string `json:"ownerId,omitempty" jsonschema:"Omit for the default household or supply the household ID from its Handlat URL."`
-	ID      string `json:"id,omitempty"      jsonschema:"Optional UUID. Reuse it when retrying the creation."`
+	HouseholdID string `json:"ownerId,omitempty" jsonschema:"Omit for the default household or supply the household ID from its Handlat URL."`
+	ID          string `json:"id,omitempty"      jsonschema:"Optional UUID. Reuse it when retrying the creation."`
 	recipeDraft
 }
 

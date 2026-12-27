@@ -26,8 +26,8 @@ const (
 )
 
 var (
-	errDisabled      = errors.New("recipes experiment is disabled")
-	errOwnerRequired = errors.New("choose a household")
+	errDisabled          = errors.New("recipes experiment is disabled")
+	errHouseholdRequired = errors.New("choose a household")
 )
 
 type ingredient struct {
@@ -38,7 +38,7 @@ type ingredient struct {
 
 type recipe struct {
 	ID                 string       `json:"id,omitempty"`
-	OwnerID            string       `json:"ownerId,omitempty"`
+	HouseholdID        string       `json:"ownerId,omitempty"`
 	RecipeCollectionID string       `json:"recipeCollectionId,omitempty"`
 	Name               string       `json:"name"`
 	Source             *string      `json:"source,omitempty"`
@@ -47,11 +47,11 @@ type recipe struct {
 }
 
 type summary struct {
-	OwnerID    string `json:"ownerId,omitempty"`
-	Referenced bool   `json:"referenced,omitempty"`
-	Editable   bool   `json:"editable,omitempty"`
-	ID         string `json:"id"`
-	Name       string `json:"name"`
+	HouseholdID string `json:"ownerId,omitempty"`
+	Referenced  bool   `json:"referenced,omitempty"`
+	Editable    bool   `json:"editable,omitempty"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
 }
 
 type Handler struct {
@@ -152,7 +152,7 @@ func load(
 		Ingredients: make([]ingredient, 0, len(rows)),
 	}
 	if first.Editable != 0 {
-		result.OwnerID = strconv.FormatInt(first.OwnerID, 10)
+		result.HouseholdID = strconv.FormatInt(first.HouseholdID, 10)
 	}
 
 	for _, row := range rows {
@@ -229,7 +229,7 @@ func readRecipe(w http.ResponseWriter, r *http.Request) (recipe, bool) {
 
 func (h *Handler) save(w http.ResponseWriter, r *http.Request) {
 	value, ok := readRecipe(w, r)
-	if !ok || value.OwnerID != "" && r.Method != http.MethodPost ||
+	if !ok || value.HouseholdID != "" && r.Method != http.MethodPost ||
 		value.RecipeCollectionID != "" && r.Method != http.MethodPost {
 		util.WriteAPIError(w, http.StatusBadRequest, "invalid_recipe", nil)
 		return
@@ -256,10 +256,10 @@ func saveReference(
 	q *db.Queries,
 	user []byte,
 	destination, id string,
-	ownerID int64,
+	householdID int64,
 ) error {
 	collectionID, err := recipeCollectionID(destination)
-	if err != nil || collectionID == ownerID {
+	if err != nil || collectionID == householdID {
 		return err
 	}
 
@@ -293,7 +293,7 @@ func (h *Handler) store(
 	user := auth.UserID(ctx)
 	writeIngredients := true
 
-	var ownerID int64
+	var householdID int64
 
 	if create {
 		enabled, err := q.RecipesEnabled(ctx, user)
@@ -305,23 +305,23 @@ func (h *Handler) store(
 			return recipe{}, errDisabled
 		}
 
-		owner, err := resolveOwner(ctx, q, value.OwnerID, user)
-		if errors.Is(err, sql.ErrNoRows) && value.OwnerID == "" {
-			return recipe{}, errOwnerRequired
+		household, err := resolveHousehold(ctx, q, value.HouseholdID, user)
+		if errors.Is(err, sql.ErrNoRows) && value.HouseholdID == "" {
+			return recipe{}, errHouseholdRequired
 		}
 
 		if err != nil {
 			return recipe{}, err
 		}
 
-		ownerID = owner.OwnerID
+		householdID = household.HouseholdID
 
 		rows, err := q.CreateRecipe(ctx, db.CreateRecipeParams{
-			ID:       value.ID,
-			OwnerID:  ownerID,
-			Name:     value.Name,
-			Portions: value.Portions,
-			Source:   value.Source,
+			ID:          value.ID,
+			HouseholdID: householdID,
+			Name:        value.Name,
+			Portions:    value.Portions,
+			Source:      value.Source,
 		})
 		if err != nil {
 			return recipe{}, err
@@ -335,7 +335,7 @@ func (h *Handler) store(
 				user,
 				value.RecipeCollectionID,
 				value.ID,
-				ownerID,
+				householdID,
 			); err != nil {
 				return recipe{}, err
 			}
@@ -377,7 +377,7 @@ func (h *Handler) store(
 		return recipe{}, err
 	}
 
-	if create && result.OwnerID != strconv.FormatInt(ownerID, 10) {
+	if create && result.HouseholdID != strconv.FormatInt(householdID, 10) {
 		return recipe{}, sql.ErrNoRows
 	}
 
@@ -415,7 +415,7 @@ func (h *Handler) fail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		util.WriteAPIError(w, http.StatusNotFound, "recipe_unavailable", nil)
-	case errors.Is(err, errOwnerRequired):
+	case errors.Is(err, errHouseholdRequired):
 		util.WriteAPIError(w, http.StatusConflict, "household_required", nil)
 	case errors.Is(err, errDisabled):
 		util.WriteAPIError(w, http.StatusForbidden, "recipes_disabled", nil)

@@ -15,6 +15,21 @@ type DefaultShoppingList struct {
 	ListID string
 }
 
+type Household struct {
+	ID int64
+}
+
+type HouseholdDefault struct {
+	UserID      []byte
+	HouseholdID int64
+}
+
+type HouseholdMember struct {
+	HouseholdID int64
+	UserID      []byte
+	Shared      int64
+}
+
 type Item struct {
 	ID         string
 	ListID     string
@@ -97,11 +112,11 @@ type McpRefreshToken struct {
 }
 
 type Recipe struct {
-	ID       string
-	OwnerID  int64
-	Name     string
-	Portions int64
-	Source   *string
+	ID          string
+	HouseholdID int64
+	Name        string
+	Portions    int64
+	Source      *string
 }
 
 type RecipeCollection struct {
@@ -125,27 +140,12 @@ type RecipeCollectionReference struct {
 	RecipeID           string
 }
 
-type RecipeHouseholdMember struct {
-	OwnerID int64
-	UserID  []byte
-	Shared  int64
-}
-
 type RecipeIngredient struct {
 	RecipeID string
 	Position int64
 	Name     string
 	Amount   *string
 	Unit     *string
-}
-
-type RecipeOwner struct {
-	ID int64
-}
-
-type RecipeOwnerDefault struct {
-	UserID  []byte
-	OwnerID int64
 }
 
 type RegistrationAttempt struct {
