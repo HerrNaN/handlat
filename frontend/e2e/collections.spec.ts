@@ -127,9 +127,7 @@ test("opens the overview with multiple collections and marks a collection shared
     await expect(guest.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
     await expect(guest.getByRole("button", { name: "Actions for Tomato soup" })).toHaveCount(0);
     await recipesTab(guest).click();
-    await expect(
-      guest.getByRole("heading", { name: "Create your first household" }),
-    ).toBeVisible();
+    await expect(guest.getByRole("heading", { name: "Create your first household" })).toBeVisible();
     await createRecipeCollection(guest, "Guest collection");
     await back(guest);
     const shared = guest.getByRole("listitem").filter({ hasText: "Family" });
