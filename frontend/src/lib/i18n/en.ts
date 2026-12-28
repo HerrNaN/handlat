@@ -40,7 +40,7 @@ export const en = {
     householdName: (name: string) => `${name} (household)`,
     setup: "Start with a household",
     setupInfo:
-      "A household is the people you share and edit recipes with. It comes with a household collection that always includes its recipes. Collections let you group and share recipes, including ones saved from elsewhere.",
+      "A household is the people you share and edit recipes with. It comes with a household collection that always includes its recipes. If you just want to group and share other people’s recipes, start with a collection.",
     setupTitle: "Start with a household or a collection",
     setupHouseholdInfo: {
       before: "A household is the people you share and edit recipes with. It comes with a ",
@@ -48,8 +48,9 @@ export const en = {
       after: " that always includes its recipes.",
     },
     setupCollectionInfo: {
-      term: "Collections",
-      after: " let you group and share recipes, including ones saved from elsewhere.",
+      before: "If you just want to group and share other people’s recipes, start with a ",
+      term: "collection",
+      after: ".",
     },
     join: "Join a household",
     invitation: "Invitation link",

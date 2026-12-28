@@ -39,7 +39,7 @@ export const sv: Messages = {
     householdName: (name: string) => `${name} (hushåll)`,
     setup: "Börja med ett hushåll",
     setupInfo:
-      "Ett hushåll är personerna som du delar och redigerar recept med. Ett hushåll får en hushållssamling som alltid innehåller dess recept. Samlingar låter dig gruppera och dela recept, inklusive recept som sparats från annat håll.",
+      "Ett hushåll är personerna som du delar och redigerar recept med. Ett hushåll får en hushållssamling som alltid innehåller dess recept. Om du bara vill gruppera och dela andra människors recept kan du börja med en samling.",
     setupTitle: "Börja med ett hushåll eller en samling",
     setupHouseholdInfo: {
       before: "Ett hushåll är personerna som du delar och redigerar recept med. Det får en ",
@@ -47,8 +47,9 @@ export const sv: Messages = {
       after: " som alltid innehåller dess recept.",
     },
     setupCollectionInfo: {
-      term: "Samlingar",
-      after: " låter dig gruppera och dela recept, inklusive recept som sparats från annat håll.",
+      before: "Om du bara vill gruppera och dela andra människors recept kan du börja med en ",
+      term: "samling",
+      after: ".",
     },
     join: "Gå med i ett hushåll",
     invitation: "Inbjudningslänk",
