@@ -178,9 +178,13 @@ test("opens the overview with multiple collections and marks a collection shared
 const createHousehold = async (page: Page, name = "Home") => {
   await page.getByRole("button", { name: "Create household" }).click();
   const dialog = page.locator('wa-dialog[label="Create household"]');
+  await expect(dialog).toContainText(
+    "A household owns its recipes. Its household collection is created automatically and always includes them.",
+  );
   await dialog.getByRole("textbox", { name: "Household" }).fill(name);
   await dialog.getByRole("button", { name: "Create household" }).click();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  await expect(page.getByText(`This is ${name}’s household collection.`)).toBeVisible();
 };
 
 const householdIdFor = async (page: Page, collectionId: string) => {

@@ -47,6 +47,8 @@ export const en = {
     rename: "Rename household",
     household: "Household",
     newHousehold: "Create household",
+    newHouseholdInfo:
+      "A household owns its recipes. Its household collection is created automatically and always includes them.",
     inviteHousehold: "Invite to household",
     leaveHousehold: "Leave household",
     deleteHousehold: "Delete household",
@@ -93,6 +95,8 @@ export const en = {
     enabled: "Enabled",
     emptyTitle: "No recipes yet",
     empty: "Save your first recipe in this collection.",
+    householdEmpty: (name: string) =>
+      `This is ${name}’s household collection. Every recipe your household owns appears here automatically. You can also save recipes from others here.`,
     create: "Create recipe",
     newRecipe: "New recipe",
     edit: "Edit recipe",

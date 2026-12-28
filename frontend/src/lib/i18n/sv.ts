@@ -46,6 +46,8 @@ export const sv: Messages = {
     rename: "Byt namn på hushållet",
     household: "Hushåll",
     newHousehold: "Skapa hushåll",
+    newHouseholdInfo:
+      "Ett hushåll äger sina recept. Hushållet får automatiskt en hushållssamling som alltid innehåller dem.",
     inviteHousehold: "Bjud in till hushåll",
     leaveHousehold: "Lämna hushåll",
     deleteHousehold: "Ta bort hushåll",
@@ -93,6 +95,8 @@ export const sv: Messages = {
     enabled: "Aktiverat",
     emptyTitle: "Inga recept än",
     empty: "Spara ditt första recept i den här samlingen.",
+    householdEmpty: (name) =>
+      `Det här är hushållssamlingen för ${name}. Varje recept som hushållet äger visas här automatiskt. Du kan också spara recept från andra här.`,
     create: "Skapa recept",
     newRecipe: "Nytt recept",
     edit: "Redigera recept",
