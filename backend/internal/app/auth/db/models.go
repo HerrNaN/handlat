@@ -117,11 +117,10 @@ type McpRefreshToken struct {
 }
 
 type Recipe struct {
-	ID          string
-	HouseholdID int64
-	Name        string
-	Portions    int64
-	Source      *string
+	ID       string
+	Name     string
+	Portions int64
+	Source   *string
 }
 
 type RecipeCollection struct {
@@ -151,6 +150,11 @@ type RecipeIngredient struct {
 	Name     string
 	Amount   *string
 	Unit     *string
+}
+
+type RecipeOwnership struct {
+	RecipeID    string
+	HouseholdID int64
 }
 
 type RegistrationAttempt struct {

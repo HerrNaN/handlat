@@ -68,6 +68,15 @@ func TestManageRecipe(t *testing.T) {
 	request(reader, http.MethodPost, "/recipes", copyBody, http.StatusConflict)
 	request(owner, http.MethodPost, "/recipes", copyBody, http.StatusNotFound)
 	request(owner, http.MethodGet, copyPath, "", http.StatusNotFound)
+
+	var copies int
+	require.NoError(
+		t,
+		conn.QueryRowContext(ctx, "SELECT count(*) FROM recipes WHERE id = ?", copyID).
+			Scan(&copies),
+	)
+	require.Zero(t, copies)
+
 	request(guest, http.MethodPost, "/recipes", copyBody, http.StatusCreated)
 	retry := strings.Replace(copyBody, `"11"`, `"10"`, 1)
 	request(guest, http.MethodPost, "/recipes", retry, http.StatusCreated)
@@ -81,6 +90,14 @@ func TestManageRecipe(t *testing.T) {
 	request(owner, http.MethodPut, path+"/owner/12", "", http.StatusNotFound)
 	request(owner, http.MethodPut, path+"/owner/10", "", http.StatusNoContent)
 	request(guest, http.MethodPut, path+"/owner/12", "", http.StatusNotFound)
+
+	var householdID int64
+	require.NoError(
+		t,
+		conn.QueryRowContext(ctx, "SELECT household_id FROM recipe_ownership WHERE recipe_id = ?", id).
+			Scan(&householdID),
+	)
+	require.EqualValues(t, 10, householdID)
 	require.NotContains(
 		t,
 		request(owner, http.MethodGet, "/recipe-collections/1", "", http.StatusOK),
