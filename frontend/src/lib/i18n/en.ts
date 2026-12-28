@@ -38,14 +38,14 @@ export const en = {
     destination: "Save to",
     ownerOnly: "Owner’s recipes only",
     householdName: (name: string) => `${name} (household)`,
-    setup: "Create or join a household",
+    setup: "Start with a household",
     setupInfo:
-      "To create recipes, start a household for yourself or join one with an invitation link. You can invite others later.",
-    setupTitle: "Create a household or a collection",
-    setupHouseholdInfo:
-      "Before you can create your first recipe, you need a household. You can create one here or get invited to one.",
-    setupCollectionInfo:
-      "If you just want to collect other people’s recipes, you can do that in a collection.",
+      "A household is the people you share and edit recipes with. Every household comes with a household collection that always includes the recipes it owns. Collections let you group and share recipes, including your household’s recipes and recipes saved from elsewhere.",
+    setupTitle: "Start with a household or a collection",
+    join: "Join a household",
+    invitation: "Invitation link",
+    preview: "View invitation",
+    invalidLink: "Enter an invitation link from this Handlat server.",
     rename: "Rename household",
     household: "Household",
     newHousehold: "New household",

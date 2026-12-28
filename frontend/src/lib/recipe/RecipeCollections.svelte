@@ -179,10 +179,13 @@
       <wa-button onclick={() => overview.refetch()}>{$messages.common.tryAgain}</wa-button>
     {:else}
       {#if !owners.length}
-        <EmptyState icon="kitchen-set" heading={$messages.collections.setupTitle}>
+        <EmptyState
+          icon="kitchen-set"
+          heading={$messages.collections.setupTitle}
+          description={$messages.collections.setupInfo}
+        >
           <div class="setup">
             <div class="choice">
-              <p>{$messages.collections.setupHouseholdInfo}</p>
               <wa-button variant="brand" onclick={() => openCreation("household")}>
                 <wa-icon slot="start" name="house" aria-hidden="true"></wa-icon>
                 {$messages.collections.createHousehold}
@@ -190,7 +193,6 @@
             </div>
             <p class="or">{$messages.common.or}</p>
             <div class="choice">
-              <p>{$messages.collections.setupCollectionInfo}</p>
               <wa-button
                 variant="brand"
                 appearance="plain"
@@ -384,13 +386,6 @@
     flex-direction: column;
     align-items: stretch;
     gap: var(--wa-space-xs);
-  }
-
-  .choice p {
-    margin: 0;
-    color: var(--wa-color-text-quiet);
-    line-height: var(--wa-line-height-normal);
-    text-wrap: pretty;
   }
 
   .setup p.or {
