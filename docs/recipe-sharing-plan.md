@@ -7,6 +7,7 @@ Checked steps are implemented in the linked PR.
 2. [x] [#138][pr138] Start users without a household. Let them create, rename, join and leave households.
    - Prevent the last member from leaving while the household owns recipes.
 3. [x] [#138][pr138] Give each recipe one household owner. Make the first household the default.
+   - Store ownership in `recipe_ownership`. The app creates the recipe and its ownership record in one transaction. The database prevents a second owner.
    - After leaving the default, use the sole remaining household or let the user choose.
    - MCP uses the default unless the request names another household the user belongs to.
 4. [x] [#138][pr138] Give each household an internal collection of owned recipes and saved references.

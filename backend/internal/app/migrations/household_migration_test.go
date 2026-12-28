@@ -1,6 +1,7 @@
 package migrations_test
 
 import (
+	"database/sql"
 	"path/filepath"
 	"testing"
 
@@ -10,6 +11,18 @@ import (
 	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/require"
 )
+
+func checkRecipeOwners(t *testing.T, conn *sql.DB) {
+	t.Helper()
+
+	var count int
+	require.NoError(t, conn.QueryRowContext(t.Context(), `
+		SELECT count(*) FROM recipes r
+		LEFT JOIN recipe_ownership o ON o.recipe_id = r.id
+		WHERE o.recipe_id IS NULL
+	`).Scan(&count))
+	require.Zero(t, count, "recipes without an owner")
+}
 
 func TestUpgradePersonalRecipes(t *testing.T) {
 	ctx := t.Context()
@@ -28,6 +41,7 @@ func TestUpgradePersonalRecipes(t *testing.T) {
 	`)
 	require.NoError(t, err)
 	require.NoError(t, migrations.Up(conn))
+	checkRecipeOwners(t, conn)
 
 	queries := db.New(conn)
 	for _, want := range []struct {
@@ -107,6 +121,7 @@ func TestUpgradeLabsCookbooks(t *testing.T) {
 	`)
 	require.NoError(t, err)
 	require.NoError(t, migrations.Up(conn))
+	checkRecipeOwners(t, conn)
 
 	queries := db.New(conn)
 	collections, err := queries.RecipeCollections(ctx, []byte{1})
@@ -157,7 +172,8 @@ func TestUpgradeLabsCookbooks(t *testing.T) {
 	require.NoError(t, conn.QueryRowContext(ctx, `
 		SELECT count(*) FROM recipes r
 		JOIN recipe_ingredients i ON i.recipe_id = r.id
-		JOIN households h ON h.id = r.household_id
+		JOIN recipe_ownership o ON o.recipe_id = r.id
+		JOIN households h ON h.id = o.household_id
 		JOIN recipe_collection_invitations inv ON inv.recipe_collection_id = h.internal_collection_id
 		WHERE r.id = 'cake' AND r.source = 'Family cookbook' AND r.portions = 8
 		  AND i.position = 3 AND i.name = 'Milk' AND i.amount = '01.20' AND i.unit = 'dl'

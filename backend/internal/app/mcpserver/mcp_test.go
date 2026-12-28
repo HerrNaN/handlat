@@ -703,10 +703,8 @@ func TestMCPRecipeHouseholds(t *testing.T) {
 	f.call(token, "create_recipe", `{"ownerId":"11",`+draft, true)
 
 	const otherRecipe = "e9d1e9ba-5cc0-4ab6-9e04-d0e9b8ce13a1"
-	f.exec(
-		"INSERT INTO recipes(id,household_id,name,portions) VALUES (?,11,'Other',1)",
-		otherRecipe,
-	)
+	f.exec("INSERT INTO recipes(id,name,portions) VALUES (?,'Other',1)", otherRecipe)
+	f.exec("INSERT INTO recipe_ownership(recipe_id,household_id) VALUES (?,11)", otherRecipe)
 	f.call(
 		token,
 		"update_recipe",
@@ -734,14 +732,14 @@ func TestMCPRecipeHouseholds(t *testing.T) {
 	var count int
 	require.NoError(
 		t,
-		f.db.QueryRowContext(t.Context(), "SELECT count(*) FROM recipes WHERE household_id=10").
+		f.db.QueryRowContext(t.Context(), "SELECT count(*) FROM recipe_ownership WHERE household_id=10").
 			Scan(&count),
 	)
 	assert.Equal(t, 2, count)
 	f.call(token, "delete_recipe", `{"recipeId":"68a96b78-b9c6-4fee-a942-8f5184d78b50"}`, false)
 	require.NoError(
 		t,
-		f.db.QueryRowContext(t.Context(), "SELECT count(*) FROM recipes WHERE household_id=10").
+		f.db.QueryRowContext(t.Context(), "SELECT count(*) FROM recipe_ownership WHERE household_id=10").
 			Scan(&count),
 	)
 	assert.Equal(t, 1, count)

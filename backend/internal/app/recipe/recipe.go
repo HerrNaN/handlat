@@ -326,17 +326,24 @@ func (h *Handler) store(
 		householdID = household.HouseholdID
 
 		rows, err := q.CreateRecipe(ctx, db.CreateRecipeParams{
-			ID:          value.ID,
-			HouseholdID: householdID,
-			Name:        value.Name,
-			Portions:    value.Portions,
-			Source:      value.Source,
+			ID:       value.ID,
+			Name:     value.Name,
+			Portions: value.Portions,
+			Source:   value.Source,
 		})
 		if err != nil {
 			return recipe{}, err
 		}
 
 		writeIngredients = rows != 0
+		if writeIngredients {
+			if err := q.CreateRecipeOwnership(ctx, db.CreateRecipeOwnershipParams{
+				RecipeID: value.ID, HouseholdID: householdID,
+			}); err != nil {
+				return recipe{}, err
+			}
+		}
+
 		if writeIngredients && value.RecipeCollectionID != "" {
 			if err := saveReference(
 				ctx,
