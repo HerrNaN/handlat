@@ -33,7 +33,7 @@ test("starts without a household and lets the last member delete an empty one", 
 }) => {
   await enableRecipes(page);
   await recipesTab(page).click();
-  const setup = page.getByRole("heading", { name: "Create or join a household" });
+  const setup = page.getByRole("heading", { name: "Start with a household" });
   await expect(setup).toBeVisible();
   await expect(page.getByRole("button", { name: "Join a household" })).toBeVisible();
   await createHousehold(page);
@@ -120,7 +120,7 @@ test("opens the overview with multiple collections and marks a collection shared
     await expect(guest.getByRole("heading", { name: "Tomato soup" })).toBeVisible();
     await expect(guest.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
     await recipesTab(guest).click();
-    await expect(guest.getByRole("heading", { name: "Create or join a household" })).toBeVisible();
+    await expect(guest.getByRole("heading", { name: "Start with a household" })).toBeVisible();
     await createRecipeCollection(guest, "Guest collection");
     await back(guest);
     const shared = guest.getByRole("listitem").filter({ hasText: "Family" });
@@ -150,10 +150,10 @@ test("opens the overview with multiple collections and marks a collection shared
 });
 
 const createHousehold = async (page: Page, name = "Home") => {
-  await page.getByRole("button", { name: "New household" }).click();
-  const dialog = page.locator('wa-dialog[label="New household"]');
+  await page.getByRole("button", { name: "Create household" }).click();
+  const dialog = page.locator('wa-dialog[label="Create household"]');
   await dialog.getByRole("textbox", { name: "Household" }).fill(name);
-  await dialog.getByRole("button", { name: "New household" }).click();
+  await dialog.getByRole("button", { name: "Create household" }).click();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 };
 
