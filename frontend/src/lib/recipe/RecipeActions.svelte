@@ -43,9 +43,7 @@
 
   const editable = $derived(recipe.editable || Boolean(recipe.ownerId));
   const owners = $derived(collections.filter((item) => item.kind === "household"));
-  const transferTargets = $derived(
-    owners.filter((item) => item.householdId !== recipe.ownerId),
-  );
+  const transferTargets = $derived(owners.filter((item) => item.householdId !== recipe.ownerId));
   const collectionForHousehold = (householdId: string) =>
     owners.find((item) => item.householdId === householdId)?.id;
   const label = (item: RecipeCollection) =>
@@ -58,8 +56,7 @@
   let copyId = "";
   const referenceTargets = $derived(
     collections.filter(
-      (item) =>
-        item.id !== current && !(recipe.ownerId && item.householdId === recipe.ownerId),
+      (item) => item.id !== current && !(recipe.ownerId && item.householdId === recipe.ownerId),
     ),
   );
   const targets = $derived(
