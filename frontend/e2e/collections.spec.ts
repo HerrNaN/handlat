@@ -46,8 +46,14 @@ test("starts without a household and lets the last member delete an empty one", 
   await expect(setupButtons.nth(1)).toHaveText("Create collection");
   await expect(setupButtons.nth(1)).toHaveAttribute("variant", "brand");
   await expect(setupButtons.nth(1)).toHaveAttribute("appearance", "plain");
-  await expect(page.getByText(/Every household comes with a household collection/)).toBeVisible();
+  await expect(
+    page.getByText(/It comes with a household collection that always includes its recipes/),
+  ).toBeVisible();
   await expect(page.getByText(/Collections let you group and share recipes/)).toBeVisible();
+  await expect(page.locator("section .intro strong")).toHaveText([
+    "household collection",
+    "Collections",
+  ]);
   await expect(page.getByText("or", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Join with an invitation link" })).toHaveCount(0);
   await createHousehold(page);
