@@ -279,3 +279,67 @@ func TestLeaveDefaultHousehold(t *testing.T) {
 		`"ownerId":"3"`,
 	)
 }
+
+func TestRecipeOwnership(t *testing.T) {
+	ctx := t.Context()
+	conn, err := database.Open(ctx, filepath.Join(t.TempDir(), "ownership.sqlite"))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, conn.Close()) })
+	require.NoError(t, migrations.Up(conn))
+
+	owner := createSession(t, conn, "owner")
+	authentication, err := auth.New(conn, "localhost", "http://localhost", slog.Default())
+	require.NoError(t, err)
+
+	mux := http.NewServeMux()
+	recipe.New(conn, slog.Default()).Register(mux, authentication.RequireSession)
+	request := requests(t, mux)
+
+	request(owner, http.MethodPost, "/recipes/enable", "", http.StatusNoContent)
+	request(
+		owner,
+		http.MethodPost,
+		"/recipe-collections",
+		`{"name":"Home","household":true}`,
+		http.StatusCreated,
+	)
+
+	const (
+		id   = "68a96b78-b9c6-4fee-a942-8f5184d78b50"
+		body = `{"id":"` + id + `","name":"Soup","portions":2,"ingredients":[{"name":"Onions"}]}`
+	)
+
+	_, err = conn.ExecContext(ctx, `
+		CREATE TEMP TRIGGER fail_ownership BEFORE INSERT ON recipe_ownership
+		BEGIN SELECT RAISE(ABORT, 'ownership failed'); END;
+	`)
+	require.NoError(t, err)
+	request(owner, http.MethodPost, "/recipes", body, http.StatusInternalServerError)
+
+	var count int
+	require.NoError(t, conn.QueryRowContext(ctx, "SELECT count(*) FROM recipes").Scan(&count))
+	require.Zero(t, count)
+
+	_, err = conn.ExecContext(ctx, "DROP TRIGGER fail_ownership")
+	require.NoError(t, err)
+	request(owner, http.MethodPost, "/recipes", body, http.StatusCreated)
+	request(owner, http.MethodPost, "/recipes", body, http.StatusCreated)
+	require.NoError(
+		t,
+		conn.QueryRowContext(ctx, "SELECT count(*) FROM recipe_ownership WHERE recipe_id = ?", id).
+			Scan(&count),
+	)
+	require.Equal(t, 1, count)
+
+	_, err = conn.ExecContext(ctx, "INSERT INTO recipe_ownership SELECT * FROM recipe_ownership")
+	require.ErrorContains(t, err, "UNIQUE constraint failed")
+	_, err = conn.ExecContext(ctx, "DELETE FROM households")
+	require.ErrorContains(t, err, "FOREIGN KEY constraint failed")
+
+	request(owner, http.MethodDelete, "/recipes/"+id, "", http.StatusNoContent)
+	require.NoError(
+		t,
+		conn.QueryRowContext(ctx, "SELECT count(*) FROM recipe_ownership").Scan(&count),
+	)
+	require.Zero(t, count)
+}

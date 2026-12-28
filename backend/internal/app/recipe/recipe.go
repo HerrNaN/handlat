@@ -305,12 +305,20 @@ func (h *Handler) store(
 
 		householdID = household.HouseholdID
 
-		rows, err := insertRecipe(ctx, q, value, householdID)
+		rows, err := insertRecipe(ctx, q, value)
 		if err != nil {
 			return recipe{}, err
 		}
 
 		writeIngredients = rows != 0
+		if writeIngredients {
+			if err := q.CreateRecipeOwnership(ctx, db.CreateRecipeOwnershipParams{
+				RecipeID: value.ID, HouseholdID: householdID,
+			}); err != nil {
+				return recipe{}, err
+			}
+		}
+
 		if writeIngredients && value.RecipeCollectionID != "" {
 			if err := changeReference(
 				ctx,

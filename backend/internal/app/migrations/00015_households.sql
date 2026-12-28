@@ -22,9 +22,6 @@ CREATE TABLE recipe_collection_members (
 );
 CREATE INDEX recipe_collection_members_user ON recipe_collection_members(user_id, recipe_collection_id);
 
-ALTER TABLE recipe_ingredients RENAME TO old_ingredients;
-ALTER TABLE recipes RENAME TO old_recipes;
-
 CREATE TABLE households (
     id INTEGER PRIMARY KEY,
     internal_collection_id INTEGER NOT NULL UNIQUE REFERENCES recipe_collections(id) ON DELETE CASCADE
@@ -46,26 +43,11 @@ UNION
 SELECT h.internal_collection_id AS recipe_collection_id, hm.user_id
 FROM households h JOIN household_members hm ON hm.household_id = h.id;
 
-CREATE TABLE recipes (
-    id TEXT PRIMARY KEY NOT NULL,
-    household_id INTEGER NOT NULL REFERENCES households(id) ON DELETE RESTRICT,
-    name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 200),
-    portions INTEGER NOT NULL CHECK (portions BETWEEN 1 AND 9007199254740991),
-    source TEXT
+CREATE TABLE recipe_ownership (
+    recipe_id TEXT PRIMARY KEY NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+    household_id INTEGER NOT NULL REFERENCES households(id) ON DELETE RESTRICT
 );
-
-CREATE INDEX recipes_household ON recipes(household_id, name, id);
-
-CREATE TABLE recipe_ingredients (
-    recipe_id TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
-    position INTEGER NOT NULL CHECK (typeof(position) = 'integer' AND position >= 0),
-    name TEXT NOT NULL CHECK (name <> ''),
-    amount TEXT,
-    unit TEXT CONSTRAINT recipe_ingredient_supported_unit CHECK (
-        unit IN ('st', 'pkt', 'kg', 'g', 'l', 'dl', 'cl', 'ml', 'msk', 'tsk', 'krm')
-    ),
-    PRIMARY KEY (recipe_id, position)
-);
+CREATE INDEX recipe_ownership_household ON recipe_ownership(household_id, recipe_id);
 
 CREATE TABLE recipe_collection_references (
     recipe_collection_id INTEGER NOT NULL REFERENCES recipe_collections(id) ON DELETE CASCADE,
@@ -86,15 +68,13 @@ DROP TABLE cookbook_members;
 INSERT INTO household_defaults (user_id, household_id)
 SELECT user_id, min(household_id) FROM household_members GROUP BY user_id HAVING count(*) = 1;
 
-INSERT INTO recipes (id, household_id, name, portions, source)
-SELECT r.id, h.id, r.name, r.portions, r.source
-FROM old_recipes r LEFT JOIN households h ON h.internal_collection_id = r.collection_id;
+-- A missing household must fail the migration before the original link is removed.
+INSERT INTO recipe_ownership (recipe_id, household_id)
+SELECT r.id, h.id FROM recipes r
+LEFT JOIN households h ON h.internal_collection_id = r.collection_id;
 
-INSERT INTO recipe_ingredients (recipe_id, position, name, amount, unit)
-SELECT recipe_id, position, name, amount, unit FROM old_ingredients;
-
-DROP TABLE old_ingredients;
-DROP TABLE old_recipes;
+DROP INDEX recipes_collection;
+ALTER TABLE recipes DROP COLUMN collection_id;
 
 -- +goose Down
 -- Cookbooks cannot represent saved references or separate collection access.
@@ -126,38 +106,15 @@ INSERT INTO cookbook_members (cookbook_id, user_id)
 SELECT h.internal_collection_id, m.user_id
 FROM households h JOIN household_members m ON m.household_id = h.id;
 
-ALTER TABLE recipe_ingredients RENAME TO old_ingredients;
-ALTER TABLE recipes RENAME TO old_recipes;
-
-CREATE TABLE recipes (
-    id TEXT PRIMARY KEY NOT NULL,
-    collection_id INTEGER NOT NULL REFERENCES recipe_collections(id) ON DELETE CASCADE,
-    name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 200),
-    portions INTEGER NOT NULL CHECK (portions BETWEEN 1 AND 9007199254740991),
-    source TEXT
+ALTER TABLE recipes ADD COLUMN collection_id INTEGER REFERENCES recipe_collections(id) ON DELETE CASCADE;
+UPDATE recipes SET collection_id = (
+    SELECT h.internal_collection_id FROM recipe_ownership o
+    JOIN households h ON h.id = o.household_id
+    WHERE o.recipe_id = recipes.id
 );
-
+ALTER TABLE recipes ALTER COLUMN collection_id SET NOT NULL;
 CREATE INDEX recipes_collection ON recipes(collection_id, name, id);
 
-CREATE TABLE recipe_ingredients (
-    recipe_id TEXT NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
-    position INTEGER NOT NULL CHECK (typeof(position) = 'integer' AND position >= 0),
-    name TEXT NOT NULL CHECK (name <> ''),
-    amount TEXT,
-    unit TEXT CONSTRAINT recipe_ingredient_supported_unit CHECK (
-        unit IN ('st', 'pkt', 'kg', 'g', 'l', 'dl', 'cl', 'ml', 'msk', 'tsk', 'krm')
-    ),
-    PRIMARY KEY (recipe_id, position)
-);
-
-INSERT INTO recipes (id, collection_id, name, portions, source)
-SELECT r.id, h.internal_collection_id, r.name, r.portions, r.source
-FROM old_recipes r JOIN households h ON h.id = r.household_id;
-
-INSERT INTO recipe_ingredients (recipe_id, position, name, amount, unit)
-SELECT recipe_id, position, name, amount, unit FROM old_ingredients;
-
-DROP TABLE old_ingredients;
-DROP TABLE old_recipes;
+DROP TABLE recipe_ownership;
 DROP TABLE household_members;
 DROP TABLE households;

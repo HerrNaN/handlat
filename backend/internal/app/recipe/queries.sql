@@ -68,7 +68,7 @@ ON CONFLICT(user_id) DO UPDATE SET household_id = excluded.household_id;
 
 -- name: CollectionAfterDeparture :one
 SELECT CAST(EXISTS (SELECT 1 FROM collection_members WHERE recipe_collection_id = @id) AS INTEGER) AS has_members,
-       CAST(EXISTS (SELECT 1 FROM recipes r JOIN households h ON h.id = r.household_id
+       CAST(EXISTS (SELECT 1 FROM recipe_ownership o JOIN households h ON h.id = o.household_id
                     WHERE h.internal_collection_id = @id) AS INTEGER) AS owns_recipes;
 
 -- name: DeleteEmptyRecipeCollection :exec
@@ -80,27 +80,29 @@ INSERT INTO recipe_collection_references (recipe_collection_id, recipe_id) VALUE
 ON CONFLICT DO NOTHING;
 
 -- name: ListRecipes :many
-SELECT r.id, r.name, r.household_id,
+SELECT r.id, r.name, o.household_id,
     CAST(NOT EXISTS (
         SELECT 1 FROM households h
-        WHERE h.internal_collection_id = @recipe_collection_id AND h.id = r.household_id
+        WHERE h.internal_collection_id = @recipe_collection_id AND h.id = o.household_id
     ) AS INTEGER) AS referenced,
     CAST(EXISTS(SELECT 1 FROM household_members hm
-        WHERE hm.household_id = r.household_id AND hm.user_id = @user_id) AS INTEGER) AS editable
-FROM recipes r WHERE r.household_id = (
+        WHERE hm.household_id = o.household_id AND hm.user_id = @user_id) AS INTEGER) AS editable
+FROM recipe_ownership o JOIN recipes r ON r.id = o.recipe_id
+WHERE o.household_id = (
     SELECT h.id FROM households h WHERE h.internal_collection_id = @recipe_collection_id
-) OR r.id IN (
+) OR o.recipe_id IN (
     SELECT recipe_id FROM recipe_collection_references WHERE recipe_collection_id = @recipe_collection_id
 )
 ORDER BY r.name COLLATE NOCASE, r.id;
 
 -- name: ListAccessibleRecipes :many
 SELECT r.id, r.name FROM recipes r
-WHERE r.household_id IN (
-    SELECT h.id FROM households h
+WHERE r.id IN (
+    SELECT o.recipe_id FROM recipe_ownership o
+    JOIN households h ON h.id = o.household_id
     JOIN collection_members cm ON cm.recipe_collection_id = h.internal_collection_id
     WHERE cm.user_id = @user_id
-) OR r.id IN (
+    UNION ALL
     SELECT ref.recipe_id FROM recipe_collection_references ref
     JOIN collection_members cm ON cm.recipe_collection_id = ref.recipe_collection_id
     WHERE cm.user_id = @user_id
@@ -108,25 +110,29 @@ WHERE r.household_id IN (
 ORDER BY r.name COLLATE NOCASE, r.id;
 
 -- name: GetRecipe :many
-SELECT r.id, r.household_id, r.name, r.portions, r.source, i.name AS ingredient_name, i.amount, i.unit,
+SELECT r.id, o.household_id, r.name, r.portions, r.source, i.name AS ingredient_name, i.amount, i.unit,
     CAST(EXISTS(SELECT 1 FROM household_members hm
-        WHERE hm.household_id = r.household_id AND hm.user_id = @user_id) AS INTEGER) AS editable
+        WHERE hm.household_id = o.household_id AND hm.user_id = @user_id) AS INTEGER) AS editable
 FROM recipes r
+JOIN recipe_ownership o ON o.recipe_id = r.id
 LEFT JOIN recipe_ingredients i ON i.recipe_id = r.id
 WHERE r.id = @id
 ORDER BY i.position;
 
 -- name: CreateRecipe :execrows
-INSERT INTO recipes (id, household_id, name, portions, source)
-VALUES (@id, @household_id, @name, @portions, sqlc.narg(source))
+INSERT INTO recipes (id, name, portions, source)
+VALUES (@id, @name, @portions, sqlc.narg(source))
 ON CONFLICT (id) DO NOTHING;
+
+-- name: CreateRecipeOwnership :exec
+INSERT INTO recipe_ownership (recipe_id, household_id) VALUES (@recipe_id, @household_id);
 
 -- name: UpdateRecipe :execrows
 UPDATE recipes SET name = @name, portions = @portions,
     source = NULLIF(COALESCE(sqlc.narg(source), source), '')
-WHERE recipes.id = @id AND household_id IN (
-    SELECT hm.household_id FROM household_members hm
-    WHERE hm.user_id = @user_id
+WHERE recipes.id = @id AND EXISTS (
+    SELECT 1 FROM recipe_ownership o JOIN household_members hm ON hm.household_id = o.household_id
+    WHERE o.recipe_id = recipes.id AND hm.user_id = @user_id
 );
 
 -- name: AddRecipeIngredient :exec
@@ -137,9 +143,9 @@ VALUES (@recipe_id, @position, @name, @amount, @unit);
 DELETE FROM recipe_ingredients WHERE recipe_id = @recipe_id;
 
 -- name: DeleteRecipe :execrows
-DELETE FROM recipes WHERE recipes.id = @id AND household_id IN (
-    SELECT hm.household_id FROM household_members hm
-    WHERE hm.user_id = @user_id
+DELETE FROM recipes WHERE recipes.id = @id AND EXISTS (
+    SELECT 1 FROM recipe_ownership o JOIN household_members hm ON hm.household_id = o.household_id
+    WHERE o.recipe_id = recipes.id AND hm.user_id = @user_id
 );
 
 -- name: CreateRecipeCollectionInvitation :execrows
@@ -161,7 +167,7 @@ DELETE FROM recipe_collection_invitations WHERE token_hash = @token_hash AND exp
 RETURNING recipe_collection_id;
 
 -- name: RecipeHousehold :one
-SELECT household_id FROM recipes WHERE id = @id;
+SELECT household_id FROM recipe_ownership WHERE recipe_id = @id;
 
 -- name: InternalCollectionForHousehold :one
 SELECT internal_collection_id FROM households WHERE id = @id;
@@ -171,17 +177,19 @@ DELETE FROM recipe_collection_references
 WHERE recipe_collection_id = @recipe_collection_id AND recipe_id = @recipe_id;
 
 -- name: TransferRecipe :execrows
-UPDATE recipes SET household_id = @household_id
-WHERE recipes.id = @recipe_id
-AND recipes.household_id <> @household_id
-AND recipes.household_id IN (SELECT m.household_id FROM household_members m WHERE m.user_id = @user_id)
+UPDATE recipe_ownership SET household_id = @household_id
+WHERE recipe_id = @recipe_id
+AND recipe_ownership.household_id <> @household_id
+AND recipe_ownership.household_id IN (SELECT m.household_id FROM household_members m WHERE m.user_id = @user_id)
 AND EXISTS (
     SELECT 1 FROM household_members m WHERE m.household_id = @household_id AND m.user_id = @user_id
 );
 
 -- name: CopyRecipe :execrows
-INSERT INTO recipes (id, household_id, name, portions, source)
-SELECT @new_id, @household_id, r.name, r.portions, r.source FROM recipes r WHERE r.id = @original_id
+INSERT INTO recipes (id, name, portions, source)
+SELECT @new_id, r.name, r.portions, r.source
+FROM recipes r JOIN recipe_ownership o ON o.recipe_id = r.id
+WHERE r.id = @original_id
 ON CONFLICT (id) DO NOTHING;
 
 -- name: CopyIngredients :exec

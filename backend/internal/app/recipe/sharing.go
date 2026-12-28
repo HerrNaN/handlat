@@ -11,20 +11,19 @@ import (
 )
 
 // Copy the stored values directly so scaling or formatting in the reader cannot change them.
-func insertRecipe(ctx context.Context, q *db.Queries, value recipe, householdID int64) (int64, error) {
+func insertRecipe(ctx context.Context, q *db.Queries, value recipe) (int64, error) {
 	if value.CopyFrom == "" {
 		return q.CreateRecipe(ctx, db.CreateRecipeParams{
-			ID:          value.ID,
-			HouseholdID: householdID,
-			Name:        value.Name,
-			Portions:    value.Portions,
-			Source:      value.Source,
+			ID:       value.ID,
+			Name:     value.Name,
+			Portions: value.Portions,
+			Source:   value.Source,
 		})
 	}
 
 	rows, err := q.CopyRecipe(
 		ctx,
-		db.CopyRecipeParams{NewID: value.ID, OriginalID: value.CopyFrom, HouseholdID: householdID},
+		db.CopyRecipeParams{NewID: value.ID, OriginalID: value.CopyFrom},
 	)
 	if err != nil || rows == 0 {
 		return rows, err
@@ -159,6 +158,7 @@ func changeReference(
 	if err == nil && destinationHouseholdID == householdID {
 		return nil
 	}
+
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
