@@ -193,11 +193,14 @@
       <wa-button onclick={() => overview.refetch()}>{$messages.common.tryAgain}</wa-button>
     {:else}
       {#if !owners.length}
-        <EmptyState
-          icon="house"
-          heading={$messages.collections.setup}
-          description={$messages.collections.setupInfo}
-        >
+        <EmptyState icon="house" heading={$messages.collections.setup}>
+          <div class="intro">
+            <p>{$messages.collections.setupHouseholdInfo.before}<strong
+                >{$messages.collections.setupHouseholdInfo.term}</strong
+              >{$messages.collections.setupHouseholdInfo.after}</p>
+            <p><strong>{$messages.collections.setupCollectionInfo.term}</strong>{$messages
+                .collections.setupCollectionInfo.after}</p>
+          </div>
           <div class="setup">
             <wa-button variant="brand" onclick={() => openCreation(true)}
               >{$messages.collections.newHousehold}</wa-button
@@ -397,6 +400,19 @@
 </wa-dialog>
 
 <style>
+  .intro {
+    display: grid;
+    gap: var(--wa-space-s);
+    margin-block: var(--wa-space-s) var(--wa-space-l);
+  }
+
+  .intro p {
+    margin: 0;
+    color: var(--wa-color-text-quiet);
+    line-height: var(--wa-line-height-normal);
+    text-wrap: pretty;
+  }
+
   .setup {
     display: flex;
     flex-direction: column;

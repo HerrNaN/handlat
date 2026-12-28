@@ -27,7 +27,16 @@ export const en = {
   collections: {
     setup: "Start with a household",
     setupInfo:
-      "A household is the people you share and edit recipes with. Every household comes with a household collection that always includes the recipes it owns. Collections let you group and share recipes, including your household’s recipes and recipes saved from elsewhere.",
+      "A household is the people you share and edit recipes with. It comes with a household collection that always includes its recipes. Collections let you group and share recipes, including ones saved from elsewhere.",
+    setupHouseholdInfo: {
+      before: "A household is the people you share and edit recipes with. It comes with a ",
+      term: "household collection",
+      after: " that always includes its recipes.",
+    },
+    setupCollectionInfo: {
+      term: "Collections",
+      after: " let you group and share recipes, including ones saved from elsewhere.",
+    },
     join: "Join a household",
     invitation: "Invitation link",
     preview: "View invitation",
