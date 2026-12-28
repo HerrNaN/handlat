@@ -330,7 +330,11 @@
 >
   <form id="create-collection" onsubmit={submit}>
     <p>
-      {household ? $messages.collections.householdAccess : $messages.collections.collectionAccess}
+      {household && !renaming
+        ? $messages.collections.newHouseholdInfo
+        : household
+          ? $messages.collections.householdAccess
+          : $messages.collections.collectionAccess}
     </p>
     <wa-input
       bind:this={nameInput}
