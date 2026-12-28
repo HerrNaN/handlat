@@ -182,9 +182,11 @@
         <EmptyState icon="kitchen-set" heading={$messages.collections.setupTitle}>
           <div class="setup">
             <div class="choice">
-              <p>{$messages.collections.setupHouseholdInfo.before}<strong
+              <p>
+                {$messages.collections.setupHouseholdInfo.before}<strong
                   >{$messages.collections.setupHouseholdInfo.term}</strong
-                >{$messages.collections.setupHouseholdInfo.after}</p>
+                >{$messages.collections.setupHouseholdInfo.after}
+              </p>
               <wa-button variant="brand" onclick={() => openCreation("household")}>
                 <wa-icon slot="start" name="house" aria-hidden="true"></wa-icon>
                 {$messages.collections.createHousehold}
@@ -192,9 +194,11 @@
             </div>
             <p class="or">{$messages.common.or}</p>
             <div class="choice">
-              <p>{$messages.collections.setupCollectionInfo.before}<strong
+              <p>
+                {$messages.collections.setupCollectionInfo.before}<strong
                   >{$messages.collections.setupCollectionInfo.term}</strong
-                >{$messages.collections.setupCollectionInfo.after}</p>
+                >{$messages.collections.setupCollectionInfo.after}
+              </p>
               <wa-button
                 variant="brand"
                 appearance="plain"
