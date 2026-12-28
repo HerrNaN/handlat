@@ -24,7 +24,7 @@ export const sv: Messages = {
     dismiss: "Stäng installationsmeddelandet",
   },
   collections: {
-    setup: "Börja med ett hushåll",
+    setup: "Skapa ditt första hushåll",
     setupInfo:
       "Ett hushåll är personerna som du delar och redigerar recept med. Ett hushåll får en hushållssamling som alltid innehåller dess recept. Om du bara vill gruppera och dela andra människors recept kan du börja med en samling.",
     setupHouseholdInfo: {
