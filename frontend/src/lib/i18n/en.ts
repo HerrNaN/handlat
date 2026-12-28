@@ -38,10 +38,10 @@ export const en = {
     destination: "Save to",
     ownerOnly: "Owner’s recipes only",
     householdName: (name: string) => `${name} (household)`,
-    setup: "Start with a household",
+    setup: "Create your first household",
     setupInfo:
       "A household is the people you share and edit recipes with. It comes with a household collection that always includes its recipes. If you just want to group and share other people’s recipes, start with a collection.",
-    setupTitle: "Start with a household or a collection",
+    setupTitle: "Create your first household",
     setupHouseholdInfo: {
       before: "A household is the people you share and edit recipes with. It comes with a ",
       term: "household collection",

@@ -37,10 +37,10 @@ export const sv: Messages = {
     destination: "Spara i",
     ownerOnly: "Bara i ägarens recept",
     householdName: (name: string) => `${name} (hushåll)`,
-    setup: "Börja med ett hushåll",
+    setup: "Skapa ditt första hushåll",
     setupInfo:
       "Ett hushåll är personerna som du delar och redigerar recept med. Ett hushåll får en hushållssamling som alltid innehåller dess recept. Om du bara vill gruppera och dela andra människors recept kan du börja med en samling.",
-    setupTitle: "Börja med ett hushåll eller en samling",
+    setupTitle: "Skapa ditt första hushåll",
     setupHouseholdInfo: {
       before: "Ett hushåll är personerna som du delar och redigerar recept med. Det får en ",
       term: "hushållssamling",
