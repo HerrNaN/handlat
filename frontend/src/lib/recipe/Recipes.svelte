@@ -20,6 +20,9 @@
   const collection = createQuery(() => recipeCollectionQuery($session?.id, recipeCollectionId));
   const overview = createQuery(() => recipeCollectionsQuery($session?.id));
   const canCreate = $derived(overview.data?.some((item) => item.kind === "household"));
+  const householdCollection = $derived(
+    overview.data?.find((item) => item.id === recipeCollectionId)?.kind === "household",
+  );
   const recipes = $derived(collection.data?.recipes ?? []);
   const title = $derived(collection.data?.name ?? $messages.nav.recipes);
 </script>
@@ -50,7 +53,11 @@
       <EmptyState
         icon="kitchen-set"
         heading={$messages.recipes.emptyTitle}
-        description={canCreate ? $messages.recipes.empty : $messages.collections.setupInfo}
+        description={canCreate
+          ? householdCollection
+            ? $messages.recipes.householdEmpty(title)
+            : $messages.recipes.empty
+          : $messages.collections.setupInfo}
       >
         {#if !canCreate}
           <wa-button href={p("/recipes")}>{$messages.collections.setup}</wa-button>
