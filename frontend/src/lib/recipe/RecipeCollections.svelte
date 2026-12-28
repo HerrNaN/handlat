@@ -198,8 +198,9 @@
             <p>{$messages.collections.setupHouseholdInfo.before}<strong
                 >{$messages.collections.setupHouseholdInfo.term}</strong
               >{$messages.collections.setupHouseholdInfo.after}</p>
-            <p><strong>{$messages.collections.setupCollectionInfo.term}</strong>{$messages
-                .collections.setupCollectionInfo.after}</p>
+            <p>{$messages.collections.setupCollectionInfo.before}<strong
+                >{$messages.collections.setupCollectionInfo.term}</strong
+              >{$messages.collections.setupCollectionInfo.after}</p>
           </div>
           <div class="setup">
             <wa-button variant="brand" onclick={() => openCreation(true)}
