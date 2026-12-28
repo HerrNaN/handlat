@@ -195,12 +195,16 @@
       {#if !owners.length}
         <EmptyState icon="house" heading={$messages.collections.setup}>
           <div class="intro">
-            <p>{$messages.collections.setupHouseholdInfo.before}<strong
+            <p>
+              {$messages.collections.setupHouseholdInfo.before}<strong
                 >{$messages.collections.setupHouseholdInfo.term}</strong
-              >{$messages.collections.setupHouseholdInfo.after}</p>
-            <p>{$messages.collections.setupCollectionInfo.before}<strong
+              >{$messages.collections.setupHouseholdInfo.after}
+            </p>
+            <p>
+              {$messages.collections.setupCollectionInfo.before}<strong
                 >{$messages.collections.setupCollectionInfo.term}</strong
-              >{$messages.collections.setupCollectionInfo.after}</p>
+              >{$messages.collections.setupCollectionInfo.after}
+            </p>
           </div>
           <div class="setup">
             <wa-button variant="brand" onclick={() => openCreation(true)}
