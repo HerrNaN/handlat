@@ -121,6 +121,7 @@ test.describe("with Recipes enabled", () => {
     expect(
       await postFixture(page, "/api/recipe-collections", { name: "Home", household: true }),
     ).toBe(201);
+    expect(await postFixture(page, "/api/recipe-collections", { name: "Friends" })).toBe(201);
     await page.goto("/recipes");
     const add = page.getByRole("button", { name: "New recipe" });
     const timeOrigin = await page.evaluate(() => performance.timeOrigin);

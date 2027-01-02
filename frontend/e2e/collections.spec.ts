@@ -181,6 +181,11 @@ test("opens the overview with multiple collections and marks a collection shared
     await expect(guest.getByRole("heading", { name: "Recipes" })).toBeVisible();
     await guest.goto(recipeUrl);
     await expect(guest.getByRole("heading", { name: "Tomato soup" })).toBeVisible();
+    await expect(guest.getByRole("button", { name: "Actions for Tomato soup" })).toBeVisible();
+    await back(guest);
+    await expect(guest).toHaveURL(/\/recipes$/);
+
+    await guest.goto(recipeUrl);
     await guest.getByRole("button", { name: "Actions for Tomato soup" }).click();
     await expect(guest.getByRole("menuitem", { name: "Save a copy" })).toHaveCount(0);
     await guest.getByRole("menuitem", { name: "Save a reference" }).click();

@@ -28,7 +28,9 @@
     enabled: !isNew,
   }));
   const ownerCollection = $derived(
-    overview.data?.find((item) => item.householdId === detail.data?.ownerId),
+    detail.data?.ownerId
+      ? households.find((item) => item.householdId === detail.data?.ownerId)
+      : undefined,
   );
 
   const back = (replace = false) => {
