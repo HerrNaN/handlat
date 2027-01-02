@@ -32,9 +32,9 @@ func TestManageRecipe(t *testing.T) {
 	request := requests(t, mux)
 	_, err = conn.ExecContext(ctx, `
  UPDATE users SET recipes_enabled=1;
- INSERT INTO recipe_collections(id,name) VALUES (1,'Solo'),(2,'Guest'),(10,'Home'),(11,'Friends'),(12,'Other');
- INSERT INTO households(id,internal_collection_id) VALUES (1,1),(2,2),(10,10),(12,12);
- INSERT INTO household_members VALUES (1,?1),(2,?2),(10,?1),(10,?2),(12,?3);
+ INSERT INTO recipe_collections(id,name) VALUES (1,'Solo'),(2,'Guest'),(10,'Home'),(11,'Friends'),(12,'Other'),(20,'Old');
+ INSERT INTO households(id,internal_collection_id) VALUES (1,1),(2,2),(10,10),(12,12),(13,20);
+ INSERT INTO household_members VALUES (1,?1),(2,?2),(10,?1),(10,?2),(12,?3),(13,?1);
  INSERT INTO recipe_collection_members VALUES (11,?2),(11,?3);
  INSERT INTO household_defaults(user_id,household_id) VALUES (?1,1),(?2,2),(?3,12);
  `, []byte("owner"), []byte("guest"), []byte("outsider"))
@@ -88,6 +88,19 @@ func TestManageRecipe(t *testing.T) {
 	request(owner, http.MethodPut, path+"/owner/1", "", http.StatusNotFound)
 	request(owner, http.MethodPut, path+"/owner/11", "", http.StatusNotFound)
 	request(owner, http.MethodPut, path+"/owner/12", "", http.StatusNotFound)
+
+	// A pending transfer must not target a replacement household after deletion.
+	request(owner, http.MethodDelete, "/recipe-collections/20", "", http.StatusNoContent)
+	request(
+		owner,
+		http.MethodPost,
+		"/recipe-collections",
+		`{"household":true,"name":"New"}`,
+		http.StatusCreated,
+	)
+	request(owner, http.MethodPut, path+"/owner/13", "", http.StatusNotFound)
+	require.Contains(t, request(owner, http.MethodGet, path, "", http.StatusOK), `"ownerId":"1"`)
+
 	request(owner, http.MethodPut, path+"/owner/10", "", http.StatusNoContent)
 	request(guest, http.MethodPut, path+"/owner/12", "", http.StatusNotFound)
 
