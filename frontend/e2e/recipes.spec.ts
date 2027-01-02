@@ -199,7 +199,7 @@ test.describe("with Recipes enabled", () => {
     page,
   }) => {
     await openHousehold(page);
-    await expect(page.getByText(/Save your first recipe/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "No recipes yet" })).toBeVisible();
     await page.getByRole("button", { name: "New recipe" }).click();
     await page.getByRole("textbox", { name: "Recipe name" }).fill("Tomato sauce");
     await page.getByRole("button", { name: "Add source" }).click();
@@ -695,7 +695,7 @@ test.describe("with Recipes enabled", () => {
     await deleteAction.click();
     await expect(confirm).toContainText("Tomato sauce");
     await confirm.getByRole("button", { name: "Delete recipe" }).click();
-    await expect(page.getByText(/Save your first recipe/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "No recipes yet" })).toBeVisible();
     await expect(page).toHaveURL(/\/recipes\/collections\/\d+$/);
   });
 
