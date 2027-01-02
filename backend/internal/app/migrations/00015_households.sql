@@ -14,7 +14,7 @@ WHERE name IS NULL;
 
 -- 2. Turn cookbooks into households
 CREATE TABLE households (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     internal_collection_id INTEGER NOT NULL UNIQUE REFERENCES recipe_collections(id) ON DELETE CASCADE
 );
 CREATE TABLE household_members (
