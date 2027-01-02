@@ -9,6 +9,23 @@ import (
 	"context"
 )
 
+const consumeRecoveryCode = `-- name: ConsumeRecoveryCode :execrows
+DELETE FROM recovery_codes WHERE user_id = ?1 AND verifier = ?2
+`
+
+type ConsumeRecoveryCodeParams struct {
+	UserID   []byte
+	Verifier []byte
+}
+
+func (q *Queries) ConsumeRecoveryCode(ctx context.Context, arg ConsumeRecoveryCodeParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, consumeRecoveryCode, arg.UserID, arg.Verifier)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteSession = `-- name: DeleteSession :exec
 DELETE FROM sessions WHERE token_hash = ?1
 `
@@ -16,6 +33,25 @@ DELETE FROM sessions WHERE token_hash = ?1
 func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) error {
 	_, err := q.db.ExecContext(ctx, deleteSession, tokenHash)
 	return err
+}
+
+const getRecoveryAccount = `-- name: GetRecoveryAccount :one
+SELECT users.id, users.name, users.recipes_enabled FROM recovery_codes
+JOIN users ON users.id = recovery_codes.user_id
+WHERE recovery_codes.verifier = ?1
+`
+
+type GetRecoveryAccountRow struct {
+	ID             []byte
+	Name           string
+	RecipesEnabled int64
+}
+
+func (q *Queries) GetRecoveryAccount(ctx context.Context, verifier []byte) (GetRecoveryAccountRow, error) {
+	row := q.db.QueryRowContext(ctx, getRecoveryAccount, verifier)
+	var i GetRecoveryAccountRow
+	err := row.Scan(&i.ID, &i.Name, &i.RecipesEnabled)
+	return i, err
 }
 
 const getUserByCredential = `-- name: GetUserByCredential :one
@@ -63,6 +99,17 @@ func (q *Queries) GetUserBySession(ctx context.Context, tokenHash []byte) (GetUs
 	return i, err
 }
 
+const hasRecoveryCode = `-- name: HasRecoveryCode :one
+SELECT EXISTS(SELECT 1 FROM recovery_codes WHERE user_id = ?1)
+`
+
+func (q *Queries) HasRecoveryCode(ctx context.Context, userID []byte) (bool, error) {
+	row := q.db.QueryRowContext(ctx, hasRecoveryCode, userID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const insertCredential = `-- name: InsertCredential :exec
 INSERT INTO credentials (id, user_id, data)
 VALUES (?1, ?2, ?3)
@@ -92,6 +139,28 @@ type InsertLoginAttemptParams struct {
 
 func (q *Queries) InsertLoginAttempt(ctx context.Context, arg InsertLoginAttemptParams) error {
 	_, err := q.db.ExecContext(ctx, insertLoginAttempt, arg.TokenHash, arg.Ceremony, arg.ExpiresAt)
+	return err
+}
+
+const insertRecoveryAttempt = `-- name: InsertRecoveryAttempt :exec
+INSERT INTO recovery_attempts (token_hash, verifier, ceremony, expires_at)
+VALUES (?1, ?2, ?3, ?4)
+`
+
+type InsertRecoveryAttemptParams struct {
+	TokenHash []byte
+	Verifier  []byte
+	Ceremony  string
+	ExpiresAt int64
+}
+
+func (q *Queries) InsertRecoveryAttempt(ctx context.Context, arg InsertRecoveryAttemptParams) error {
+	_, err := q.db.ExecContext(ctx, insertRecoveryAttempt,
+		arg.TokenHash,
+		arg.Verifier,
+		arg.Ceremony,
+		arg.ExpiresAt,
+	)
 	return err
 }
 
@@ -150,6 +219,39 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) error {
 	return err
 }
 
+const listAccountCredentials = `-- name: ListAccountCredentials :many
+SELECT id, created_at FROM credentials WHERE user_id = ?1
+ORDER BY created_at DESC, id
+`
+
+type ListAccountCredentialsRow struct {
+	ID        []byte
+	CreatedAt *int64
+}
+
+func (q *Queries) ListAccountCredentials(ctx context.Context, userID []byte) ([]ListAccountCredentialsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAccountCredentials, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAccountCredentialsRow
+	for rows.Next() {
+		var i ListAccountCredentialsRow
+		if err := rows.Scan(&i.ID, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const popLoginAttempt = `-- name: PopLoginAttempt :one
 DELETE FROM login_attempts
 WHERE token_hash = ?1 AND expires_at > unixepoch()
@@ -161,6 +263,23 @@ func (q *Queries) PopLoginAttempt(ctx context.Context, tokenHash []byte) (string
 	var ceremony string
 	err := row.Scan(&ceremony)
 	return ceremony, err
+}
+
+const popRecoveryAttempt = `-- name: PopRecoveryAttempt :one
+DELETE FROM recovery_attempts WHERE token_hash = ?1 AND expires_at > unixepoch()
+RETURNING verifier, ceremony
+`
+
+type PopRecoveryAttemptRow struct {
+	Verifier []byte
+	Ceremony string
+}
+
+func (q *Queries) PopRecoveryAttempt(ctx context.Context, tokenHash []byte) (PopRecoveryAttemptRow, error) {
+	row := q.db.QueryRowContext(ctx, popRecoveryAttempt, tokenHash)
+	var i PopRecoveryAttemptRow
+	err := row.Scan(&i.Verifier, &i.Ceremony)
+	return i, err
 }
 
 const popRegistrationAttempt = `-- name: PopRegistrationAttempt :one
@@ -180,6 +299,30 @@ func (q *Queries) PopRegistrationAttempt(ctx context.Context, tokenHash []byte) 
 	var i PopRegistrationAttemptRow
 	err := row.Scan(&i.UserID, &i.Name, &i.Ceremony)
 	return i, err
+}
+
+const pruneRecoveryAttempts = `-- name: PruneRecoveryAttempts :exec
+DELETE FROM recovery_attempts WHERE expires_at <= unixepoch()
+`
+
+func (q *Queries) PruneRecoveryAttempts(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, pruneRecoveryAttempts)
+	return err
+}
+
+const replaceRecoveryCode = `-- name: ReplaceRecoveryCode :exec
+INSERT INTO recovery_codes (user_id, verifier) VALUES (?1, ?2)
+ON CONFLICT (user_id) DO UPDATE SET verifier = excluded.verifier
+`
+
+type ReplaceRecoveryCodeParams struct {
+	UserID   []byte
+	Verifier []byte
+}
+
+func (q *Queries) ReplaceRecoveryCode(ctx context.Context, arg ReplaceRecoveryCodeParams) error {
+	_, err := q.db.ExecContext(ctx, replaceRecoveryCode, arg.UserID, arg.Verifier)
+	return err
 }
 
 const updateCredential = `-- name: UpdateCredential :exec

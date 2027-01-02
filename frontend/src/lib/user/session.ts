@@ -10,8 +10,11 @@ export type Account = {
 
 /** `undefined` until the first check settles, then the account or `null`. */
 const current = writable<Account | null | undefined>(undefined);
+const notice = writable<"recovered" | undefined>();
 
 export const session = { subscribe: current.subscribe };
+export const accountNotice = { subscribe: notice.subscribe };
+export const setAccountNotice = (value: "recovered" | undefined) => notice.set(value);
 
 export const markRecipesEnabled = (id: string) => {
   const account = get(current);
@@ -24,6 +27,7 @@ export const markRecipesEnabled = (id: string) => {
 
 export const clearSession = () => {
   queryClient.clear();
+  notice.set(undefined);
   current.set(null);
 };
 

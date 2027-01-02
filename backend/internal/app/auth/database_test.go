@@ -115,7 +115,7 @@ func TestSQLiteQueries(t *testing.T) {
 			db.InsertCredentialParams{ID: []byte("other"), UserID: userID, Data: credential},
 		)
 
-		require.Error(t, err)
+		require.NoError(t, err)
 
 		err = queries.InsertSession(
 			ctx,
