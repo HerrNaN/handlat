@@ -161,6 +161,14 @@
     <h2>{$messages.recipes.ingredients}</h2>
     {@render ingredientList(false)}
     {@render quantityNotes()}
+    {#if recipe.steps.length}
+      <h2>{$messages.recipes.instructions}</h2>
+      <ol>
+        {#each recipe.steps as step (step.id)}
+          <li>{step.text}</li>
+        {/each}
+      </ol>
+    {/if}
   </div>
 </section>
 <footer>
@@ -369,6 +377,17 @@
     gap: var(--wa-space-xs);
   }
 
+  ol {
+    display: grid;
+    gap: var(--wa-space-m);
+    padding-inline-start: var(--wa-space-xl);
+  }
+
+  ol li {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
   ul {
     display: grid;
     grid-template-columns: fit-content(45%) minmax(0, 1fr) var(--ingredient-row-height);
@@ -382,7 +401,7 @@
     grid-template-columns: auto fit-content(45%) minmax(0, 1fr);
   }
 
-  li,
+  ul li,
   .choice {
     display: grid;
     grid-column: 1 / -1;
@@ -394,7 +413,7 @@
     overflow-wrap: anywhere;
   }
 
-  li {
+  ul li {
     border-bottom: 1px solid var(--wa-color-surface-border);
   }
 

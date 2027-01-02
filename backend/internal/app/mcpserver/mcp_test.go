@@ -653,6 +653,18 @@ func TestMCPMembershipAndRecipePermissions(t *testing.T) {
 	f.call(token, "create_recipe", draft, true)
 	f.call(token, "enable_recipes", "{}", false)
 	f.call(token, "create_recipe", draft, false)
+	f.exec("INSERT INTO recipe_steps (recipe_id, id, position, text) VALUES (?, ?, 0, ?)",
+		recipeID, "372b997a-a80e-4235-aedf-fd6b15f0fb99", "Mix the batter.")
+
+	updated := strings.Replace(draft, `"id":`, `"recipeId":`, 1)
+	updated = strings.Replace(updated, `"Cake"`, `"Birthday cake"`, 1)
+	assert.Contains(t, f.call(token, "update_recipe", updated, false), "Birthday cake")
+
+	var instructions string
+
+	require.NoError(t, f.db.QueryRowContext(t.Context(),
+		"SELECT text FROM recipe_steps WHERE recipe_id = ?", recipeID).Scan(&instructions))
+	assert.Equal(t, "Mix the batter.", instructions)
 
 	transfer := `{"listId":"family","recipeId":"` + recipeID + `","portions":1,"requestId":"069f0ad3-493d-4e6b-b5c4-3fe0c2e27e69"}`
 	assert.Contains(
@@ -668,7 +680,9 @@ func TestMCPMembershipAndRecipePermissions(t *testing.T) {
 
 	f.exec("DELETE FROM list_members WHERE list_id = 'family' AND user_id = ?", f.user)
 	f.call(token, "get_shopping_list", `{"listId":"family"}`, true)
-	assert.Contains(t, f.call(token, "get_recipe", `{"recipeId":"`+recipeID+`"}`, false), "Cake")
+	got := f.call(token, "get_recipe", `{"recipeId":"`+recipeID+`"}`, false)
+	assert.Contains(t, got, "Birthday cake")
+	assert.NotContains(t, got, "steps")
 }
 
 func TestMCPRecipeCreationWithMultipleCookbooks(t *testing.T) {
