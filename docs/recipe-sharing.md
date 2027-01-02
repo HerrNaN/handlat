@@ -43,7 +43,7 @@ references without changing ownership. Creating or copying a recipe
 in a collection lets you choose its household and saves a reference there.
 
 - **Transfer ownership.** You must belong to both the current and the new household. Existing references still work.
-- **Save a reference.** Keep a link to the original. Removing it leaves the original intact.
+- **Add to collection.** Save a link to the original. The **Linked recipe** badge identifies these recipes. Removing the link leaves the original intact.
 - **Save a copy.** Choose the household for an independent recipe.
 
 ## Upgrade notes
@@ -56,7 +56,7 @@ Labs databases on schema 14 upgrade automatically. Handlat removes empty,
 unnamed cookbooks with just one member, including their invitations.
 Each remaining cookbook becomes one household with the same members and
 recipes. If you have several households, open the menu next to one on the
-Recipes page and choose **Set as default owner**.
+Recipes page and choose **Set as default household**.
 
 Recipe links still work. Anyone signed in with the link can now read the
 recipe. Old cookbook links do not redirect. Replace `/recipes/cookbooks/{id}`

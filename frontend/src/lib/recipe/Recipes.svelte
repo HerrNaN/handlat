@@ -57,7 +57,7 @@
           ? householdCollection
             ? $messages.recipes.householdEmpty(title)
             : $messages.recipes.empty
-          : $messages.collections.setupInfo}
+          : `${$messages.recipes.emptyWithoutHousehold} ${$messages.collections.setupInfo}`}
       >
         {#if !canCreate}
           <wa-button href={p("/recipes")}>{$messages.collections.setup}</wa-button>

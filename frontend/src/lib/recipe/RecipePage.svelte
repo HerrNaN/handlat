@@ -71,7 +71,7 @@
 <article>
   {#if isNew && (!selectedID || collection) && households.length}
     <RecipeEditor
-      recipeCollectionId={selectedID}
+      collection={selectedID ? collection : undefined}
       owners={collection?.kind === "household" ? [collection] : households}
       onSave={saved}
       onCancel={() => back()}

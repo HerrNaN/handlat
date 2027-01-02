@@ -128,7 +128,7 @@ test.describe("with Recipes enabled", () => {
     await add.click();
     await expect(page).toHaveURL(/\/recipes\/new$/);
     expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
-    const owner = page.getByRole("combobox", { name: "Recipe owner" });
+    const owner = page.getByRole("combobox", { name: "Household" });
     await expect(owner).toHaveValue("Solo");
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(page).toHaveURL(/\/recipes$/);
@@ -710,21 +710,21 @@ test.describe("with Recipes enabled", () => {
     const original = new URL(page.url()).pathname;
     await openHousehold(page);
     const recipe = page.getByRole("link", { name: "Tomato sauce" });
-    const reference = recipe.getByText("Reference");
+    const reference = recipe.getByText("Linked recipe");
     await expect(reference).toHaveCount(0);
     const menu = page.getByRole("button", { name: "Actions for Tomato sauce" });
     await menu.click();
     await expect(page.getByRole("menuitem")).toHaveText([
       "Edit recipe",
-      "Save a reference",
+      "Add to collection",
       "Save a copy",
       "Transfer ownership",
       "Delete recipe",
     ]);
-    await page.getByRole("menuitem", { name: "Save a reference" }).click();
-    const save = page.locator('wa-dialog[label="Save a reference"]');
+    await page.getByRole("menuitem", { name: "Add to collection" }).click();
+    const save = page.locator('wa-dialog[label="Add to collection"]');
     await expect(save.getByRole("combobox")).toHaveValue("Home (household)");
-    await save.getByRole("button", { name: "Save a reference" }).click();
+    await save.getByRole("button", { name: "Add to collection" }).click();
     await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
     await expect(reference).toBeVisible();
     await expect(reference.locator('wa-icon[name="link"]')).toBeVisible();
@@ -732,7 +732,7 @@ test.describe("with Recipes enabled", () => {
 
     await menu.click();
     await expect(page.getByRole("menuitem", { name: "Remove from collection" })).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: "Save a reference" })).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: "Add to collection" })).toHaveCount(0);
     await page.getByRole("menuitem", { name: "Transfer ownership" }).click();
     const transfer = page.locator('wa-dialog[label="Transfer ownership"]');
     await expect(transfer.getByRole("combobox")).toHaveValue("Home");
@@ -768,21 +768,25 @@ test.describe("with Recipes enabled", () => {
       await expect(page.getByRole("dialog", { name, exact: true })).toBeVisible();
       return dialog;
     };
-    const save = await openAction("Save a reference");
-    await save.getByRole("combobox", { name: "Save to" }).click();
+    const save = await openAction("Add to collection");
+    await expect(save).toContainText("You’ll always see the latest version");
+    await save.getByRole("combobox", { name: "Collection" }).click();
     await page.getByRole("option", { name: "Friends", exact: true }).click();
-    await save.getByRole("button", { name: "Save a reference" }).click();
+    await save.getByRole("button", { name: "Add to collection" }).click();
     await expect(page.getByRole("heading", { name: "Friends" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Tomato sauce" })).toHaveAttribute(
       "href",
       new URL(original).pathname,
     );
     const remove = await openAction("Remove from collection");
+    await expect(remove).toContainText("The original will still be available.");
     await remove.getByRole("button", { name: "Remove from collection" }).click();
     await expect(page.getByText("No recipes yet")).toBeVisible();
     await page.goto(original);
     const copy = await openAction("Save a copy");
-    await copy.getByRole("combobox", { name: "Save to" }).click();
+    await expect(copy).toContainText("Changes you make won’t affect the original.");
+    await expect(copy.getByRole("combobox", { name: "Household" })).toHaveValue("Solo");
+    await copy.getByRole("combobox", { name: "Also add to" }).click();
     await page.getByRole("option", { name: "Friends", exact: true }).click();
     await copy.getByRole("button", { name: "Save a copy" }).click();
     await expect(page).not.toHaveURL(original);

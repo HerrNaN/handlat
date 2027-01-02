@@ -26,31 +26,36 @@ export const en = {
     dismiss: "Dismiss install banner",
   },
   collections: {
-    reference: "Save a reference",
-    referenceInfo: "Changes to the original will appear here too.",
+    reference: "Add to collection",
+    referenceInfo:
+      "The recipe stays with its original household. You’ll always see the latest version in this collection.",
     copy: "Save a copy",
-    copyInfo: "The copy can be edited independently.",
+    copyInfo: "Create your own version of this recipe. Changes you make won’t affect the original.",
     transfer: "Transfer ownership",
     transferInfo:
-      "Only members of the new household will be able to edit or delete this recipe. Existing references will still work.",
+      "Only members of the new household will be able to edit or delete this recipe. Links to the recipe will still work.",
     remove: "Remove from collection",
-    removeInfo: "Only the reference in this collection will be removed.",
-    destination: "Save to",
-    ownerOnly: "Owner’s recipes only",
+    removeInfo:
+      "This recipe will be removed from this collection. The original will still be available.",
+    destination: "Collection",
+    copyDestination: "Also add to",
+    ownerOnly: "No other collection",
     householdName: (name: string) => `${name} (household)`,
-    setup: "Create your first household",
+    setup: "Go to Recipes",
     setupInfo:
-      "A household is the people you share and edit recipes with. It comes with a household collection that always includes its recipes. If you just want to group and share other people’s recipes, start with a collection.",
-    setupTitle: "Create your first household",
+      "You need a household to create or copy recipes. Start your own or join one by invitation.",
+    setupTitle: "Get started with recipes",
     setupHouseholdInfo: {
-      before: "A household is the people you share and edit recipes with. It comes with a ",
-      term: "household collection",
-      after: " that always includes its recipes.",
+      before: "Create a ",
+      term: "household",
+      after:
+        " to save your own recipes. You can have one just for yourself or invite others to edit recipes together.",
     },
     setupCollectionInfo: {
-      before: "If you just want to group and share other people’s recipes, start with a ",
+      before: "Create a ",
       term: "collection",
-      after: ".",
+      after:
+        " to organise and share recipes. Everyone in the collection can add or remove recipes.",
     },
     join: "Join a household",
     invitation: "Invitation link",
@@ -60,14 +65,14 @@ export const en = {
     household: "Household",
     newHousehold: "New household",
     newHouseholdInfo:
-      "A household owns its recipes. Its household collection is created automatically and always includes them.",
+      "Give your household a name, like “My recipes” or “Family”. You can invite others later.",
     inviteHousehold: "Invite to household",
     sendInvite: "Send invite…",
     leaveHousehold: "Leave household",
     deleteHousehold: "Delete household",
     confirmHousehold: "Leave this household? You will lose the ability to edit its recipes.",
     confirmDeleteHousehold:
-      "Delete this household? It owns no recipes. Saved references will be removed, but the original recipes will remain.",
+      "Delete this household? It owns no recipes. Links saved here will be removed, but the original recipes will remain.",
     ownedRecipes: (count: number) =>
       count === 1
         ? "This household owns 1 recipe. Transfer it to another household or delete it before deleting this household."
@@ -76,12 +81,17 @@ export const en = {
       "Membership changed. Nothing was removed. Close this dialog and check the updated options.",
     lastMember:
       "This household still owns recipes. Transfer or delete them before deleting the household.",
-    setDefaultOwner: "Set as default owner",
-    owner: "Recipe owner",
+    setDefaultOwner: "Set as default household",
+    ownerHint: "Everyone in this household can edit and delete this recipe.",
+    copyOwnerHint: "Everyone in this household can edit and delete the copy.",
+    householdEditors: (name: string) =>
+      `Everyone in the “${name}” household can edit and delete this recipe.`,
+    alsoInCollection: (name: string) => `This recipe will also appear in “${name}”.`,
     householdAccess: "Household members can edit and delete all recipes the household owns.",
-    collectionAccess: "Collection members can organise recipes. Only their owners can edit them.",
-    householdPurpose: "Edit together",
-    collectionPurpose: "Share with friends",
+    collectionAccess:
+      "Members can add and remove recipes from this collection. Joining doesn’t give you permission to edit the original recipes.",
+    householdPurpose: "Create and edit recipes together",
+    collectionPurpose: "Organise and share recipes",
     new: "New collection",
     createHousehold: "Create household",
     createCollection: "Create collection",
@@ -99,7 +109,7 @@ export const en = {
     empty: "No collections yet",
   },
   recipes: {
-    reference: "Reference",
+    reference: "Linked recipe",
     description: "Save your recipes, scale portions, and add ingredients to a shopping list.",
     disclosure:
       "Recipes is experimental. Anyone signed in with the link can read a recipe. The format may change, and you may have to enter some recipes again or remove them. We’ll keep existing recipes where possible.",
@@ -108,9 +118,10 @@ export const en = {
     enableTitle: "Enable recipes",
     enabled: "Enabled",
     emptyTitle: "No recipes yet",
-    empty: "Save your first recipe in this collection.",
+    empty: "Create a recipe here or open an existing recipe and choose “Add to collection”.",
+    emptyWithoutHousehold: "Open a recipe and choose “Add to collection”.",
     householdEmpty: (name: string) =>
-      `This is ${name}’s household collection. Every recipe your household owns appears here automatically. You can also save recipes from others here.`,
+      `This collection automatically includes every recipe that belongs to the “${name}” household. You can also add links to other recipes.`,
     create: "Create recipe",
     newRecipe: "New recipe",
     edit: "Edit recipe",
