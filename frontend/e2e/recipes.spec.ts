@@ -115,6 +115,61 @@ test.describe("with Recipes enabled", () => {
     ).toBe(201);
   });
 
+  test("the overview offers the default household and lets you choose another", async ({
+    page,
+  }) => {
+    expect(
+      await postFixture(page, "/api/recipe-collections", { name: "Home", household: true }),
+    ).toBe(201);
+    expect(await postFixture(page, "/api/recipe-collections", { name: "Friends" })).toBe(201);
+    await page.goto("/recipes");
+    const add = page.getByRole("button", { name: "New recipe" });
+    const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+    await add.click();
+    await expect(page).toHaveURL(/\/recipes\/new$/);
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
+    const owner = page.getByRole("combobox", { name: "Household" });
+    await expect(owner).toHaveValue("Solo");
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(page).toHaveURL(/\/recipes$/);
+    await add.click();
+    await owner.click();
+    await page.getByRole("option", { name: "Home", exact: true }).click();
+    await page.getByRole("textbox", { name: "Recipe name" }).fill("Soup");
+    await page.getByRole("textbox", { name: "Ingredient", exact: true }).fill("Tomatoes");
+    await page.getByRole("button", { name: "Save recipe" }).click();
+    await expect(page.getByRole("heading", { name: "Soup" })).toBeVisible();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Soup" })).toBeVisible();
+  });
+
+  test("the floating button stays above navigation and leaves the last recipe accessible", async ({
+    page,
+  }) => {
+    for (let i = 10; i < 25; i++) {
+      expect(
+        await postFixture(page, "/api/recipes", {
+          id: randomUUID(),
+          name: `Soup ${i}`,
+          portions: 2,
+          ingredients: [{ name: "Tomatoes" }],
+        }),
+      ).toBe(201);
+    }
+    await openHousehold(page);
+    const add = page.getByRole("button", { name: "New recipe" });
+    const last = page.getByRole("button", { name: "Actions for Soup 24" });
+    await expect(last).toBeAttached();
+    await expectPinned(page.locator("article > .content"), add);
+    const box = await add.boundingBox();
+    const nav = await page.getByRole("navigation").boundingBox();
+    expect(box!.y + box!.height).toBeLessThan(nav!.y);
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await last.click();
+    await expect(page.getByRole("menuitem", { name: "Edit recipe", exact: true })).toBeVisible();
+  });
+
   test("keeps the collection header height when creating, viewing and editing a recipe", async ({
     page,
   }) => {
@@ -126,8 +181,10 @@ test.describe("with Recipes enabled", () => {
       await expect(header).toHaveCSS("height", `${height}px`);
     };
 
-    await page.getByRole("link", { name: "Add recipe" }).click();
+    const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+    await page.getByRole("button", { name: "New recipe" }).click();
     await expectHeader("New recipe");
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
     const name = "Slow-roasted tomato sauce with garlic and fresh basil";
     await page.getByRole("textbox", { name: "Recipe name" }).fill(name);
     await page.getByRole("textbox", { name: "Ingredient", exact: true }).fill("Tomatoes");
@@ -144,8 +201,7 @@ test.describe("with Recipes enabled", () => {
   }) => {
     await openHousehold(page);
     await expect(page.getByRole("heading", { name: "No recipes yet" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Add recipe" })).toBeVisible();
-    await page.getByRole("link", { name: "Create recipe" }).click();
+    await page.getByRole("button", { name: "New recipe" }).click();
     await page.getByRole("textbox", { name: "Recipe name" }).fill("Tomato sauce");
     await page.getByRole("button", { name: "Add source" }).click();
     await page.getByRole("textbox", { name: "Source" }).fill("ISBN 9781234567890");
@@ -181,7 +237,7 @@ test.describe("with Recipes enabled", () => {
 
   test("edits and removes ingredients in a recipe draft", async ({ page }) => {
     await openHousehold(page);
-    await page.getByRole("link", { name: "Add recipe" }).click();
+    await page.getByRole("button", { name: "New recipe" }).click();
     const ingredientInput = page.getByRole("textbox", { name: "Ingredient", exact: true });
     await ingredientInput.fill("450ml chopped tomatoes");
     await ingredientInput.press("Enter");
@@ -643,6 +699,7 @@ test.describe("with Recipes enabled", () => {
     await expect(page.getByRole("heading", { name: "No recipes yet" })).toBeVisible();
     await expect(page).toHaveURL(/\/recipes\/collections\/\d+$/);
   });
+
   test("recipe rows support saving, copying and transferring even from a reference", async ({
     page,
   }) => {
@@ -653,21 +710,21 @@ test.describe("with Recipes enabled", () => {
     const original = new URL(page.url()).pathname;
     await openHousehold(page);
     const recipe = page.getByRole("link", { name: "Tomato sauce" });
-    const reference = recipe.getByText("Reference");
+    const reference = recipe.getByText("Linked recipe");
     await expect(reference).toHaveCount(0);
     const menu = page.getByRole("button", { name: "Actions for Tomato sauce" });
     await menu.click();
     await expect(page.getByRole("menuitem")).toHaveText([
       "Edit recipe",
-      "Save a reference",
+      "Add to collection",
       "Save a copy",
       "Transfer ownership",
       "Delete recipe",
     ]);
-    await page.getByRole("menuitem", { name: "Save a reference" }).click();
-    const save = page.locator('wa-dialog[label="Save a reference"]');
+    await page.getByRole("menuitem", { name: "Add to collection" }).click();
+    const save = page.locator('wa-dialog[label="Add to collection"]');
     await expect(save.getByRole("combobox")).toHaveValue("Home (household)");
-    await save.getByRole("button", { name: "Save a reference" }).click();
+    await save.getByRole("button", { name: "Add to collection" }).click();
     await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
     await expect(reference).toBeVisible();
     await expect(reference.locator('wa-icon[name="link"]')).toBeVisible();
@@ -675,7 +732,7 @@ test.describe("with Recipes enabled", () => {
 
     await menu.click();
     await expect(page.getByRole("menuitem", { name: "Remove from collection" })).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: "Save a reference" })).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: "Add to collection" })).toHaveCount(0);
     await page.getByRole("menuitem", { name: "Transfer ownership" }).click();
     const transfer = page.locator('wa-dialog[label="Transfer ownership"]');
     await expect(transfer.getByRole("combobox")).toHaveValue("Home");
@@ -711,21 +768,25 @@ test.describe("with Recipes enabled", () => {
       await expect(page.getByRole("dialog", { name, exact: true })).toBeVisible();
       return dialog;
     };
-    const save = await openAction("Save a reference");
-    await save.getByRole("combobox", { name: "Save to" }).click();
+    const save = await openAction("Add to collection");
+    await expect(save).toContainText("You’ll always see the latest version");
+    await save.getByRole("combobox", { name: "Collection" }).click();
     await page.getByRole("option", { name: "Friends", exact: true }).click();
-    await save.getByRole("button", { name: "Save a reference" }).click();
+    await save.getByRole("button", { name: "Add to collection" }).click();
     await expect(page.getByRole("heading", { name: "Friends" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Tomato sauce" })).toHaveAttribute(
       "href",
       new URL(original).pathname,
     );
     const remove = await openAction("Remove from collection");
+    await expect(remove).toContainText("The original will still be available.");
     await remove.getByRole("button", { name: "Remove from collection" }).click();
     await expect(page.getByText("No recipes yet")).toBeVisible();
     await page.goto(original);
     const copy = await openAction("Save a copy");
-    await copy.getByRole("combobox", { name: "Save to" }).click();
+    await expect(copy).toContainText("Changes you make won’t affect the original.");
+    await expect(copy.getByRole("combobox", { name: "Household" })).toHaveValue("Solo");
+    await copy.getByRole("combobox", { name: "Also add to" }).click();
     await page.getByRole("option", { name: "Friends", exact: true }).click();
     await copy.getByRole("button", { name: "Save a copy" }).click();
     await expect(page).not.toHaveURL(original);

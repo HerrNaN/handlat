@@ -28,7 +28,9 @@
     enabled: !isNew,
   }));
   const ownerCollection = $derived(
-    overview.data?.find((item) => item.householdId === detail.data?.ownerId),
+    detail.data?.ownerId
+      ? households.find((item) => item.householdId === detail.data?.ownerId)
+      : undefined,
   );
 
   const back = (replace = false) => {
@@ -67,10 +69,10 @@
 </script>
 
 <article>
-  {#if isNew && collection && households.length}
+  {#if isNew && (!selectedID || collection) && households.length}
     <RecipeEditor
-      recipeCollectionId={selectedID}
-      owners={collection.kind === "collection" ? households : [collection]}
+      collection={selectedID ? collection : undefined}
+      owners={collection?.kind === "household" ? [collection] : households}
       onSave={saved}
       onCancel={() => back()}
     />

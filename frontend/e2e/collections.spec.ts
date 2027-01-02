@@ -6,9 +6,12 @@ test.use({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true
 
 const recipesTab = (page: Page) =>
   page.getByRole("navigation").getByRole("button", { name: "Recipes", exact: true });
+
 const createRecipeCollection = async (page: Page, name: string) => {
-  await page.getByRole("button", { name: "New collection" }).click();
+  await page.getByRole("button", { name: /^(?:New|Create) collection/ }).click();
   const dialog = page.locator('wa-dialog[label="New collection"]');
+  await expect(dialog.getByRole("heading", { name: "New collection" })).toBeVisible();
+  await expect(dialog.locator('[slot="label"] wa-icon[name="book"]')).toBeVisible();
   await dialog.getByRole("textbox", { name: "Collection name" }).fill(name);
   await dialog.getByRole("button", { name: "Create collection" }).click();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
@@ -33,9 +36,23 @@ test("starts without a household and lets the last member delete an empty one", 
 }) => {
   await enableRecipes(page);
   await recipesTab(page).click();
-  const setup = page.getByRole("heading", { name: "Create your first household" });
+  const setup = page.getByRole("heading", { name: "Get started with recipes" });
   await expect(setup).toBeVisible();
-  await expect(page.getByRole("button", { name: "Join a household" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "New recipe" })).toHaveCount(0);
+  const setupButtons = page.locator("section wa-button");
+  await expect(setupButtons).toHaveCount(2);
+  await expect(setupButtons.nth(0)).toHaveText("Create household");
+  await expect(setupButtons.nth(0)).toHaveAttribute("variant", "brand");
+  await expect(setupButtons.nth(1)).toHaveText("Create collection");
+  await expect(setupButtons.nth(1)).toHaveAttribute("variant", "brand");
+  await expect(setupButtons.nth(1)).toHaveAttribute("appearance", "plain");
+  await expect(page.getByText(/just for yourself or invite others/)).toBeVisible();
+  await expect(
+    page.getByText(/Everyone in the collection can add or remove recipes/),
+  ).toBeVisible();
+  await expect(page.locator("section .setup p strong")).toHaveText(["household", "collection"]);
+  await expect(page.getByText("or", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Join with an invitation link" })).toHaveCount(0);
   await createHousehold(page);
   await back(page);
   await page.getByRole("button", { name: "Actions for Home" }).click();
@@ -55,6 +72,40 @@ test("starts without a household and lets the last member delete an empty one", 
   await expect(setup).toBeVisible();
 });
 
+test("explains households and linked recipes in Swedish", async ({ page }) => {
+  await enableRecipes(page);
+  await page.getByRole("radio", { name: "Svenska", exact: true }).click();
+  await page.getByRole("button", { name: "Recept", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Kom igång med recept" })).toBeVisible();
+  await expect(page.getByText(/ett hushåll för dig själv/)).toBeVisible();
+  await expect(page.getByText(/Alla i samlingen kan lägga till och ta bort recept/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Skapa samling" }).click();
+  const dialog = page.locator('wa-dialog[label="Ny samling"]');
+  await dialog.getByRole("textbox", { name: "Samlingens namn" }).fill("Matklubben");
+  await dialog.getByRole("button", { name: "Skapa samling" }).click();
+  await expect(page.getByText(/Öppna ett recept och välj ”Lägg till i samling”/)).toBeVisible();
+
+  await page.getByRole("link", { name: "Gå till Recept" }).click();
+  await page.getByRole("button", { name: "Skapa hushåll" }).click();
+  const household = page.locator('wa-dialog[label="Nytt hushåll"]');
+  await household.getByRole("textbox", { name: "Hushåll" }).fill("Hemma");
+  await household.getByRole("button", { name: "Skapa hushåll" }).click();
+  await expect(
+    page.getByText(/automatiskt alla recept som tillhör hushållet ”Hemma”/),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Tillbaka" }).click();
+  await page.getByRole("link", { name: "Matklubben" }).click();
+  await page.getByRole("button", { name: "Nytt recept" }).click();
+  await expect(page.getByText(/Alla i hushållet ”Hemma” kan redigera/)).toBeVisible();
+  await expect(page.getByText("Receptet visas också i samlingen ”Matklubben”.")).toBeVisible();
+  await page.getByRole("textbox", { name: "Receptnamn" }).fill("Soppa");
+  await page.getByRole("textbox", { name: "Ingrediens", exact: true }).fill("Potatis");
+  await page.getByRole("button", { name: "Spara recept" }).click();
+  await page.getByRole("button", { name: "Tillbaka" }).click();
+  await expect(page.getByRole("link", { name: /Soppa/ }).getByText("Länkat recept")).toBeVisible();
+});
+
 test("opens the overview with multiple collections and marks a collection shared after joining", async ({
   page,
   browser,
@@ -65,19 +116,29 @@ test("opens the overview with multiple collections and marks a collection shared
   await recipesTab(page).click();
   await createHousehold(page, "Solo");
   await back(page);
-  await expect(page.getByRole("heading", { name: "Collections", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recipes", exact: true })).toBeVisible();
 
   await createRecipeCollection(page, "Family");
   await recipesTab(page).click();
-  await expect(page.getByRole("heading", { name: "Collections", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Solo/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recipes", exact: true })).toBeVisible();
+  const soloLink = page.getByRole("link", { name: "Solo", exact: true });
   const familyLink = page.getByRole("link", { name: "Family", exact: true });
+  await expect(soloLink).toBeVisible();
+  await expect(familyLink).toBeVisible();
+  const height = await soloLink.evaluate((link) => link.getBoundingClientRect().height);
+  expect(await familyLink.evaluate((link) => link.getBoundingClientRect().height)).toBe(height);
   await expect(familyLink.locator("wa-badge")).toHaveCount(0);
+  await expect(soloLink.locator("wa-badge")).toHaveText(["Household"]);
+  await expect(page.locator("li a > wa-icon")).toHaveCount(0);
   await familyLink.click();
   await expect(page.getByRole("heading", { name: "Family", exact: true })).toBeVisible();
   const familyActions = page.getByRole("button", { name: "Actions for Family" });
 
-  await page.getByRole("link", { name: "Add recipe", exact: true }).click();
+  await page.getByRole("button", { name: "New recipe", exact: true }).click();
+  await expect(
+    page.getByText(/Everyone in the “Solo” household can edit and delete/),
+  ).toBeVisible();
+  await expect(page.getByText("This recipe will also appear in “Family”.")).toBeVisible();
   await page.getByRole("textbox", { name: "Recipe name" }).fill("Tomato soup");
   await page.getByRole("spinbutton", { name: "Yield" }).fill("2");
   await page.getByRole("textbox", { name: "Ingredient", exact: true }).fill("Tomatoes");
@@ -88,7 +149,7 @@ test("opens the overview with multiple collections and marks a collection shared
   await expect(page.getByRole("heading", { name: "Family", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Tomato soup" })).toBeVisible();
   await back(page);
-  await expect(page.getByRole("heading", { name: "Collections", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recipes", exact: true })).toBeVisible();
 
   await page.evaluate(() =>
     Object.defineProperty(navigator, "share", { value: undefined, configurable: true }),
@@ -112,12 +173,13 @@ test("opens the overview with multiple collections and marks a collection shared
     guest.setDefaultTimeout(8_000);
     await guest.goto(invitationUrl);
     await expect(guest.getByText("You've been invited to join")).toContainText("Family");
+    await expect(guest.getByText(/Joining doesn’t give you permission to edit/)).toBeVisible();
     await guest.getByRole("button", { name: "Create Account" }).click();
     await guest.getByRole("button", { name: "Accept invitation" }).click();
     await expect(guest.getByRole("heading", { name: "Family", exact: true })).toBeVisible();
 
     await expect(
-      guest.getByRole("link", { name: "Tomato soup" }).getByText("Reference"),
+      guest.getByRole("link", { name: "Tomato soup" }).getByText("Linked recipe"),
     ).toBeVisible();
     await guest.getByRole("button", { name: "Actions for Tomato soup" }).click();
     await expect(guest.getByRole("menuitem")).toHaveText(["Remove from collection"]);
@@ -127,7 +189,7 @@ test("opens the overview with multiple collections and marks a collection shared
     await expect(guest.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
     await expect(guest.getByRole("button", { name: "Actions for Tomato soup" })).toHaveCount(0);
     await recipesTab(guest).click();
-    await expect(guest.getByRole("heading", { name: "Create your first household" })).toBeVisible();
+    await expect(guest.getByRole("heading", { name: "Get started with recipes" })).toBeVisible();
     await createRecipeCollection(guest, "Guest collection");
     await back(guest);
     const shared = guest.getByRole("listitem").filter({ hasText: "Family" });
@@ -148,15 +210,22 @@ test("opens the overview with multiple collections and marks a collection shared
       .click();
     await expect(shared).toHaveCount(0);
     await recipesTab(guest).click();
-    await expect(guest.getByRole("heading", { name: "Collections" })).toBeVisible();
+    await expect(guest.getByRole("heading", { name: "Recipes", exact: true })).toBeVisible();
     await guest.goto(recipeUrl);
     await expect(guest.getByRole("heading", { name: "Tomato soup" })).toBeVisible();
+    await expect(guest.getByRole("button", { name: "Actions for Tomato soup" })).toBeVisible();
+    await back(guest);
+    await expect(guest).toHaveURL(/\/recipes$/);
+
+    await guest.goto(recipeUrl);
     await guest.getByRole("button", { name: "Actions for Tomato soup" }).click();
     await expect(guest.getByRole("menuitem", { name: "Save a copy" })).toHaveCount(0);
-    await guest.getByRole("menuitem", { name: "Save a reference" }).click();
-    const save = guest.locator('wa-dialog[label="Save a reference"]');
-    await expect(save.getByRole("combobox", { name: "Save to" })).toHaveValue("Guest collection");
-    await save.getByRole("button", { name: "Save a reference" }).click();
+    await guest.getByRole("menuitem", { name: "Add to collection" }).click();
+    const save = guest.locator('wa-dialog[label="Add to collection"]');
+    await expect(save.getByRole("combobox", { name: "Collection" })).toHaveValue(
+      "Guest collection",
+    );
+    await save.getByRole("button", { name: "Add to collection" }).click();
     await expect(guest.getByRole("heading", { name: "Guest collection" })).toBeVisible();
     await expect(guest.getByRole("link", { name: "Tomato soup" })).toBeVisible();
     await recipesTab(guest).click();
@@ -176,15 +245,21 @@ test("opens the overview with multiple collections and marks a collection shared
 });
 
 const createHousehold = async (page: Page, name = "Home") => {
-  await page.getByRole("button", { name: "Create household" }).click();
-  const dialog = page.locator('wa-dialog[label="Create household"]');
-  await expect(dialog).toContainText(
-    "A household owns its recipes. Its household collection is created automatically and always includes them.",
-  );
+  await page.getByRole("button", { name: /^(?:Create|New) household/i }).click();
+  await nameHousehold(page, name);
+};
+
+const nameHousehold = async (page: Page, name: string) => {
+  const dialog = page.locator('wa-dialog[label="New household"]');
+  await expect(dialog.getByRole("heading", { name: "New household" })).toBeVisible();
+  await expect(dialog.locator('[slot="label"] wa-icon[name="house"]')).toBeVisible();
+  await expect(dialog).toContainText("You can invite others later.");
   await dialog.getByRole("textbox", { name: "Household" }).fill(name);
   await dialog.getByRole("button", { name: "Create household" }).click();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
-  await expect(page.getByText(`This is ${name}’s household collection.`)).toBeVisible();
+  await expect(
+    page.getByText(`every recipe that belongs to the “${name}” household`),
+  ).toBeVisible();
 };
 
 const householdIdFor = async (page: Page, collectionId: string) => {
@@ -216,10 +291,15 @@ test("recipes created in a household belong to it even when the default differs"
   await page.goto("/recipes");
   await createHousehold(page, "Solo");
   await back(page);
-  await createHousehold(page);
+  await page.getByRole("button", { name: /^New collection/ }).click();
+  await page.getByRole("textbox", { name: "Collection name" }).fill("Draft");
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("button", { name: /^New household/ }).click();
+  await expect(page.getByRole("textbox", { name: "Household" })).toHaveValue("");
+  await nameHousehold(page, "Home");
   const homeID = new URL(page.url()).pathname.split("/").pop()!;
-  const add = page.getByRole("link", { name: "Add recipe" });
-  const owner = page.getByRole("combobox", { name: "Recipe owner" });
+  const add = page.getByRole("button", { name: "New recipe" });
+  const owner = page.getByRole("combobox", { name: "Household" });
   await add.click();
   await expect(page.getByRole("textbox", { name: "Recipe name" })).toBeVisible();
   await expect(owner).toHaveCount(0);
@@ -227,13 +307,13 @@ test("recipes created in a household belong to it even when the default differs"
   await recipesTab(page).click();
   const solo = page.getByRole("link", { name: /Solo/ });
   const home = page.getByRole("link", { name: /Home/ });
-  const setDefault = page.getByRole("menuitem", { name: "Set as default owner" });
-  await expect(solo.getByText("Default owner")).toBeVisible();
+  const setDefault = page.getByRole("menuitem", { name: "Set as default household" });
+  await expect(solo.locator("wa-badge")).toHaveText(["Default", "Household"]);
   await page.getByRole("button", { name: "Actions for Home" }).click();
   await setDefault.click();
-  await expect(home.getByText("Default owner")).toBeVisible();
+  await expect(home.getByText("Default")).toBeVisible();
   await page.reload();
-  await expect(home.getByText("Default owner")).toBeVisible();
+  await expect(home.getByText("Default")).toBeVisible();
   await solo.click();
   await expect(page.getByText("No recipes yet")).toBeVisible();
   const soloID = new URL(page.url()).pathname.split("/").pop()!;
@@ -243,9 +323,9 @@ test("recipes created in a household belong to it even when the default differs"
   await saveRecipe(page, "Salad", soloID);
   await recipesTab(page).click();
   await page.getByRole("button", { name: "Actions for Solo" }).click();
-  await expect(page.getByRole("menuitem", { name: "Invite to household" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Send invite…" })).toBeVisible();
   await setDefault.click();
-  await expect(solo.getByText("Default owner")).toBeVisible();
+  await expect(solo.getByText("Default")).toBeVisible();
   await page.getByRole("button", { name: "Actions for Home" }).click();
   await page.getByRole("menuitem", { name: "Delete household" }).click();
   const dialog = page.locator('wa-dialog[label="Delete household"]');
@@ -314,12 +394,16 @@ test("ordinary collections offer the default owner and allow an override", async
   const solo = page.getByRole("link", { name: /Solo/ });
   const soloID = (await solo.getAttribute("href"))!.split("/").pop()!;
   await page.getByRole("button", { name: "Actions for Home" }).click();
-  await page.getByRole("menuitem", { name: "Set as default owner" }).click();
-  await expect(page.getByRole("link", { name: /Home/ }).getByText("Default owner")).toBeVisible();
+  await page.getByRole("menuitem", { name: "Set as default household" }).click();
+  await expect(page.getByRole("link", { name: /Home/ }).getByText("Default")).toBeVisible();
   await createRecipeCollection(page, "Friends");
-  await page.getByRole("link", { name: "Add recipe" }).click();
-  const owner = page.getByRole("combobox", { name: "Recipe owner" });
+  await page.getByRole("button", { name: "New recipe" }).click();
+  const owner = page.getByRole("combobox", { name: "Household" });
   await expect(owner).toHaveValue("Home");
+  await expect(
+    page.getByText("Everyone in this household can edit and delete this recipe."),
+  ).toBeVisible();
+  await expect(page.getByText("This recipe will also appear in “Friends”.")).toBeVisible();
   await owner.click();
   await page.getByRole("option", { name: "Solo", exact: true }).click();
   await expect(owner).toHaveValue("Solo");
@@ -370,10 +454,10 @@ test("recipe menus follow household membership within a shared collection", asyn
 
     await page.goto("/recipes");
     await page.getByRole("button", { name: "Actions for Sunday kitchen" }).click();
-    await page.getByRole("menuitem", { name: "Set as default owner" }).click();
-    await expect(
-      page.getByRole("link", { name: /Sunday kitchen/ }).getByText("Default owner"),
-    ).toBeVisible();
+    await page.getByRole("menuitem", { name: "Set as default household" }).click();
+    await expect(page.getByRole("link", { name: /Sunday kitchen/ }).locator("wa-badge")).toHaveText(
+      ["Default", "Household", "Shared"],
+    );
 
     const recipes = [
       { name: "Lasagne", ownerId: mine, author: page },
@@ -424,7 +508,7 @@ test("shows the invite dialog before sharing a household invite", async ({ page 
     });
   });
   await page.getByRole("button", { name: "Actions for Home" }).click();
-  await page.getByRole("menuitem", { name: "Invite to household" }).click();
+  await page.getByRole("menuitem", { name: "Send invite…" }).click();
   const dialog = page.locator('wa-dialog[label="Invite to household"]');
   await expect(dialog.locator('wa-callout[variant="warning"]')).toContainText(
     "Household members can edit and delete all recipes the household owns.",
@@ -481,7 +565,7 @@ test("rejects stale household deletion and departure confirmations", async ({ pa
   }
 });
 
-test("joins an existing household from the empty state without creating another one", async ({
+test("joins an existing household from an invitation link without creating another one", async ({
   page,
   browser,
 }) => {
@@ -489,27 +573,36 @@ test("joins an existing household from the empty state without creating another 
   await recipesTab(page).click();
   await createHousehold(page);
   await back(page);
-  await page.evaluate(() =>
-    Object.defineProperty(navigator, "share", { value: undefined, configurable: true }),
-  );
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async (text: string) => sessionStorage.setItem("copied", text) },
+    });
+  });
   await page.getByRole("button", { name: "Actions for Home" }).click();
-  await page.getByRole("menuitem", { name: "Invite to household" }).click();
-  await expect(page.locator('wa-callout[variant="warning"]')).toContainText(
-    "Household members can edit",
+  await page.getByRole("menuitem", { name: "Send invite…" }).click();
+  const inviteDialog = page.locator('wa-dialog[label="Invite to household"]');
+  await expect(inviteDialog.locator('wa-callout[variant="warning"]')).toContainText(
+    "Household members can edit and delete all recipes the household owns.",
   );
-  const invitation = await page.getByRole("textbox", { name: "Invitation link" }).inputValue();
+  const invitation = await inviteDialog
+    .getByRole("textbox", { name: "Invitation link" })
+    .inputValue();
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("copied"))).toBe(invitation);
   const context = await browser.newContext({ locale: "en-US" });
   try {
     const guest = await context.newPage();
     await enableRecipes(guest);
-    await recipesTab(guest).click();
-    await guest.getByRole("button", { name: "Join a household" }).click();
-    await guest.getByRole("textbox", { name: "Invitation link" }).fill(invitation);
-    await guest.getByRole("button", { name: "View invitation" }).click();
+    await guest.goto(invitation);
     await expect(guest.getByText("Household members can edit", { exact: false })).toBeVisible();
     await guest.getByRole("button", { name: "Accept invitation" }).click();
     await expect(guest.getByRole("heading", { name: "Home" })).toBeVisible();
     await back(guest);
+    await expect(guest.getByRole("link", { name: /Home/ }).locator("wa-badge")).toHaveText([
+      "Household",
+      "Shared",
+    ]);
     const households = await guest.request.get("/api/recipe-collections");
     expect(await households.json()).toEqual([
       expect.objectContaining({ kind: "household", name: "Home", isDefault: true, shared: true }),

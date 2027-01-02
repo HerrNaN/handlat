@@ -26,13 +26,13 @@
 
   let {
     recipe,
-    recipeCollectionId,
+    collection,
     owners = [],
     onSave,
     onCancel,
   }: {
     recipe?: Recipe;
-    recipeCollectionId?: string;
+    collection?: RecipeCollection;
     owners?: RecipeCollection[];
     onSave: (value: Recipe) => void;
     onCancel: () => void;
@@ -64,8 +64,7 @@
   let invalid = $state(false);
 
   const save = createMutation(() => ({
-    mutationFn: (draft: RecipeDraft) =>
-      saveRecipe(id, draft, !initial, recipeCollectionId, ownerId),
+    mutationFn: (draft: RecipeDraft) => saveRecipe(id, draft, !initial, collection?.id, ownerId),
     onSuccess: onSave,
   }));
 
@@ -188,7 +187,8 @@
         ></wa-input>
         {#if !initial && owners.length > 1}
           <wa-select
-            label={$messages.collections.owner}
+            label={$messages.collections.household}
+            hint={$messages.collections.ownerHint}
             value={ownerId ?? ""}
             required
             disabled={save.isPending}
@@ -203,6 +203,11 @@
               <wa-option value={owner.householdId ?? ""}>{owner.name}</wa-option>
             {/each}
           </wa-select>
+        {:else if !initial && owners.length === 1 && (owners[0].shared || collection?.kind === "collection")}
+          <p>{$messages.collections.householdEditors(owners[0].name)}</p>
+        {/if}
+        {#if collection?.kind === "collection"}
+          <p>{$messages.collections.alsoInCollection(collection.name)}</p>
         {/if}
         {#if sourceVisible}
           <wa-input
@@ -335,6 +340,13 @@
   .add {
     display: grid;
     gap: var(--wa-space-s);
+  }
+
+  .details p {
+    margin: 0;
+    font-size: var(--wa-font-size-s);
+    color: var(--wa-color-text-quiet);
+    overflow-wrap: anywhere;
   }
 
   wa-number-input {

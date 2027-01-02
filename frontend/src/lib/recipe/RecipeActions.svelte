@@ -221,7 +221,8 @@
   {/if}
   {#if action === "copy" || action === "transfer"}
     <wa-select
-      label={$messages.collections.owner}
+      label={$messages.collections.household}
+      hint={action === "copy" ? $messages.collections.copyOwnerHint : ""}
       value={owner}
       required
       disabled={change.isPending}
@@ -242,7 +243,9 @@
   {/if}
   {#if action === "reference" || (action === "copy" && targets.length)}
     <wa-select
-      label={$messages.collections.destination}
+      label={action === "copy"
+        ? $messages.collections.copyDestination
+        : $messages.collections.destination}
       value={destination || "owner"}
       disabled={change.isPending}
       onchange={(event: Event) => {
