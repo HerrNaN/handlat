@@ -1,5 +1,6 @@
 <script lang="ts">
   import { createQuery } from "@tanstack/svelte-query";
+  import "@awesome.me/webawesome/dist/components/badge/badge.js";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
@@ -85,10 +86,18 @@
             >
               <wa-icon name="kitchen-set" aria-hidden="true"></wa-icon>
               <span>{recipe.name}</span>
+              {#if recipe.referenced}
+                <wa-badge variant="neutral" appearance="filled" pill>
+                  <wa-icon name="link" aria-hidden="true"></wa-icon>
+                  {$messages.recipes.reference}
+                </wa-badge>
+              {/if}
             </a>
-            {#if $session && recipe.editable}
+            {#if $session}
               <RecipeActions
                 {recipe}
+                collections={overview.data}
+                current={recipeCollectionId}
                 account={$session.id}
                 onEdit={() => {
                   void navigate("/recipes/:recipeId", {
@@ -172,5 +181,14 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  wa-badge {
+    flex-shrink: 0;
+    margin-inline-start: auto;
+  }
+
+  wa-badge wa-icon {
+    margin-inline-end: var(--wa-space-2xs);
   }
 </style>

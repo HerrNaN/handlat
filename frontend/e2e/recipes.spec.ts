@@ -643,4 +643,107 @@ test.describe("with Recipes enabled", () => {
     await expect(page.getByRole("heading", { name: "No recipes yet" })).toBeVisible();
     await expect(page).toHaveURL(/\/recipes\/collections\/\d+$/);
   });
+  test("recipe rows support saving, copying and transferring even from a reference", async ({
+    page,
+  }) => {
+    expect(
+      await postFixture(page, "/api/recipe-collections", { name: "Home", household: true }),
+    ).toBe(201);
+    await openSavedRecipe(page);
+    const original = new URL(page.url()).pathname;
+    await openHousehold(page);
+    const recipe = page.getByRole("link", { name: "Tomato sauce" });
+    const reference = recipe.getByText("Reference");
+    await expect(reference).toHaveCount(0);
+    const menu = page.getByRole("button", { name: "Actions for Tomato sauce" });
+    await menu.click();
+    await expect(page.getByRole("menuitem")).toHaveText([
+      "Edit recipe",
+      "Save a reference",
+      "Save a copy",
+      "Transfer ownership",
+      "Delete recipe",
+    ]);
+    await page.getByRole("menuitem", { name: "Save a reference" }).click();
+    const save = page.locator('wa-dialog[label="Save a reference"]');
+    await expect(save.getByRole("combobox")).toHaveValue("Home (household)");
+    await save.getByRole("button", { name: "Save a reference" }).click();
+    await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
+    await expect(reference).toBeVisible();
+    await expect(reference.locator('wa-icon[name="link"]')).toBeVisible();
+    await expect(recipe.locator('wa-icon[name="kitchen-set"]')).toBeVisible();
+
+    await menu.click();
+    await expect(page.getByRole("menuitem", { name: "Remove from collection" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Save a reference" })).toHaveCount(0);
+    await page.getByRole("menuitem", { name: "Transfer ownership" }).click();
+    const transfer = page.locator('wa-dialog[label="Transfer ownership"]');
+    await expect(transfer.getByRole("combobox")).toHaveValue("Home");
+    await transfer.getByRole("button", { name: "Transfer ownership" }).click();
+    await expect(page.getByRole("dialog", { name: "Transfer ownership" })).toBeHidden();
+    await expect(reference).toHaveCount(0);
+    await expect(recipe.locator('wa-icon[name="kitchen-set"]')).toBeVisible();
+    await expect(recipe).toHaveAttribute("href", original);
+    await menu.click();
+    await expect(page.getByRole("menuitem", { name: "Remove from collection" })).toHaveCount(0);
+    await page.getByRole("menuitem", { name: "Save a copy" }).click();
+    await page
+      .locator('wa-dialog[label="Save a copy"]')
+      .getByRole("button", { name: "Save a copy" })
+      .click();
+    await expect(page.getByRole("heading", { name: "Tomato sauce" })).toBeVisible();
+    expect(new URL(page.url()).pathname).not.toBe(original);
+  });
+
+  test("saves a live reference, removes it, copies the recipe and transfers the original", async ({
+    page,
+  }) => {
+    expect(
+      await postFixture(page, "/api/recipe-collections", { name: "Home", household: true }),
+    ).toBe(201);
+    expect(await postFixture(page, "/api/recipe-collections", { name: "Friends" })).toBe(201);
+    await openSavedRecipe(page);
+    const original = page.url();
+    const openAction = async (name: string) => {
+      await page.getByRole("button", { name: "Actions for Tomato sauce" }).click();
+      await page.getByRole("menuitem", { name, exact: true }).click();
+      const dialog = page.locator(`wa-dialog[label="${name}"]`);
+      await expect(page.getByRole("dialog", { name, exact: true })).toBeVisible();
+      return dialog;
+    };
+    const save = await openAction("Save a reference");
+    await save.getByRole("combobox", { name: "Save to" }).click();
+    await page.getByRole("option", { name: "Friends", exact: true }).click();
+    await save.getByRole("button", { name: "Save a reference" }).click();
+    await expect(page.getByRole("heading", { name: "Friends" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Tomato sauce" })).toHaveAttribute(
+      "href",
+      new URL(original).pathname,
+    );
+    const remove = await openAction("Remove from collection");
+    await remove.getByRole("button", { name: "Remove from collection" }).click();
+    await expect(page.getByText("No recipes yet")).toBeVisible();
+    await page.goto(original);
+    const copy = await openAction("Save a copy");
+    await copy.getByRole("combobox", { name: "Save to" }).click();
+    await page.getByRole("option", { name: "Friends", exact: true }).click();
+    await copy.getByRole("button", { name: "Save a copy" }).click();
+    await expect(page).not.toHaveURL(original);
+    await expect(page.getByRole("heading", { name: "Tomato sauce" })).toBeVisible();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Friends" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Tomato sauce" })).not.toHaveAttribute(
+      "href",
+      new URL(original).pathname,
+    );
+    await page.goto(original);
+    const transfer = await openAction("Transfer ownership");
+    await expect(transfer.getByRole("combobox")).toHaveValue("Home");
+    await transfer.getByRole("button", { name: "Transfer ownership" }).click();
+    await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Tomato sauce" })).toHaveAttribute(
+      "href",
+      new URL(original).pathname,
+    );
+  });
 });

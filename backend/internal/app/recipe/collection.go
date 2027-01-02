@@ -38,6 +38,8 @@ func (h *Handler) registerRecipeCollections(
 		h.createRecipeCollectionInvitation,
 	)
 	routes.HandleFunc("PUT /recipe-collections/{id}/default", h.setDefaultHousehold)
+	routes.HandleFunc("PUT /recipe-collections/{id}/references/{recipe}", h.reference)
+	routes.HandleFunc("DELETE /recipe-collections/{id}/references/{recipe}", h.reference)
 	routes.HandleFunc("PUT /recipe-collections/{id}/name", h.renameHousehold)
 	protected := requireSession(routes)
 	mux.Handle("/recipe-collections", protected)
