@@ -1,0 +1,33 @@
+# Recipe sharing implementation order
+
+Checked steps are implemented in the linked PR.
+
+1. [x] [#138][pr138] Rename cookbook to collection throughout Handlat. Use `recipe_collection_*` for tables and `RecipeCollection*` for code entities.
+   - While Recipes is experimental, recipe URLs, invitation links and API contracts may change.
+2. [x] [#138][pr138] Start users without a household. Let them create, rename, join and leave households.
+   - Prevent the last member from leaving while the household owns recipes.
+3. [x] [#138][pr138] Give each recipe one household owner. Make the first household the default.
+   - Store ownership in `recipe_ownership`. The app creates the recipe and its ownership record in one transaction. The database prevents a second owner.
+   - After leaving the default, use the sole remaining household or let the user choose.
+   - MCP uses the default unless the request names another household the user belongs to.
+4. [x] [#138][pr138] Give each household an internal collection of owned recipes and saved references.
+   - Deleting a recipe removes its references. Deleting a collection keeps the recipes intact.
+5. [x] [#138][pr138] Support upgrades from v1.2.0 and Labs. Keep migrations 11 and 14 unchanged.
+   - In migration 15, turn each cookbook into one household with the same members. Reuse its collection and create no references.
+   - Skip empty personal placeholders. Set a default only for users with one household.
+   - Test that collection IDs, recipe IDs, names, portions, sources and ordered ingredients including amounts and units survive the upgrade.
+6. [x] [#138][pr138] Restrict editing and deletion to owners. Let signed-in users read individual recipes by link. Keep browsing and search limited to recipes their households own or have in their collections.
+   - Use the same household and collection permissions for MCP as for the web app.
+   - Check MCP permissions and household membership for both default and explicit owners. Reject unauthorised requests.
+7. [x] [#138][pr138] Show owned and saved recipes together in each household. Allow users to read recipes without a household.
+   - Creating a recipe in a collection saves it and its reference in one transaction. Retrying must not add another recipe or reference.
+8. [ ] Let collection members add and remove references without changing ownership, even if they have no household.
+9. [ ] Support transferring ownership, saving a reference and copying one recipe at a time.
+   - When copying a recipe in a collection, save the recipe and its reference in one transaction. Test that retries create neither duplicates nor unintended references.
+10. [ ] Explain the automatic migration and any changes to recipe access, URLs and APIs in the release notes.
+
+## Future improvements
+
+- [ ] Add plain-text sharing for guests.
+
+[pr138]: https://github.com/HerrNaN/handlat/pull/138

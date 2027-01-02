@@ -109,7 +109,7 @@ func TestPrivateRecipeCollection(t *testing.T) {
 		draft  = `{"name":"Salsa","portions":4,"ingredients":[{"name":"Tomatoes","amount":"400","unit":"g"},{"name":"Cilantro"}]}`
 	)
 
-	body := `{"id":"` + id + `","cookbookId":"1",` + draft[1:]
+	body := `{"id":"` + id + `","ownerId":"1",` + draft[1:]
 
 	request("", http.MethodGet, root, "", http.StatusUnauthorized)
 
@@ -121,12 +121,14 @@ func TestPrivateRecipeCollection(t *testing.T) {
 	request(owner, http.MethodPost, root, body, http.StatusForbidden)
 	collectionCount(0)
 	request(owner, http.MethodPost, enable, "", http.StatusNoContent)
+	collectionCount(0)
+	request(owner, http.MethodPost, root, `{"id":"`+id+`",`+draft[1:], http.StatusConflict)
 	request(
 		owner,
 		http.MethodPost,
-		root,
-		strings.Replace(body, `"cookbookId":"1",`, "", 1),
-		http.StatusBadRequest,
+		"/recipe-collections",
+		`{"name":"Solo","household":true}`,
+		http.StatusCreated,
 	)
 
 	invalid := strings.Replace(body, `"portions":4`, `"portions":0`, 1)
@@ -201,18 +203,18 @@ func TestPrivateRecipeCollection(t *testing.T) {
 		t.Fatalf("guest saw recipes in another collection: %s", index)
 	}
 
-	request(guest, http.MethodGet, path, "", http.StatusNotFound)
+	request(guest, http.MethodGet, path, "", http.StatusOK)
 	request(guest, http.MethodPut, path, draft, http.StatusNotFound)
 	request(guest, http.MethodDelete, path, "", http.StatusNotFound)
 	request(guest, http.MethodPost, root, body, http.StatusNotFound)
-	collectionCount(2)
+	collectionCount(1)
 
 	const replacement = `{"name":"Tomato salsa","portions":2,"ingredients":[{"name":"Cilantro","amount":"1,5","unit":"msk"}]}`
 
 	request(owner, http.MethodPut, path, replacement, http.StatusOK)
 
 	updated := request(owner, http.MethodGet, path, "", http.StatusOK)
-	want := `{"id":"` + id + `","cookbookId":"1",` + strings.Replace(
+	want := `{"id":"` + id + `","ownerId":"1",` + strings.Replace(
 		replacement[1:],
 		`"1,5"`,
 		`"1.5"`,
@@ -225,14 +227,16 @@ func TestPrivateRecipeCollection(t *testing.T) {
 
 	request(owner, http.MethodDelete, path, "", http.StatusNoContent)
 	request(owner, http.MethodGet, path, "", http.StatusNotFound)
-	collectionCount(2)
-
-	request(owner, http.MethodDelete, "/cookbooks/1", "", http.StatusNoContent)
-	request(owner, http.MethodPost, enable, "", http.StatusNoContent)
-
-	if books := request(owner, http.MethodGet, "/cookbooks", "", http.StatusOK); books != "[]" {
-		t.Fatalf("enabling again recreated a deleted cookbook: %s", books)
-	}
-
 	collectionCount(1)
+
+	request(
+		owner,
+		http.MethodDelete,
+		root+"/53ee1a5f-2fe0-4640-b15e-cee8f340683c",
+		"",
+		http.StatusNoContent,
+	)
+	request(owner, http.MethodDelete, "/recipe-collections/1", "", http.StatusNoContent)
+	request(owner, http.MethodPost, "/recipe-collections/1/invitations", "", http.StatusNotFound)
+	collectionCount(0)
 }

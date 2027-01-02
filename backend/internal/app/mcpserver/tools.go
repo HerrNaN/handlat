@@ -90,7 +90,7 @@ type invitation struct {
 }
 
 type recipeID struct {
-	RecipeID string `json:"recipeId" jsonschema:"ID of a private recipe returned by list_recipes"`
+	RecipeID string `json:"recipeId" jsonschema:"ID of a recipe returned by list_recipes"`
 }
 
 type ingredient struct {
@@ -106,7 +106,8 @@ type recipeDraft struct {
 }
 
 type createRecipe struct {
-	ID string `json:"id,omitempty" jsonschema:"Optional UUID. Reuse it when retrying the creation."`
+	HouseholdID string `json:"ownerId,omitempty" jsonschema:"Omit for the default household or supply a household ID."`
+	ID          string `json:"id,omitempty"      jsonschema:"Optional UUID. Reuse it when retrying the creation."`
 	recipeDraft
 }
 
@@ -311,7 +312,7 @@ func registerRecipeTools(server *mcp.Server, api http.Handler) {
 	addTool(
 		server,
 		"list_recipes",
-		"Find the user's private recipes. Also shows whether recipes are enabled.",
+		"Find recipes in households and collections you can access. Also shows whether recipes are enabled.",
 		true,
 		false,
 		func(ctx context.Context, _ struct{}) (any, error) {
@@ -321,21 +322,21 @@ func registerRecipeTools(server *mcp.Server, api http.Handler) {
 	addTool(
 		server,
 		"enable_recipes",
-		"Enable the private recipes feature for this account.",
+		"Enable recipes. Create or join a household in Handlat before adding recipes.",
 		false,
 		false,
 		func(ctx context.Context, _ struct{}) (any, error) {
 			return callAPI(ctx, api, http.MethodPost, "/recipes/enable", nil)
 		},
 	)
-	addTool(server, "get_recipe", "Read a private recipe and its ingredients.", true, false,
+	addTool(server, "get_recipe", "Read a recipe and its ingredients.", true, false,
 		func(ctx context.Context, args recipeID) (any, error) {
 			return callAPI(ctx, api, http.MethodGet, path("recipes", args.RecipeID), nil)
 		})
 	addTool(
 		server,
 		"create_recipe",
-		"Create a recipe in the only private cookbook, or create one if needed.",
+		"Create a recipe for the default or specified household.",
 		false,
 		false,
 		func(ctx context.Context, args createRecipe) (any, error) {
@@ -346,7 +347,7 @@ func registerRecipeTools(server *mcp.Server, api http.Handler) {
 	addTool(
 		server,
 		"update_recipe",
-		"Replace a private recipe's name, portions, and ingredients.",
+		"Replace a recipe's name, portions, and ingredients.",
 		false,
 		true,
 		func(ctx context.Context, args updateRecipe) (any, error) {
@@ -359,14 +360,14 @@ func registerRecipeTools(server *mcp.Server, api http.Handler) {
 			)
 		},
 	)
-	addTool(server, "delete_recipe", "Permanently delete a private recipe.", false, true,
+	addTool(server, "delete_recipe", "Permanently delete a recipe.", false, true,
 		func(ctx context.Context, args recipeID) (any, error) {
 			return callAPI(ctx, api, http.MethodDelete, path("recipes", args.RecipeID), nil)
 		})
 	addTool(
 		server,
 		"transfer_recipe_ingredients",
-		"Add ingredients from a private recipe to a shopping list. Supports selecting ingredients and scaling portions.",
+		"Add ingredients from a recipe to a shopping list. Supports selecting ingredients and scaling portions.",
 		false,
 		false,
 		func(ctx context.Context, args transferRecipe) (any, error) {
@@ -467,9 +468,9 @@ func callAPI(
 			Code string `json:"code"`
 		}
 		if json.Unmarshal(response.body.Bytes(), &failure) == nil && failure.Code != "" {
-			if failure.Code == "multiple_private_cookbooks" {
+			if failure.Code == "household_required" {
 				return nil, errors.New(
-					"open a cookbook in Handlat to add this recipe because you have multiple private cookbooks",
+					"create or join a household in Handlat and choose a default household or specify ownerId",
 				)
 			}
 

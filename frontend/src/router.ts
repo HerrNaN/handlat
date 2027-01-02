@@ -3,23 +3,24 @@ import { get } from "svelte/store";
 
 import { hasActiveSession, session } from "./lib/user/session";
 
+export const isRecipeLink = (pathname: string) => /^\/recipes\/[0-9a-f-]{36}$/i.test(pathname);
+
 // Use sv-router's supported code splitting to load pages without eager
 // component/router import cycles.
 // sv-router's returned helpers are designed to be destructured and do not use `this`.
 // oxlint-disable-next-line typescript/unbound-method
 export const { p, navigate, isActive, route } = createRouter({
   "/invitations/lists/:token": () => import("./lib/components/Invitation.svelte"),
-  "/invitations/cookbooks/:token": () => import("./lib/components/Invitation.svelte"),
+  "/invitations/recipe-collections/:token": () => import("./lib/components/Invitation.svelte"),
   "/invitations/:token": () => import("./lib/components/Invitation.svelte"),
-  "/cookbook-invitations/:token": () => import("./lib/components/Invitation.svelte"),
   "/login": () => import("./lib/user/Authenticate.svelte"),
   "/connect": () => import("./lib/user/ConnectApp.svelte"),
   "/user": () => import("./lib/user/User.svelte"),
   "/recipes": {
-    "/": () => import("./lib/recipe/Cookbooks.svelte"),
-    "/cookbooks": {
-      "/": () => import("./lib/recipe/Cookbooks.svelte"),
-      "/:cookbookId": {
+    "/": () => import("./lib/recipe/RecipeCollections.svelte"),
+    "/collections": {
+      "/": () => import("./lib/recipe/RecipeCollections.svelte"),
+      "/:recipeCollectionId": {
         "/": () => import("./lib/recipe/Recipes.svelte"),
         "/new": () => import("./lib/recipe/RecipeRoute.svelte"),
       },
@@ -40,13 +41,12 @@ export const { p, navigate, isActive, route } = createRouter({
         return;
       }
       const isLoggedIn = await hasActiveSession();
+      if (isRecipeLink(pathname)) {
+        // Keep the link open and show authentication in place until the session is ready.
+        return;
+      }
       const isAuthPage = pathname === "/login";
-      if (
-        !isAuthPage &&
-        !pathname.startsWith("/invitations/") &&
-        !pathname.startsWith("/cookbook-invitations/") &&
-        !isLoggedIn
-      ) {
+      if (!isAuthPage && !pathname.startsWith("/invitations/") && !isLoggedIn) {
         throw await navigate("/login", { replace: true });
       }
 

@@ -14,7 +14,7 @@
 
   import { navigateFromRecipesTab } from "./lib/recipe/navigation";
   import { session } from "./lib/user/session";
-  import { navigate, route } from "./router";
+  import { isRecipeLink, navigate, route } from "./router";
 
   let { children }: { children?: Snippet } = $props();
   const recipesEnabled = $derived($session?.recipesEnabled === true);
@@ -24,8 +24,8 @@
       $session === null &&
       route.pathname !== "/login" &&
       route.pathname !== "/connect" &&
-      !route.pathname.startsWith("/invitations/") &&
-      !route.pathname.startsWith("/cookbook-invitations/")
+      !isRecipeLink(route.pathname) &&
+      !route.pathname.startsWith("/invitations/")
     ) {
       void navigate("/login", { replace: true });
     }

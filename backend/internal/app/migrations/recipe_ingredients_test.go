@@ -60,25 +60,18 @@ func TestRecipeIngredientMigration(t *testing.T) {
 	requireRecipeMigrationOK(t, migrations.Up(conn))
 
 	var (
-		source          sql.NullString
-		cookbookID      int64
-		members         int
-		hasDefaultTable bool
+		source      sql.NullString
+		householdID int64
 	)
 	requireRecipeMigrationOK(t, conn.QueryRowContext(ctx, `
-		SELECT cookbook_id, (SELECT source FROM recipes WHERE id = 'recipe'),
-		       (SELECT count(*) FROM cookbook_members WHERE cookbook_id = 1),
-		       EXISTS(SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'default_cookbooks')
-		FROM cookbook_members WHERE user_id = x'01' AND cookbook_id = 1
-	`).Scan(&cookbookID, &source, &members, &hasDefaultTable))
+		SELECT o.household_id, r.source FROM recipes r
+		JOIN recipe_ownership o ON o.recipe_id = r.id
+		JOIN household_members m ON m.household_id = o.household_id
+		WHERE r.id = 'recipe' AND m.user_id = x'01'
+	`).Scan(&householdID, &source))
 
 	if source.Valid {
 		t.Fatalf("legacy recipe has source %q", source.String)
-	}
-
-	if cookbookID != 1 || members != 1 || hasDefaultTable {
-		t.Fatalf("migrated cookbook = %d, members = %d, default table = %v",
-			cookbookID, members, hasDefaultTable)
 	}
 
 	checkShoppingListDefault := func() {
@@ -102,8 +95,9 @@ func TestRecipeIngredientMigration(t *testing.T) {
 		portions int
 	)
 	requireRecipeMigrationOK(t, conn.QueryRowContext(ctx, `
-  SELECT name, portions FROM recipes WHERE id = 'recipe' AND collection_id = ?
- `, cookbookID).Scan(&name, &portions))
+		SELECT r.name, r.portions FROM recipes r JOIN recipe_ownership o ON o.recipe_id = r.id
+		WHERE r.id = 'recipe' AND o.household_id = ?
+	`, householdID).Scan(&name, &portions))
 
 	if name != "Soup" || portions != 4 {
 		t.Fatalf("migrated recipe = %q (%d portions)", name, portions)

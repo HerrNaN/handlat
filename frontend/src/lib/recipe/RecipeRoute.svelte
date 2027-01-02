@@ -1,15 +1,18 @@
 <script lang="ts">
-  import { route } from "../../router";
+  import { isRecipeLink, route } from "../../router";
+  import Authenticate from "../user/Authenticate.svelte";
   import { session } from "../user/session";
   import RecipePage from "./RecipePage.svelte";
 </script>
 
 {#if $session}
-  {@const cookbookId = route.params.cookbookId}
-  {@const id = cookbookId ? "new" : route.params.recipeId}
+  {@const recipeCollectionId = route.params.recipeCollectionId}
+  {@const id = recipeCollectionId ? "new" : route.params.recipeId}
   {#if id}
-    {#key `${$session.id}:${id}:${cookbookId ?? ""}`}
-      <RecipePage {id} account={$session.id} selectedID={cookbookId} />
+    {#key `${$session.id}:${id}:${recipeCollectionId ?? ""}:${route.search.edit === true}`}
+      <RecipePage {id} account={$session.id} selectedID={recipeCollectionId} />
     {/key}
   {/if}
+{:else if isRecipeLink(route.pathname)}
+  <Authenticate />
 {/if}

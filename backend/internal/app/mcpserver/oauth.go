@@ -312,7 +312,10 @@ func (h *Handler) requireToken(next http.Handler) http.Handler {
 			if strings.EqualFold(scheme, "Bearer") && token != "" && len(token) <= 256 {
 				user, err := h.tokenUser(r.Context(), token)
 				if err == nil {
-					next.ServeHTTP(w, r.WithContext(auth.WithUserID(r.Context(), user)))
+					ctx := auth.WithUserID(r.Context(), user)
+
+					next.ServeHTTP(w, r.WithContext(ctx))
+
 					return
 				}
 
